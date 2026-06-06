@@ -58,6 +58,7 @@ export const POST = withErrorHandler(async (
           archivedBy: session.user.email,
         },
         'metadata.tryOnGreat': false,
+        'metadata.tryOnService': false,
         updatedAt: now,
       },
     }
