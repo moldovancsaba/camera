@@ -5,6 +5,7 @@ import { requireAuth, apiBadRequest, apiForbidden, apiNotFound, apiSuccess, with
 import { COLLECTIONS, type Submission } from '@/lib/db/schemas';
 import { isGlobalAdminSession } from '@/lib/partners/authorization';
 import { nowIso } from '@/lib/tryon/time';
+import { appendTryOnModerationEvent, snapshotTryOnModerationState } from '@/lib/tryon/moderation-audit';
 
 export const POST = withErrorHandler(async (
   request: NextRequest,
@@ -29,14 +30,25 @@ export const POST = withErrorHandler(async (
     throw apiNotFound('Try-on result');
   }
 
+  const now = nowIso();
+  await appendTryOnModerationEvent(db, {
+    resultSubmissionId: submissionId,
+    resultSubmission,
+    action: 'remove_great',
+    actorEmail: session.user.email,
+    nextState: snapshotTryOnModerationState(resultSubmission, {
+      isGreat: false,
+    }),
+  });
+
   await db.collection(COLLECTIONS.SUBMISSIONS).updateOne(
     { _id: new ObjectId(submissionId) },
     {
       $set: {
         'metadata.tryOnGreat': false,
-        'metadata.tryOnGreatRemovedAt': nowIso(),
+        'metadata.tryOnGreatRemovedAt': now,
         'metadata.tryOnGreatRemovedBy': session.user.email,
-        updatedAt: nowIso(),
+        updatedAt: now,
       },
     }
   );
