@@ -1,15 +1,15 @@
 /** Erase captures after identity retention expires, missing required consent, or an unverifiable consent audit. */
 
 import { NextRequest } from 'next/server';
-import { ObjectId, type Db, type Document, type WithId } from 'mongodb';
+import { ObjectId, type Document, type WithId } from 'mongodb';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { apiForbidden, apiSuccess, withErrorHandler } from '@/lib/api';
 import { checkSharedSecret, logSharedSecretRejection } from '@/lib/security/safeEqual';
 import { deleteSubmissionFiles } from '@/lib/submissions/delete-files';
-import { eventGetsDefaults, getDefaultsRollout, type DefaultsRolloutSettings } from '@/lib/admin/defaults-rollout';
-import { CONSENT_AUDIT_ERASURE_STATUSES, CONSENT_AUDIT_VALID_FILTER, CONSENT_UNKNOWN_FILTER, hasVerifiableConsentAudit, requiresConsentAuditErasure } from '@/lib/events/consent-eligibility';
-import { missingRequiredConsent } from '@/lib/events/consent-guard';
+import { getDefaultsRollout } from '@/lib/admin/defaults-rollout';
+import { CONSENT_AUDIT_ERASURE_STATUSES, CONSENT_AUDIT_VALID_FILTER, CONSENT_UNKNOWN_FILTER, requiresConsentAuditErasure } from '@/lib/events/consent-eligibility';
+import { hasVerifiedConsentAudit, type ConsentEventCache } from '@/lib/events/consent-audit-verification';
 import { anonymousWithoutFinalContactMongoFilter, hasFinalizedGuestContact, incompleteContactErasure } from '@/lib/submissions/guest-contact';
 import { prioritizeErasureCandidates } from '@/lib/submissions/erasure-batch';
 import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
@@ -21,43 +21,6 @@ export const maxDuration = 60;
 const BATCH_SIZE = 40;
 const STALE_ERASURE_AFTER_MS = 30 * 60 * 1000;
 const NOT_OWNER_MEDIA_AUTHORIZED = { $nor: [ownerMediaUseMongoFilter('storage')] };
-
-async function hasVerifiedConsentAudit(
-  db: Db,
-  submission: Document,
-  rollout: DefaultsRolloutSettings,
-  eventCache: Map<string, { event: Document | null; partner: Document | null }>,
-): Promise<boolean> {
-  if (!hasVerifiableConsentAudit(submission.consents) || typeof submission.eventId !== 'string') return false;
-
-  let config = eventCache.get(submission.eventId);
-  if (!config) {
-    const event = await db.collection(COLLECTIONS.EVENTS).findOne({ eventId: submission.eventId });
-    const partner = event && typeof event.partnerId === 'string'
-      ? await db.collection(COLLECTIONS.PARTNERS).findOne({ partnerId: event.partnerId })
-      : null;
-    config = { event, partner };
-    eventCache.set(submission.eventId, config);
-  }
-  const { event, partner } = config;
-  if (!event) return false;
-  if (typeof event.partnerId === 'string' && !partner) return false;
-
-  return missingRequiredConsent(
-    event,
-    partner,
-    {
-      consents: submission.consents,
-      shareOptIn: submission.consentShareOptIn,
-      publicGalleryConsentVersion: (submission.publicGalleryConsent as Document | null)?.version,
-    },
-    {
-      consentDefault: eventGetsDefaults(event, rollout),
-      vettingRequired: (event.photoVetting as Document | undefined)?.required === true,
-    },
-    true,
-  ) === null;
-}
 
 export const GET = withErrorHandler(async (request: NextRequest) => {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim() || '';
@@ -71,7 +34,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   const db = await connectToDatabase();
   const submissions = db.collection(COLLECTIONS.SUBMISSIONS);
   const rollout = await getDefaultsRollout(db);
-  const eventCache = new Map<string, { event: Document | null; partner: Document | null }>();
+  const eventCache: ConsentEventCache = new Map();
   const now = new Date().toISOString();
   const contactRetentionCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const staleErasureBefore = new Date(Date.now() - STALE_ERASURE_AFTER_MS).toISOString();

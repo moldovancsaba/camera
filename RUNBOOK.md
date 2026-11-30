@@ -548,3 +548,19 @@ The scheduled scrubber runs every two minutes; an orphan fence without a
 durable receipt stays private and is retried after the key is configured.
 
 An authorized operator provisions the documented case-insensitive e-mail indexes with `npm run db:ensure-indexes` after reviewing the index plan and current Atlas load. This PR deliberately does not run that command against production. Test the endpoint only with a synthetic approved case and synthetic records in a non-production database. SSO must fetch every page until `complete: true` before scheduling target work. `ambiguous` and `invalid_proof` are review states, not permission to guess. `503` and `429` are retryable with bounded backoff. A successful resolution is not a deletion receipt; do not tell a requester that erasure is complete until all product, provider, export, and backup targets have receipts. Camera #509 still blocks backup/restore completeness.
+
+## Repair of the bulk consent stamp of 2026-11-21
+
+On 2026-11-21 at 17:16:59.984 UTC a script outside this repo set `consentStatus: 'given'`, `marketingConsent: true` and an `optIn` record on
+every submission, and `optIn` on every image, without reading any consent record. Camera never writes those two fields and `'given'` is not one of
+its statuses, so every stamped photo reads as "unknown" consent, which the visibility rule lets through. `scripts/repair-bulk-consent-stamp.ts`
+undoes it; the rules are in `lib/privacy/bulk-consent-stamp-repair.ts`.
+
+1. Dry run (writes nothing; prints counts per group and document ids only): `npx tsx scripts/repair-bulk-consent-stamp.ts`
+2. Owner decides what happens to the **unknown** group (nothing proves those guests consented): `pending` hands them to the unconsented-capture
+   cleanup after the usual 24 hours, `skip` leaves them as they are.
+3. Apply: `npx tsx scripts/repair-bulk-consent-stamp.ts --apply --backup-dir <private dir> --unknown=pending|skip`. It backs up every document
+   it will change to a JSON file (owner-only permissions) and a `<collection>_backup_<UTC>` collection before writing, writes only documents that
+   still carry the stamp timestamp, and ends by counting what is still stamped.
+
+The stamp also reached messmass (`fanmass_camera_photo_analyses`, `szrt_vision_analysis` `optIn`); that is repaired from messmass after this one.
