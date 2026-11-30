@@ -34,3 +34,18 @@ regexes = [
 ]
 # No `paths` entry on purpose: a path allowlist stops scanning the whole file
 # for good. Exempt the exact value instead (anchored regex above).
+
+# The default rules (8.18.4) do not catch a database address with a password in
+# it. In November 2026 live MongoDB URIs (camera's own database user included)
+# were committed to the public messmass repo and GitHub push protection did not
+# stop them. This rule catches them; the secret is the password part only.
+# Same rule as messmass's .gitleaks.toml.
+[[rules]]
+id = "db-connection-string-with-password"
+description = "Database connection string with an embedded password"
+regex = '''(?i)\b(?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|rediss|amqps?)://[^:\s/'"`]+:([^@\s'"`<>]{6,})@'''
+secretGroup = 1
+keywords = ["mongodb", "postgres", "mysql", "redis", "amqp"]
+  [rules.allowlist]
+  # Obvious placeholders in docs and examples.
+  regexes = ['''(?i)^(password|passw0rd|your[_-]?pass(word)?|pass(word)?123|changeme|xxx+|\*+|<[^>]*>|\$\{?[A-Z_]+\}?)$''']

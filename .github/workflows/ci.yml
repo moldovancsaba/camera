@@ -51,8 +51,10 @@ jobs:
 
       # WHAT: gitleaks over the checked-out tree, before anything is installed
       #       or built (so node_modules and .next are never in scope).
-      # WHY: camera is public. GitHub push protection blocks provider-format
-      #      secrets (Atlas URIs, Resend, Vercel tokens), but camera's own
+      # WHY: camera is public. GitHub push protection blocks some provider-format
+      #      secrets (Resend, Vercel tokens) but not MongoDB URIs (it let live
+      #      ones into messmass in November 2026; .gitleaks.toml adds a rule
+      #      for database addresses with a password), and camera's own
       #      shared secrets (CAMERA_*_INTERNAL_SECRET, SESSION_SECRET,
       #      OAUTH_PKCE_STATE_SECRET, CRON_SECRET) and the imgbb
       #      key are random strings with no provider pattern, so nothing caught
