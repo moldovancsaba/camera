@@ -2,7 +2,7 @@
 
 > **Written before the try-on removal (issue 557, 2026-10-10).** Where this document mentions try-on, it describes the app as it was on its date; the integration has been removed from the app, see [TRYON_REMOVED.md](../TRYON_REMOVED.md). Read those places as history.
 
-Generated 2026-08-19 against HEAD `39447a4` (audit at code `45e99a5`) by the
+Generated 2026-08-19 against HEAD `cd43afd` (audit at code `e876f87`) by the
 fleet documentation audit (camera#118; method in messmass#344). Every claim
 carries file:line evidence. Verdicts: WRONG / STALE / MISSING / CURRENT.
 
@@ -15,14 +15,14 @@ zero-caller deprecation list).
 
 ## 0. Behavior findings escalated out of the docs audit (see camera#119)
 - ~~**`GET /api/internal/tryon/sync` trusts a spoofable header**~~ RESOLVED
-  (b4cdaed): the `x-vercel-cron` branch is gone; GET requires either
+  (21320c5): the `x-vercel-cron` branch is gone; GET requires either
   `x-camera-tryon-secret` or `Authorization: Bearer <CRON_SECRET>` and fails
   closed when `CRON_SECRET` is unset (sync/route.ts:42-56). Regression tests:
   app/api/internal/tryon/sync/route.test.ts (spoofed header 403, no headers
   403, unset secret 403, valid Bearer passes). `CRON_SECRET` documented in
   .env.example (12.2.22).
 - ~~**`PATCH /api/submissions/[submissionId]` is effectively unauthenticated**~~
-  RESOLVED (b4cdaed): the public FIRST write is preserved; once
+  RESOLVED (21320c5): the public FIRST write is preserved; once
   `userInfo.collectedAt` is set, only an admin `appRole` may change it
   (route.ts:158-171). Regression tests:
   app/api/submissions/[submissionId]/route.test.ts (anon first write 200,
@@ -50,7 +50,7 @@ zero-caller deprecation list).
 - ~~**`GET /api/migrate/submissions`** runs a destructive `updateMany` behind
   only the production guard (reachable on any non-prod deploy);
   `GET /api/debug/users` dumps user emails/names, production-guard only.~~
-  REMOVED (5e7b7a1, camera#125): `app/api/migrate/` and `app/api/debug/` no
+  REMOVED (7236abc, camera#125): `app/api/migrate/` and `app/api/debug/` no
   longer exist.
 - ~~Sync-route bug: `?jobId=` path is dead — it requires `ObjectId.isValid()`
   (sync/route.ts:75-79) but job ids are `job_<stamp>_<hex>` (lib/tryon/hash.ts:25-28),
@@ -116,7 +116,7 @@ zero-caller deprecation list).
   `@sovereignsquad/gds-*` as `file:vendor/gds/*-6.3.0.tgz`, v12.3.29). HANDOVER
   rewritten 2026-09-28 to say so.
 - ~~README.md:219 / gds-adoption.json:3 "3.9.0 alignment"; runtime GDS is 6.2.0
-  (only gds-compliance/eslint-config remain ^3.9.0).~~ FIXED (2e829b0, v12.2.1):
+  (only gds-compliance/eslint-config remain ^3.9.0).~~ FIXED (080e090, v12.2.1):
   gds-adoption.json:3 `gdsVersion` 6.3.0; README cites the 6.3.0 contracts;
   gds-compliance/eslint-config vendored at 6.3.0 too.
 - ~~docs/DOCUMENTATION.md:131 "12/12 E2E tests"; 23 across 7 spec files
@@ -195,11 +195,11 @@ zero-caller deprecation list).
 
 ## 6. Obsoletion queue
 - ~~Root one-offs: check-submissions.mjs, migrate.js, migrate.mjs,
-  reset-playcounts.js — zero references.~~ REMOVED (5e7b7a1, camera#125).
-- ~~`refreshAccessToken` (lib/auth/sso.ts:293-324) — zero callers.~~ REMOVED (5e7b7a1).
+  reset-playcounts.js — zero references.~~ REMOVED (7236abc, camera#125).
+- ~~`refreshAccessToken` (lib/auth/sso.ts:293-324) — zero callers.~~ REMOVED (7236abc).
 - ~~`GET /api/migrate/submissions`, `/api/test-db`, `/api/test-frames`,
   `/api/debug/{users,event-logos,submissions}` — prod-guarded leftovers.~~
-  REMOVED (5e7b7a1); api-reference.md no longer lists them.
+  REMOVED (7236abc); api-reference.md no longer lists them.
 - ~~`app/admin/tryon-results` + `tryon-suits` pages are re-exported by
   `app/admin/tryon/{vetting,suits}` — two live URLs per surface; legacy links
   remain at identity/analytics pages.~~ RESOLVED (12.2.22, camera#125): the
@@ -208,10 +208,10 @@ zero-caller deprecation list).
   (query string forwarded), so old bookmarks keep working. Docs that named
   `/admin/tryon-results` (TRYON_ADMIN_GUIDE, TRYON_ARCHITECTURE,
   TRYON_LOW_LEVEL_DESIGN, GDS_CAMERA_ADOPTION) updated.
-- ~~WARP.DEV_AI_CONVERSATION.md.backup — committed backup file.~~ REMOVED (5e7b7a1).
+- ~~WARP.DEV_AI_CONVERSATION.md.backup — committed backup file.~~ REMOVED (7236abc).
 - ~~`.claude/worktrees/imgbb-image-loading-b7e1ca/` — 59 MB full duplicate checkout,
   untracked but not gitignored (a stray `git add -A` would commit it); also
-  poisons repo-wide greps.~~ RESOLVED: `.claude` gitignored in 5e7b7a1; the
+  poisons repo-wide greps.~~ RESOLVED: `.claude` gitignored in 7236abc; the
   directory is no longer present in the checkout (verified 2026-09-08).
 - ~~Stale planning docs: docs/GDS_3_4_3_*, GDS_3_5_ADOPTION_PLAN, ISSUE_AUDIT_2026-06-30,
   NEXT_AGENT_PROMPT, PLAN_SLIDESHOW_LAYOUT, TRYON_VETTING_WORKFLOW_PLAN.~~
@@ -232,7 +232,7 @@ zero-caller deprecation list).
   calling the completion webhook.
 
 ## 7. New findings (2026-09-28 fleet alignment audit)
-- **publish-selfies was not scoped to its event** (FIXED 12.3.37, `114ede7`):
+- **publish-selfies was not scoped to its event** (FIXED 12.3.37, `8b99e60`):
   `POST /api/internal/savetheworld/events/[eventId]/publish-selfies` built
   `{ ...eventMatch, $or: [imageClauses] }` where `eventMatch` is itself an
   `$or`, so the second key replaced it and the `updateMany` would have set
@@ -240,14 +240,14 @@ zero-caller deprecation list).
   lib/savetheworld/publishSelfies.ts (refuses to build without event keys) with
   lib/savetheworld/publishSelfies.test.ts. Never triggered in production
   (aggregate check 2026-09-28: 13 events, 11 with zero visible submissions).
-- **Inventory drift kept CI red on `main` from `2b0c45b` to `9b75414`** (FIXED
-  12.3.37, `114ede7`): the publish-selfies route was added without regenerating
+- **Inventory drift kept CI red on `main` from `887cadf` to `50ac93b`** (FIXED
+  12.3.37, `8b99e60`): the publish-selfies route was added without regenerating
   `docs/_audit/*.json`, so `npm run inventory:check` failed on every push and on
   every Dependabot PR. Vercel deployed those commits anyway (it does not wait
   for CI). `docs/_audit/*.json` regenerated and the route added to
   api-reference.md.
 - **shareOptIn contract change** (open — consent decision pending): the capture
-  share checkbox defaults to checked since `11410a2` (v12.3.36), where it was an
+  share checkbox defaults to checked since `4ec9c37` (v12.3.36), where it was an
   explicit unchecked opt-in before; publish-selfies flips an explicit
   `isShareVisible: false` as well as missing values; the pledge wall treats a
   missing `isShareVisible` as visible (505 legacy submissions). The contract

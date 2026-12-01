@@ -1,7 +1,7 @@
 # Try-on integration: what existed, why it was removed, how to rebuild it as an add-on
 
 **Issue:** [camera #557](https://github.com/moldovancsaba/camera/issues/557) (owner answer 294, 2026-10-10).
-**Last commit that still has the integration:** git tag `tryon-integration-final` (commit `3184fc2`, camera 12.3.41).
+**Last commit that still has the integration:** git tag `tryon-integration-final` (commit `01ccf95`, camera 12.3.41).
 
 The owner's decision, in his words: "we want to fully rid of try-on from these parts, that should be a simple add-on/plugin not a deeply integrated part of the system, I need you to remove it completely, document it and we will rebuild the connection from scratch."
 

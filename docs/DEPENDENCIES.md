@@ -38,7 +38,7 @@ Nothing else is reported. Dependabot had earlier flagged Next 16.3.2 (two critic
 
 Only that plugin's `fast-glob` is replaced, by `tinyglobby` (already in the tree through `typescript-eslint` and the import resolver; it uses `picomatch`, which expands braces itself). `@next/eslint-plugin-next` calls `fast-glob` in one place: `dist/utils/get-root-dirs.js` runs `globSync(rootDir, { onlyDirectories: true })` for the folders named by `settings.next.rootDir`, which this repo never sets, so in this repository the call is never made.
 
-| Measure | Before (main, e645c784) | After |
+| Measure | Before (main, d615900e) | After |
 |---------|-------------------------|-------|
 | Direct dependencies / devDependencies / overrides | 23 / 15 / 7 | 23 / 15 / **8** |
 | Packages installed by `npm ci` | 622 | **609** (-13: 16 removed, 3 added) |
@@ -98,7 +98,7 @@ No module is imported without being declared (the only names the script could no
 | `scripts/audit-playcounts.mjs`, `check-aspect-ratios.mjs`, `check-all-event-submissions.mjs`, `check-pseudo-users.js`, `test-aggregation.js` | One-off read-only diagnostics of 2025-11 (a hard-coded slideshow id, the pseudo-users investigation); same: named nowhere |
 | Overrides `postcss` 8.5.23 and `esbuild` 0.28.1 (June 2026, "fix dependency audit findings") | Their reason is gone: `next` 16.3.8 itself requires `postcss` 8.5.23 exactly, `@tailwindcss/postcss` asks `^8.5.16`, `tsx` asks `esbuild ~0.28.0`. Removed one by one and together with `npm install --package-lock-only`: `package-lock.json` came out **byte for byte the same** (apart from the four `libc` lines npm 10.9 drops), so the resolved tree is unchanged (`npm explain postcss`, `npm explain esbuild`) |
 
-| Measure | Before (main, e645c784) | After |
+| Measure | Before (main, d615900e) | After |
 |---------|-------------------------|-------|
 | Direct dependencies / devDependencies / overrides | 23 / 15 / 7 | 23 / 15 / **5** |
 | Packages installed by `npm ci` | 622 | 622 (no package leaves; every dependency is used) |
@@ -188,7 +188,7 @@ Checked with `npm view <name>@<installed> deprecated` for the direct registry de
 
 `archiver` 7 pulled `glob` 10 through `archiver-utils`, and with it a family of packages that only `glob` needed. `archiver` 8 (an ES module, no default export) has no `archiver-utils` and no `glob`. The route code changed in two lines (`new ZipArchive({ zlib: { level: 6 } })` instead of `archiver('zip', ...)`), and the loop that fetches the pictures and fills the archive moved from the route into `lib/events/image-zip.ts` so that a unit test can read the archive.
 
-| Measure | Before (main, e645c784) | After |
+| Measure | Before (main, d615900e) | After |
 |---------|-------------------------|-------|
 | Direct dependencies / devDependencies / overrides | 23 / 15 / 7 | 23 / 15 / 7 |
 | Packages installed by `npm ci` | 622 | **594** (minus 28: 31 removed, 3 added) |

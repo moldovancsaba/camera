@@ -534,7 +534,7 @@
 - **Capture choices:** the user-selected frame/layout and message options now share one page. A section is omitted when only one option is available; messages are filtered to the chosen layout. Frame/layout choices use square buttons, with per-event tile images from the event image library or a chosen colour in the Frames settings.
 - **Reframing:** the event's Take Photo page can allow or disable zooming out, zooming in, and moving the selfie. Missing settings keep all existing controls enabled. Fitting the whole selfie may show space outside its bounds.
 - **Emails:** the email toolbar can add an optional CTA button with its own destination, separate from the existing photo button. The destination is hidden behind the button label in HTML email. Labeled text links were already supported and remain available for links such as “Visit our Facebook page”.
-- **Shipped:** PR [#636](https://github.com/moldovancsaba/camera/pull/636) merged to `main` on 2026-10-13 (merge commit `0e0780fc94c0fb7ed9c10af060b88d1c46c021cf`); the production deployment completed successfully.
+- **Shipped:** PR [#636](https://github.com/moldovancsaba/camera/pull/636) merged to `main` on 2026-10-13 (merge commit `5104de64ca14ca5494059c572b039ba828c86426`); the production deployment completed successfully.
 - **Verified:** the full `release:check` and documentation inventory/link checks passed on the feature branch, including focused CTA and frame-tile regression tests; the production home page and session endpoint returned HTTP 200 after deploy.
 - **Not verified:** a real phone capture, event settings behind a login, or a real delivered email.
 
@@ -2514,7 +2514,7 @@
 - **Roadmap:** complete the queue/worker handoff and prompt-consuming inference
   contract in image.direct #28 and Camera #162; then run an authenticated
   operator setup/rerun smoke before enabling dispatch.
-- **Evidence:** Camera commit `8312bf7` is live in Vercel Production deployment
+- **Evidence:** Camera commit `f7a59e3` is live in Vercel Production deployment
   [`dpl_64pYWRmzt5sLn1D1re6FjDkQ3csi`](https://vercel.com/narimato/04_camera/64pYWRmzt5sLn1D1re6FjDkQ3csi).
   `https://camera.messmass.com/` returned HTTP 200. Snapshot contract
   implementation is in image.direct commit `e98908f`; its production health
@@ -2570,7 +2570,7 @@ The board ([#24](https://github.com/users/moldovancsaba/projects/24)) is the sin
 
 ### Status 2026-10-06
 
-- **`main`** is `7c086c2`: CI `Verify` green and deployed to production.
+- **`main`** is `731de3b`: CI `Verify` green and deployed to production.
   `package.json` is still 12.3.40; everything since is in `RELEASE_NOTES.md`
   under "Unreleased" and dated headings (strict share opt-in for savetheworld,
   bounded SSO revoke and messmass push, axios 1.20.0, operator-managed try-on
@@ -2644,13 +2644,13 @@ The board ([#24](https://github.com/users/moldovancsaba/projects/24)) is the sin
   12.3.38 was a camera-only security release; 12.3.39 and 12.3.40 are fleet releases.
 - **Production = git `main`.** Every push to `main` auto-deploys
   `narimato/04_camera` via the Vercel Git integration (verified 2026-09-28:
-  latest READY production deployment `meta.githubCommitSha` = `114ede7` =
+  latest READY production deployment `meta.githubCommitSha` = `8b99e60` =
   `origin/main`). Vercel does not wait for GitHub Actions, so run
   `npm run inventory:check && npm run release:check` before pushing. Steps and
   post-deploy checks: `RUNBOOK.md`.
-- **CI was red on `main` from `2b0c45b` to `9b75414`** — `inventory:check`
+- **CI was red on `main` from `887cadf` to `50ac93b`** — `inventory:check`
   failed because the new publish-selfies route was never added to
-  `docs/_audit/*.json`. Fixed in `114ede7` (12.3.37); `main` and the rebased
+  `docs/_audit/*.json`. Fixed in `8b99e60` (12.3.37); `main` and the rebased
   Dependabot PRs are green again.
 - **publish-selfies scoping fix (12.3.37).**
   `POST /api/internal/savetheworld/events/[eventId]/publish-selfies` built a
@@ -2889,7 +2889,7 @@ The board ([#24](https://github.com/users/moldovancsaba/projects/24)) is the sin
   `isShareVisible: false` as well as missing values, so it overrides a fan who
   explicitly unticked sharing at that event.
 - **Docs gate:** `docs/_audit/*.json` regenerated (the endpoint had never been
-  inventoried, which kept CI red on `main` since 2b0c45b) and the route is now
+  inventoried, which kept CI red on `main` since 887cadf) and the route is now
   in `docs/_audit/api-reference.md`. Fleet version 12.3.37.
 
 ## v12.3.36 — pledge wall: fan selfies shared by default
@@ -2935,12 +2935,12 @@ The board ([#24](https://github.com/users/moldovancsaba/projects/24)) is the sin
   involved" on its event pages. Same filter as the list; no new data exposed.
   Fleet version 12.3.32.
 - Also first shipped in this release (committed at 12.3.31 with no release
-  entry at the time; noted retroactively in v12.3.37): `814c5f3` explicit share
-  opt-in on plain pledge captures; `d67c84f` `GET /api/internal/savetheworld/events`
+  entry at the time; noted retroactively in v12.3.37): `81a0359` explicit share
+  opt-in on plain pledge captures; `089ff4a` `GET /api/internal/savetheworld/events`
   and `/partners`, plus a default post-selfie CTA on newly provisioned events
-  when `SAVETHEWORLD_APP_URL` is set; `0d6c9c6` `submissionId` handed off through
-  that CTA and the pledges feed's private `?submissionId=` lookup; `33383b7`
-  `mongoId`/`captureUrl` on the `GET` events list; `5b6598f` docs gate hard-fails
+  when `SAVETHEWORLD_APP_URL` is set; `cbe95be` `submissionId` handed off through
+  that CTA and the pledges feed's private `?submissionId=` lookup; `d9895f2`
+  `mongoId`/`captureUrl` on the `GET` events list; `b71dfbc` docs gate hard-fails
   on stale or unresolvable contract stamps.
 
 ## v12.3.31 — fleet: savetheworld on the map; scanner reads src/app
@@ -2998,7 +2998,7 @@ The board ([#24](https://github.com/users/moldovancsaba/projects/24)) is the sin
   `tryon-maintenance/{audit,reconcile}`, `tryon-results/[id]/{pin-to-slideshow,reframe,remove,restore}`,
   `tryon-setups*`, `internal/savetheworld/*`) are documented with the guard
   actually called, request/response shape and side effects; the six dev-only
-  routes deleted in 5e7b7a1 are gone from the table. New "Deprecation
+  routes deleted in 7236abc are gone from the table. New "Deprecation
   candidates" section lists the 11 routes with zero callers in this repo and
   in the messmass/try-on/fanmass trees, each with the grep evidence. Nothing
   was deleted on that basis.
@@ -3647,7 +3647,7 @@ numbers (Brain Bar 2026 x AUDI F1).
   it. camera's real source lints clean and always did. The note in v12.2.2
   and the earlier claim of a lint backlog were both wrong.
 - **`verify:production-guards` list trimmed.** It still listed six dev routes
-  deleted in `5e7b7a1` (`debug/users`, `debug/submissions`,
+  deleted in `7236abc` (`debug/users`, `debug/submissions`,
   `debug/event-logos`, `test-frames`, `test-db`, `migrate/submissions`), and
   failed because they were absent. Only the three that exist remain. The
   failure message, which read "exists — listed as dangerous but file is
@@ -3658,7 +3658,7 @@ numbers (Brain Bar 2026 x AUDI F1).
 
 ## v12.2.6 — admin modals used undefined CSS variables
 
-- `474ce62`: `CustomPagesManager`'s page-editor modal and
+- `61c7ce3`: `CustomPagesManager`'s page-editor modal and
   `UserManagementActions`' merge dialog used `--gds-color-overlay`,
   `--gds-color-surface` and `--gds-color-border`, which GDS does not define, so
   both rendered with no backdrop or panel background. Switched to
@@ -3701,7 +3701,7 @@ numbers (Brain Bar 2026 x AUDI F1).
 
 ## v12.2.1 — vendored GDS 6.2.0 → 6.3.0
 
-- `2e829b0`: vendored `@sovereignsquad/gds-{admin,core,theme}` bumped 6.2.0 →
+- `080e090`: vendored `@sovereignsquad/gds-{admin,core,theme}` bumped 6.2.0 →
   6.3.0 (additive upstream), and `gds-compliance`/`gds-eslint-config` vendored
   as `file:` tarballs for the first time instead of resolving from the frozen
   3.9.0 line on npmjs.org. `gds-adoption.json`'s `gdsVersion` corrected from
@@ -3823,7 +3823,7 @@ same pattern as every prior vendoring change in this repo.
   because of this change — both trip over a pre-existing, unrelated stray
   git worktree at `.claude/worktrees/imgbb-image-loading-b7e1ca/` whose own
   leftover `.next` build output isn't excluded from ESLint's glob. Confirmed
-  this predates this change (the worktree's HEAD is `273864d`, several
+  this predates this change (the worktree's HEAD is `8acf4dd`, several
   commits behind `main`) — not touched here, since it may hold someone
   else's in-progress work; worth a separate fix (either exclude
   `.claude/worktrees/**` in `eslint.config.mjs`, or clean up the worktree if

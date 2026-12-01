@@ -1,7 +1,7 @@
 # Camera UI consistency audit
 
 **Audit date:** 2026-11-01
-**Repository baseline:** `origin/main` at `1e631357376fc6950fc2e03a49952ca7c8d93802`, plus the changes in this delivery
+**Repository baseline:** `origin/main` at `196267b848cc4b95de87134dcb20559ad846e282`, plus the changes in this delivery
 **Scope:** Authenticated Camera admin pages and shared controls
 
 ## Result

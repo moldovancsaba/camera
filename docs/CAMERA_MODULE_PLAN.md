@@ -89,10 +89,10 @@ The checklist document that was planned for camera#205 (`docs/CAMERA_DEVICE_TEST
 | Issue | State |
 |---|---|
 | #204 diagnostics, #206 front camera and shutter gating, #207 constraints (4:3 mode, no UA sniffing, canvas cap), #208 full-frame capture | merged; waiting for the owner's phone tests |
-| #209 reframe step | merged (live from f76011b) |
-| #210 storage of the original and the reframe record | merged (936067e); waiting for the owner's live test |
-| #211 privacy: file deletion, orphan report | merged (4ebc250); consent and retention wording waits for sign-off |
-| #222 app-like capture (no page scroll, no zoom, fits the viewport) | phase 1 merged (a520a8a); phase 2 (installable per-event app, both orientations, safe areas) in review |
+| #209 reframe step | merged (live from 2f674ad) |
+| #210 storage of the original and the reframe record | merged (8297ccc); waiting for the owner's live test |
+| #211 privacy: file deletion, orphan report | merged (fb8f6d0); consent and retention wording waits for sign-off |
+| #222 app-like capture (no page scroll, no zoom, fits the viewport) | phase 1 merged (5ca328f); phase 2 (installable per-event app, both orientations, safe areas) in review |
 | #225 GDS server entry fails the Next build | backlog, to report upstream |
 | #212 lenses | obsolete (the device's own camera app has the lens choice, see the update above) |
 | #205 harness, #213 canary | not started |
