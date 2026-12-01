@@ -1,5 +1,10 @@
 # RELEASE_NOTES.md
 
+## Unreleased — zod and minimatch security fixes (2026-12-01)
+
+- **Security (owner answer 600, Dependabot alerts 50 and 55):** `zod` below 4.6.6 (high) came in through `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` and `eslint-plugin-react-hooks`; `minimatch` 10.x below 11.0.1 (moderate) through `archiver` → `readdir-glob` and `typescript-eslint`. `package.json` `overrides` now pin `zod` to `^4.6.6` and `minimatch` to `^11.0.1` for those two parents, the ranges their own latest releases already require. Installed: zod 4.6.7, minimatch 11.0.10. The `minimatch` 3.1.5 used by ESLint is outside the alert range and unchanged.
+- **Remove the overrides** once `@vercel/blob`, `archiver` and `typescript-eslint` are updated to versions that depend on the fixed releases.
+
 ## Unreleased — every photo until 2026-12-01 is opt-in; 19 erased photos restored (2026-12-01)
 
 - **Changed (data, owner answers 603 and 602):** the owner confirmed that every photo taken until 2026-12-01 is opt-in and that there is no expired status for them. All 2,021 submissions now have `consentStatus: 'received'`, `marketingConsent: true` and their `optIn` record (taken back from the 2026-11-30 repair backup, which had removed them), plus an owner media-use authorization (`mediaUseAuthorization`, source `event_owner_instruction`, batch `owner-optin-all-2026-12-01`, all eight scopes) wherever the submission belongs to an event, so the unconsented-capture purge leaves them alone. 322 submissions without an event id have no photo and get no authorization. Before-state: `/Users/Shared/Projects/_backups/camera-optin-all-20261201T1922Z/`.
