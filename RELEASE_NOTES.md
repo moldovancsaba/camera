@@ -1,5 +1,9 @@
 # RELEASE_NOTES.md
 
+## Unreleased — two empty events removed (2026-12-01)
+
+- **Removed (data, owner answer 597, messmass register 543):** the events "Debreceni VSC AI Analytics" (`b8d4ea36-…`) and "Debreceni VSC x Diósgyőri VTK" (`bca7183d-…`) and the one slideshow setting of the second. Neither had a submission, photo or any other linked document, and both pointed at messmass events that exist only in the stale pre-2026-11-23 cluster copy. Deleted the way `DELETE /api/events/[eventId]` does (one `deleteOne` per event, matched on `_id`, `eventId` and `messmassEventId`). Backup: `/Users/Shared/Projects/_backups/camera-597-20261201T1710Z/` (EJSON).
+
 ## Unreleased — vetting page crash fix (2026-11-16)
 
 - **Fixed:** every event's Vetting page showed "Something went wrong" after the content-precheck merge (#735). Its switch button used the actions `photo-review:enable-content-precheck` and `photo-review:disable-content-precheck`, which were not registered in the admin vocabulary. Both are registered now.
