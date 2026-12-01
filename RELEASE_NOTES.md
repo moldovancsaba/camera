@@ -3,6 +3,7 @@
 ## Unreleased — zod and minimatch security fixes (2026-12-01)
 
 - **Security (owner answer 600, Dependabot alerts 50 and 55):** `zod` below 4.6.6 (high) came in through `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` and `eslint-plugin-react-hooks`; `minimatch` 10.x below 11.0.1 (moderate) through `archiver` → `readdir-glob` and `typescript-eslint`. `package.json` `overrides` now pin `zod` to `^4.6.6` and `minimatch` to `^11.0.1` for those two parents, the ranges their own latest releases already require. Installed: zod 4.6.7, minimatch 11.0.10. The `minimatch` 3.1.5 used by ESLint is outside the alert range and unchanged.
+- **Security (Dependabot alert 63, critical, opened right after):** `cross-spawn` 7.0.6 (via `eslint` and `@vercel/cli-exec` → `execa`) updated to 7.1.2 in the lockfile; both parents already allow it, so no override is needed.
 - **Remove the overrides** once `@vercel/blob`, `archiver` and `typescript-eslint` are updated to versions that depend on the fixed releases.
 
 ## Unreleased — every photo until 2026-12-01 is opt-in; 19 erased photos restored (2026-12-01)
