@@ -103,7 +103,7 @@ npm audit
 ```
 
 GitHub Dependabot showed 0 open alerts on 2026-09-29 (`gh api
-repos/moldovancsaba/camera/dependabot/alerts?state=open`): v12.3.38 (`61b45fa`)
+repos/moldovancsaba/camera/dependabot/alerts?state=open`): v12.3.38 (`2e35977`)
 updated `sharp`, `next`, the `postcss` override and the transitive packages, and
 superseded the open Dependabot PRs.
 

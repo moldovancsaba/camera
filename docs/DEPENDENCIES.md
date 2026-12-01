@@ -38,7 +38,7 @@ Nothing else is reported. Dependabot had earlier flagged Next 16.3.2 (two critic
 
 Only that plugin's `fast-glob` is replaced, by `tinyglobby` (already in the tree through `typescript-eslint` and the import resolver; it uses `picomatch`, which expands braces itself). `@next/eslint-plugin-next` calls `fast-glob` in one place: `dist/utils/get-root-dirs.js` runs `globSync(rootDir, { onlyDirectories: true })` for the folders named by `settings.next.rootDir`, which this repo never sets, so in this repository the call is never made.
 
-| Measure | Before (main, 6483bc06) | After |
+| Measure | Before (main, e645c784) | After |
 |---------|-------------------------|-------|
 | Direct dependencies / devDependencies / overrides | 23 / 15 / 7 | 23 / 15 / **8** |
 | Packages installed by `npm ci` | 622 | **609** (-13: 16 removed, 3 added) |
@@ -60,7 +60,7 @@ Removed: `fast-glob`, `micromatch`, `braces`, `fill-range`, `to-regex-range`, `i
 
 | Package | Why it is safe to remove |
 |---------|--------------------------|
-| `@mantine/dropzone` (and its own dependencies `react-dropzone`, `attr-accept`, `file-selector`) | No file imports it, no CSS imports its stylesheet, no config names it, and none of the five installed GDS packages lists it as a dependency or peer (`grep` over `node_modules/@sovereignsquad/`). Every upload zone uses `UploadDropzone` from `@sovereignsquad/gds-core/client`. It came in with the first Mantine foundation commit (`2e84ba0b`) and was never used. |
+| `@mantine/dropzone` (and its own dependencies `react-dropzone`, `attr-accept`, `file-selector`) | No file imports it, no CSS imports its stylesheet, no config names it, and none of the five installed GDS packages lists it as a dependency or peer (`grep` over `node_modules/@sovereignsquad/`). Every upload zone uses `UploadDropzone` from `@sovereignsquad/gds-core/client`. It came in with the first Mantine foundation commit (`f24588dc`) and was never used. |
 
 The try-on removal (issue 557) left no unused package: the integration talked to its separate worker over plain HTTP and added no library of its own. `axios`, `archiver`, `qrcode`, `resend`, `sharp`, `@napi-rs/canvas` and the two Upstash packages are each imported by live code.
 
@@ -86,19 +86,19 @@ No module is imported without being declared (the only names the script could no
 
 | File | Evidence |
 |------|----------|
-| `components/admin/HashtagInput.tsx` | No importer since the FunFitFan removal (`e96bec57`, 2026-05-23); `gds_fix_handover.md` S39 already said "Delete: no call sites"; `docs/ELEMENT_INVENTORY.md` listed it as an orphan |
-| `components/admin/RemoveSubmissionButton.tsx` | No importer since `59c7d755` (2026-05-14, the gallery removal workflow); listed as an orphan in `docs/ELEMENT_INVENTORY.md` |
+| `components/admin/HashtagInput.tsx` | No importer since the FunFitFan removal (`6c2e6ad9`, 2026-05-23); `gds_fix_handover.md` S39 already said "Delete: no call sites"; `docs/ELEMENT_INVENTORY.md` listed it as an orphan |
+| `components/admin/RemoveSubmissionButton.tsx` | No importer since `a69425ad` (2026-05-14, the gallery removal workflow); listed as an orphan in `docs/ELEMENT_INVENTORY.md` |
 | `components/shared/LoadingSpinner.tsx`, `components/shared/index.ts` | The spinner was imported only by the index, and nothing imports the index (`@/components/shared` appears nowhere). The folder is gone |
 | `lib/admin/upload-image-client.ts` | `RELEASE_NOTES.md` (library step 5, camera#368) already says it "has no caller left" |
-| `lib/auth/oauth-return-message.ts` | Importer removed with FunFitFan (`e96bec57`); the admin login has its own messages (`app/admin/login/page.tsx`) |
+| `lib/auth/oauth-return-message.ts` | Importer removed with FunFitFan (`6c2e6ad9`); the admin login has its own messages (`app/admin/login/page.tsx`) |
 | `lib/gds/notifications.ts` | One line re-exporting `notifications`; `components/capture/notify.ts` imports `@mantine/notifications` directly and nothing imports this file |
 | `lib/logos/utils.ts` | `selectRandomLogo` is dead (the product shows the first active logo; `docs/ELEMENT_INVENTORY.md` gfx-023 says so) |
-| `lib/slideshow/open-slideshow.ts` | Importer removed with FunFitFan (`e96bec57`) |
+| `lib/slideshow/open-slideshow.ts` | Importer removed with FunFitFan (`6c2e6ad9`) |
 | `scripts/add-uuid-fields.mjs`, `fix-submission-eventids.mjs`, `fix-null-eventid-submissions.mjs`, `cleanup-orphaned-frames.mjs`, `migrate-frames-add-frameId.ts`, `backfill-dimensions.mjs`, `disable-create-own-share-button-events.ts`, `push-vercel-env.mjs` | One-off migrations and repairs from 2025-11 to 2026-06 that write to the database (or to Vercel). Not named by `package.json`, the workflow, any document, another script or `.env.example`. Several carry hard-coded ids and read `.env.local` themselves. They stay in git history |
 | `scripts/audit-playcounts.mjs`, `check-aspect-ratios.mjs`, `check-all-event-submissions.mjs`, `check-pseudo-users.js`, `test-aggregation.js` | One-off read-only diagnostics of 2025-11 (a hard-coded slideshow id, the pseudo-users investigation); same: named nowhere |
 | Overrides `postcss` 8.5.23 and `esbuild` 0.28.1 (June 2026, "fix dependency audit findings") | Their reason is gone: `next` 16.3.8 itself requires `postcss` 8.5.23 exactly, `@tailwindcss/postcss` asks `^8.5.16`, `tsx` asks `esbuild ~0.28.0`. Removed one by one and together with `npm install --package-lock-only`: `package-lock.json` came out **byte for byte the same** (apart from the four `libc` lines npm 10.9 drops), so the resolved tree is unchanged (`npm explain postcss`, `npm explain esbuild`) |
 
-| Measure | Before (main, 6483bc06) | After |
+| Measure | Before (main, e645c784) | After |
 |---------|-------------------------|-------|
 | Direct dependencies / devDependencies / overrides | 23 / 15 / 7 | 23 / 15 / **5** |
 | Packages installed by `npm ci` | 622 | 622 (no package leaves; every dependency is used) |
@@ -188,7 +188,7 @@ Checked with `npm view <name>@<installed> deprecated` for the direct registry de
 
 `archiver` 7 pulled `glob` 10 through `archiver-utils`, and with it a family of packages that only `glob` needed. `archiver` 8 (an ES module, no default export) has no `archiver-utils` and no `glob`. The route code changed in two lines (`new ZipArchive({ zlib: { level: 6 } })` instead of `archiver('zip', ...)`), and the loop that fetches the pictures and fills the archive moved from the route into `lib/events/image-zip.ts` so that a unit test can read the archive.
 
-| Measure | Before (main, 6483bc06) | After |
+| Measure | Before (main, e645c784) | After |
 |---------|-------------------------|-------|
 | Direct dependencies / devDependencies / overrides | 23 / 15 / 7 | 23 / 15 / 7 |
 | Packages installed by `npm ci` | 622 | **594** (minus 28: 31 removed, 3 added) |

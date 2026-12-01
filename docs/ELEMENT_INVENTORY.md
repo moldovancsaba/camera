@@ -2,11 +2,11 @@
 
 > **Written before the try-on removal (issue 557, 2026-10-10).** Where this document mentions try-on, it describes the app as it was on its date; the integration has been removed from the app, see [TRYON_REMOVED.md](TRYON_REMOVED.md). Read those places as history.
 
-> **A frozen reading of `main` at 6db8dcd (2026-10-09); its rows are not updated.** Since then: the consent controls (the acceptance sentence on the Who-are-you page, the public gallery permission, the three documents of the default consent page) became the checkbox settings, shown or not and required or optional, at the partner, the event and each checkbox (issue 558; `docs/JOURNEY_DEFAULT_PAGES.md`), so the rows for those switches and for the old gallery control describe controls that are replaced; the camera setting is a four-way selector (issue 547); the try-on hub (`/admin/tryon`) with its Queue, Identity, Maintenance, Garments and AI Setups screens is gone; `/admin/tryon/vetting` is `/admin/vetting`; the vendored GDS is 6.8.0. Line numbers refer to that commit.
+> **A frozen reading of `main` at a6d8981 (2026-10-09); its rows are not updated.** Since then: the consent controls (the acceptance sentence on the Who-are-you page, the public gallery permission, the three documents of the default consent page) became the checkbox settings, shown or not and required or optional, at the partner, the event and each checkbox (issue 558; `docs/JOURNEY_DEFAULT_PAGES.md`), so the rows for those switches and for the old gallery control describe controls that are replaced; the camera setting is a four-way selector (issue 547); the try-on hub (`/admin/tryon`) with its Queue, Identity, Maintenance, Garments and AI Setups screens is gone; `/admin/tryon/vetting` is `/admin/vetting`; the vendored GDS is 6.8.0. Line numbers refer to that commit.
 
 > **Current-state note:** this inventory is historical. Since its snapshot, Global/Partner named slideshow defaults and Partner landing-page defaults were delivered. Current ownership and inheritance rules are in [PARTNER_CONTENT_DEFAULTS.md](PARTNER_CONTENT_DEFAULTS.md); do not use the frozen rows below as the current capability list.
 
-Research of 2026-10-09 (camera#412, register item 151), read from the code of `main` at 6db8dcd. **Nothing was run and nothing was changed.** It answers the owner's request to collect *all* elements needed to deliver an event (texts, graphics, anything visible on a screen, in an e-mail or in any admin screen), and to find which relates to what. The brick model that is built on it is [BUILDING_BRICKS.md](BUILDING_BRICKS.md).
+Research of 2026-10-09 (camera#412, register item 151), read from the code of `main` at a6d8981. **Nothing was run and nothing was changed.** It answers the owner's request to collect *all* elements needed to deliver an event (texts, graphics, anything visible on a screen, in an e-mail or in any admin screen), and to find which relates to what. The brick model that is built on it is [BUILDING_BRICKS.md](BUILDING_BRICKS.md).
 
 **477 rows in five readings** (flow 138, texts 72, graphics 108, admin editors 68, data model 91), and a sixth reading that measures how the admin screens use the design system (section F, 128 files). The same element can appear in more than one reading (the logo appears in all five); that overlap is the finding, not an error. Every row in the JSON files carries file and line references; the tables below shorten long cells (marked …). The full records are in [`_research/element-inventory/`](_research/element-inventory/).
 
@@ -760,7 +760,7 @@ Risks:
 
 ## F. How the admin screens use the design system (register item 152)
 
-### GDS use in the camera admin: findings (measured 2026-10-09, main 6db8dcd, GDS 6.3.0)
+### GDS use in the camera admin: findings (measured 2026-10-09, main a6d8981, GDS 6.3.0)
 Scope: 128 files (57 app/admin, 56 components/admin, 15 components/gds; 53 are page.tsx), 26,598 lines. Every number, per file, is in gds.json. Read-only scan, cross-checked with grep. Nothing was run in a browser or on a phone.
 
 #### Overall picture

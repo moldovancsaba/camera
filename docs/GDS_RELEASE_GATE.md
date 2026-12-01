@@ -1,6 +1,6 @@
 # Camera GDS Release Gate
 
-> **Status (2026-09-28)**: `.github/workflows/ci.yml` runs `npm run inventory:check` + `npm run release:check` on push/PR to `main` (reintroduced in v12.2.2 after the 2026-06 removal in `c0b8b54`). Vercel deploys are not gated on it — every push to `main` deploys whether CI passes or not — so run `npm run release:check` before every push to `main` (and before merging UI/admin/public/GDS changes). It chains the full sequence below and exits non-zero on the first failure.
+> **Status (2026-09-28)**: `.github/workflows/ci.yml` runs `npm run inventory:check` + `npm run release:check` on push/PR to `main` (reintroduced in v12.2.2 after the 2026-06 removal in `f961c48`). Vercel deploys are not gated on it — every push to `main` deploys whether CI passes or not — so run `npm run release:check` before every push to `main` (and before merging UI/admin/public/GDS changes). It chains the full sequence below and exits non-zero on the first failure.
 
 **Last Updated**: 2026-09-28
 

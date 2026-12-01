@@ -2,7 +2,7 @@
 
 **Version**: 12.3.44
 **Last Updated**: 2026-09-28
-_Verified @ a87d78f_
+_Verified @ 2cbcffe_
 
 Camera uses a **single long-lived branch, `main`**, plus short-lived feature/fix
 branches. There is no `dev` or `preview` branch — an earlier draft of this
@@ -28,7 +28,7 @@ merged into `main` and then left in place or deleted.
   No bypass lists exist.
 - Before that date most changes were pushed directly to `main`: of 76
   first-parent commits since 2026-08-20, two arrived via PRs (#132, #133), and
-  CI was red on `main` from `386d3fe` to `06f3029` while each of those commits
+  CI was red on `main` from `2b0c45b` to `9b75414` while each of those commits
   deployed. That can no longer happen.
 - Vercel deploys every commit that lands on `main` without waiting for CI, so the
   protection rule is what stands between a red check and production.

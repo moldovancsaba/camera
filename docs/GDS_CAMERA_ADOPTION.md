@@ -283,7 +283,7 @@ adoption.
 
 Checked `CHANGELOG.md`/`DEPRECATIONS_AND_MIGRATIONS.md` across the full range: zero new
 breaking changes past `6.0.0`. `type-check`, `gds:check`, `verify:production-guards`, and
-`build` all clean (see commit `65e6c13`). `gds-adoption.json`'s `gdsVersion` was left at
+`build` all clean (see commit `fc23f85`). `gds-adoption.json`'s `gdsVersion` was left at
 `3.9.0` again here, same rationale.
 
 ### 2026-08-21: vendored GDS bumped `6.2.0` → `6.3.0`, and `gdsVersion` now tracks it for real
@@ -342,7 +342,7 @@ The same token is also set as a `GITHUB_TOKEN` project environment variable in V
 `npx vercel@latest --prod`, which builds remotely on Vercel's own infrastructure and needed
 the credential there too. Confirmed live: the latest Vercel deployment is `READY`.
 
-### 2026-09-08: back to vendored tarballs (v12.3.29, `6246dbf`)
+### 2026-09-08: back to vendored tarballs (v12.3.29, `39f8b2a`)
 
 The registry install above lasted two weeks. From 2026-09-07 every CI `npm ci` failed with a
 403 from GitHub Packages (org Packages billing limit). `@sovereignsquad/gds-{core,theme,admin,compliance,eslint-config}`

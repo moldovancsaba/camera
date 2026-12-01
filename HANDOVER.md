@@ -2,7 +2,7 @@
 
 ## Current change — fleet version lockstep v12.3.51
 
-Merged to main 2026-11-20 (commit `bd222de5`). Synchronized `camera` package version from `12.3.47` to `12.3.51` in strict lockstep with the connected workspace fleet (`messmass`, `fanmass`, `savetheworld`) per [fleet-version-policy.md](file:///Users/Shared/Projects/messmass/docs/_audit/fleet-version-policy.md). Passed `npm run type-check`. No breaking API changes.
+Merged to main 2026-11-20 (commit `9687fdda`). Synchronized `camera` package version from `12.3.47` to `12.3.51` in strict lockstep with the connected workspace fleet (`messmass`, `fanmass`, `savetheworld`) per [fleet-version-policy.md](file:///Users/Shared/Projects/messmass/docs/_audit/fleet-version-policy.md). Passed `npm run type-check`. No breaking API changes.
 
 ## Current change — optional photo content precheck
 
@@ -187,7 +187,7 @@ Open work is tracked on the GitHub project board, not in this file (next section
 
 ## Status 2026-10-13, after PR #642 (v12.3.42 plus the unreleased entries)
 
-One page to start from: **what is done, what happens next, what is still not delivered but needed.** The detail of each item is in `RELEASE_NOTES.md` (the "v12.3.42" entry and the "Unreleased" entries above it); the open work and its order is the board (project #24, **Order** column; rules and waves in `docs/EXECUTION_ORDER.md`). The last fleet-wide read was on 2026-10-13 about 05:00 UTC; see its recorded counts below. **Camera checked again on 2026-10-13 at 13:38 UTC:** `main` is `69b4a6cc` after PR #642; the version remains 12.3.42 through the match freeze; issue #641 is closed and its project #24 item is Done. Production returned HTTP 200 for `/`, 404 for an unknown share token, and 307 to login for `/admin/events`. No real event photo or email was changed. The held try-on draft #576 remains open.
+One page to start from: **what is done, what happens next, what is still not delivered but needed.** The detail of each item is in `RELEASE_NOTES.md` (the "v12.3.42" entry and the "Unreleased" entries above it); the open work and its order is the board (project #24, **Order** column; rules and waves in `docs/EXECUTION_ORDER.md`). The last fleet-wide read was on 2026-10-13 about 05:00 UTC; see its recorded counts below. **Camera checked again on 2026-10-13 at 13:38 UTC:** `main` is `a4667a85` after PR #642; the version remains 12.3.42 through the match freeze; issue #641 is closed and its project #24 item is Done. Production returned HTTP 200 for `/`, 404 for an unknown share token, and 307 to login for `/admin/events`. No real event photo or email was changed. The held try-on draft #576 remains open.
 
 ### 1. Done since 12.3.41 (all merged, all live)
 1. **Fleet release 12.3.42** in camera, messmass, fanmass, try-on and savetheworld (version-only in the four; `docs/_audit/fleet-version-policy.md` in messmass).

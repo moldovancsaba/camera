@@ -12,7 +12,7 @@ Current SSOT alignment target:
 Compliance artifact:
 
 - [gds-adoption.json](../gds-adoption.json) is the machine-readable declaration of Camera's active contract coverage, exceptions, and migration state.
-- [docs/GDS_RELEASE_GATE.md](GDS_RELEASE_GATE.md) defines the required release validation commands (currently run locally; the CI lane was removed in `c0b8b54`).
+- [docs/GDS_RELEASE_GATE.md](GDS_RELEASE_GATE.md) defines the required release validation commands (currently run locally; the CI lane was removed in `f961c48`).
 
 ## Primitive Categories
 

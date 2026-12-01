@@ -211,7 +211,7 @@ Camera admin UI follows the portfolio [General Design System](https://github.com
 GDS release gate:
 
 - `npm` is the canonical CI/release package manager because `package-lock.json` is present
-- GitHub Actions workflows were removed in 2026-06 (commit `c0b8b54`) and then reintroduced: `.github/workflows/ci.yml` now runs `npm run release:check` (gds manifest + compliance + boundary, type-check, lint, `test:unit`, production-guards, build) on every push/PR
+- GitHub Actions workflows were removed in 2026-06 (commit `f961c48`) and then reintroduced: `.github/workflows/ci.yml` now runs `npm run release:check` (gds manifest + compliance + boundary, type-check, lint, `test:unit`, production-guards, build) on every push/PR
 - release-gate details are maintained in [docs/GDS_RELEASE_GATE.md](docs/GDS_RELEASE_GATE.md); CI (`.github/workflows/ci.yml`) runs `npm run inventory:check` then `npm run release:check` on push/PR to `main`, and Vercel deploys are not gated on it
 
 Reusable exception guidance:

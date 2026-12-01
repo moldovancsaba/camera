@@ -138,7 +138,7 @@ Response: `{ success: true, appRole } | { success: false, error: 'no_access' }` 
 Since v12.3.39 an SSO 401/403 on the permission read answers 403
 `{ success: false, error: 'sso_token_cannot_read_camera_permission' }` instead
 of a 500. That is the answer on every messmass login today: SSO lets a token
-read only its own client's permission records (sso `6fb1b6a7`, 2026-05-10),
+read only its own client's permission records (sso `7ddfd8eb`, 2026-05-10),
 and the forwarded token was issued to messmass, so the shared session is never
 minted. messmass treats any non-OK answer as "no camera session", so its own
 login is unaffected. Minting it needs the permission read to use Camera's own
