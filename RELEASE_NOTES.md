@@ -1,5 +1,10 @@
 # RELEASE_NOTES.md
 
+## Unreleased — every photo until 2026-12-01 is opt-in; 19 erased photos restored (2026-12-01)
+
+- **Changed (data, owner answers 603 and 602):** the owner confirmed that every photo taken until 2026-12-01 is opt-in and that there is no expired status for them. All 2,021 submissions now have `consentStatus: 'received'`, `marketingConsent: true` and their `optIn` record (taken back from the 2026-11-30 repair backup, which had removed them), plus an owner media-use authorization (`mediaUseAuthorization`, source `event_owner_instruction`, batch `owner-optin-all-2026-12-01`, all eight scopes) wherever the submission belongs to an event, so the unconsented-capture purge leaves them alone. 322 submissions without an event id have no photo and get no authorization. Before-state: `/Users/Shared/Projects/_backups/camera-optin-all-20261201T1922Z/`.
+- **Restored (data):** 19 photos that the purge had erased on 2026-10-22 survived as Fanmass analysis copies. They were re-added through the event Gallery upload (AS Roma x Udine 3, MTK Budapest x ETO FC 5, HC Zagreb x Aalborg Håndbold 7, Rögle Ängelholm x HC Davos 3, MTK Budapest x Budapest Honvéd FC 1), each linked both ways to its erased original (`metadata.restoredFromSubmissionId` / `metadata.photoRestoredAsSubmissionId`) and carrying the same opt-in and owner authorization. The other erased photos have no surviving copy. Files and mapping: `/Users/Shared/Projects/_backups/camera-photo-recovery-20261201/`.
+
 ## Unreleased — two empty events removed (2026-12-01)
 
 - **Removed (data, owner answer 597, messmass register 543):** the events "Debreceni VSC AI Analytics" (`b8d4ea36-…`) and "Debreceni VSC x Diósgyőri VTK" (`bca7183d-…`) and the one slideshow setting of the second. Neither had a submission, photo or any other linked document, and both pointed at messmass events that exist only in the stale pre-2026-11-23 cluster copy. Deleted the way `DELETE /api/events/[eventId]` does (one `deleteOne` per event, matched on `_id`, `eventId` and `messmassEventId`). Backup: `/Users/Shared/Projects/_backups/camera-597-20261201T1710Z/` (EJSON).
