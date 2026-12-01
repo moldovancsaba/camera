@@ -1,5 +1,10 @@
 # RELEASE_NOTES.md
 
+## Unreleased — failed pushes to messmass are retried (2026-12-01)
+
+- **Fixed (register 545):** a counter push or a tracked-link push to messmass that failed was never repeated, so the event kept old numbers in messmass until its next photo, decision or visit. A failed push now marks the event (`counterSync.retryPending` / `shortLinkSync.retryPending`), and a new scheduled job, `GET /api/internal/messmass-sync-retry` (every 15 minutes, `CRON_SECRET`), runs the ordinary sync again for up to 20 marked events; the next good push clears the mark. Camera still sends whole totals, so a repeated push changes nothing in messmass. When the counters are switched off or the event is unlinked, the job only drops the mark.
+- **Tests:** `lib/analytics/counters-sync.test.ts` and `lib/short-links/sync.test.ts` check that a failure sets the mark and a later success clears it. Not checked live: the job only runs after a real failed push.
+
 ## Unreleased — zod and minimatch security fixes (2026-12-01)
 
 - **Security (owner answer 600, Dependabot alerts 50 and 55):** `zod` below 4.6.6 (high) came in through `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` and `eslint-plugin-react-hooks`; `minimatch` 10.x below 11.0.1 (moderate) through `archiver` → `readdir-glob` and `typescript-eslint`. `package.json` `overrides` now pin `zod` to `^4.6.6` and `minimatch` to `^11.0.1` for those two parents, the ranges their own latest releases already require. Installed: zod 4.6.7, minimatch 11.0.10. The `minimatch` 3.1.5 used by ESLint is outside the alert range and unchanged.

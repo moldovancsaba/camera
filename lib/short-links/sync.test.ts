@@ -11,7 +11,7 @@ const TOTALS: LinkStatTotals = { visitQrCode: 5, visitShortUrl: 1, qrscanAndroid
 
 /** One event with an editable `shortLinkSync`, links yes or no, and the hit rows. */
 function setup(options: { tracked?: boolean; sync?: { pushedAt?: string; totals?: LinkStatTotals } } = {}) {
-  const event: { _id: ObjectId; messmassEventId: string; shortLinkSync?: { pushedAt?: string; totals?: LinkStatTotals } } = { _id: new ObjectId(), messmassEventId: 'a'.repeat(24), ...(options.sync ? { shortLinkSync: { ...options.sync } } : {}) };
+  const event: { _id: ObjectId; messmassEventId: string; shortLinkSync?: { pushedAt?: string; totals?: LinkStatTotals; retryPending?: boolean } } = { _id: new ObjectId(), messmassEventId: 'a'.repeat(24), ...(options.sync ? { shortLinkSync: { ...options.sync } } : {}) };
   const writes: unknown[] = [];
   const db = {
     collection: (name: string) => {
@@ -26,9 +26,13 @@ function setup(options: { tracked?: boolean; sync?: { pushedAt?: string; totals?
           event.shortLinkSync = { ...event.shortLinkSync, pushedAt: update.$set['shortLinkSync.pushedAt'] };
           return before;
         },
-        updateOne: async (_filter: unknown, update: { $set: Record<string, LinkStatTotals> }) => {
+        updateOne: async (_filter: unknown, update: { $set: Record<string, unknown>; $unset?: Record<string, unknown> }) => {
           writes.push(update);
-          event.shortLinkSync = { ...event.shortLinkSync, totals: update.$set['shortLinkSync.totals'] };
+          const next: NonNullable<typeof event.shortLinkSync> = { ...event.shortLinkSync };
+          if ('shortLinkSync.totals' in update.$set) next.totals = update.$set['shortLinkSync.totals'] as LinkStatTotals;
+          if (update.$set['shortLinkSync.retryPending'] === true) next.retryPending = true;
+          if (update.$unset && 'shortLinkSync.retryPending' in update.$unset) delete next.retryPending;
+          event.shortLinkSync = next;
         },
       };
     },
@@ -69,9 +73,11 @@ test('forcing (the admin panel) ignores the throttle and the unchanged check', a
 test('a refused push is reported, keeps the old totals, and is repeated after the window', async () => {
   const s = setup({ sync: { pushedAt: new Date(T0.getTime() - 5 * SYNC_THROTTLE_MS).toISOString(), totals: { ...TOTALS, visitQrCode: 1 } } });
   assert.equal(await syncLinkStats(s.db, s.event, {}, s.deps(false)), 'failed');
-  assert.equal(s.writes.length, 0);
+  assert.equal(s.writes.length, 1, 'only the retry mark is written (register 545)');
+  assert.equal(s.event.shortLinkSync?.retryPending, true);
   assert.equal(s.event.shortLinkSync?.totals?.visitQrCode, 1);
   assert.equal(await syncLinkStats(s.db, s.event, {}, s.deps(true, new Date(T0.getTime() + 2 * SYNC_THROTTLE_MS))), 'pushed');
+  assert.equal(s.event.shortLinkSync?.retryPending, undefined, 'the good push clears the mark');
 });
 
 test('an event with no tracked links, or not linked to messmass, is never pushed', async () => {

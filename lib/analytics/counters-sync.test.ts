@@ -99,6 +99,14 @@ test('a refused push is a failure and does not remember the numbers, so the next
   assert.equal(await syncEventCounters(s.db, s.event, {}, s.deps(true, new Date(T0.getTime() + COUNTER_SYNC_THROTTLE_MS + 1))), 'pushed');
 });
 
+test('a failed push marks the event for the 15-minute retry job, and the next good push clears the mark (register 545)', async () => {
+  const s = setup({ on: true });
+  assert.equal(await syncEventCounters(s.db, s.event, {}, s.deps(false)), 'failed');
+  assert.equal((s.stored().counterSync as { retryPending?: boolean }).retryPending, true);
+  assert.equal(await syncEventCounters(s.db, s.event, {}, s.deps(true, new Date(T0.getTime() + COUNTER_SYNC_THROTTLE_MS + 1))), 'pushed');
+  assert.equal((s.stored().counterSync as { retryPending?: boolean }).retryPending, undefined);
+});
+
 test('no numbers at all: nothing is sent (never an empty push)', async () => {
   const s = setup({ on: true, counters: { totals: {}, averages: {}, labels: {} } });
   assert.equal(await syncEventCounters(s.db, s.event, {}, s.deps()), 'nothing_to_send');

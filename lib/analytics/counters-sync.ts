@@ -11,6 +11,7 @@
  *
  * To keep a busy event from calling messmass on every decision, an event is pushed at most once per `COUNTER_SYNC_THROTTLE_MS`: the slot is claimed with one atomic update of
  * `event.counterSync.pushedAt`, so decisions arriving together make one push. The numbers of the last good push are kept next to it, and a push that would say nothing new is not made.
+ * A push that fails marks the event `counterSync.retryPending`, and the 15-minute job `GET /api/internal/messmass-sync-retry` tries it again until one succeeds.
  */
 
 import type { Db, ObjectId } from 'mongodb';
@@ -78,13 +79,25 @@ export async function syncEventCounters(db: Db, event: SyncedEvent, options: { f
     const counters = await deps.counters(db, { eventId: event.eventId, partnerId: before.partnerId, annotationVocabulary: before.annotationVocabulary });
     if (!hasCounters(counters)) return 'nothing_to_send';
     if (!options.force && sameCounters(parseCounterSet(before.counterSync?.counters), counters)) return 'unchanged';
-    if (!(await deps.push(messmassEventId, { totals: counters.totals, averages: counters.averages, labels: counters.labels }))) return 'failed';
-    await events.updateOne({ _id: event._id }, { $set: { 'counterSync.counters': counters } });
+    if (!(await deps.push(messmassEventId, { totals: counters.totals, averages: counters.averages, labels: counters.labels }))) {
+      await markRetry(db, event._id);
+      return 'failed';
+    }
+    await events.updateOne({ _id: event._id }, { $set: { 'counterSync.counters': counters }, $unset: { 'counterSync.retryPending': '' } });
     return 'pushed';
   } catch (error) {
     console.error('The counters for messmass could not be synced', error instanceof Error ? error.message : error);
+    await markRetry(db, event._id).catch(() => undefined);
     return 'failed';
   }
+}
+
+/**
+ * A failed push leaves `counterSync.retryPending: true` on the event (register 545: a lost push used to stay lost until the next photo or decision). The scheduled job
+ * `GET /api/internal/messmass-sync-retry` (every 15 minutes) runs the sync again for those events; the next good push clears the mark.
+ */
+async function markRetry(db: Db, id: ObjectId): Promise<void> {
+  await db.collection(COLLECTIONS.EVENTS).updateOne({ _id: id }, { $set: { 'counterSync.retryPending': true } });
 }
 
 export interface CounterState {
