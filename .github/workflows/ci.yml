@@ -39,6 +39,9 @@ permissions:
 
 jobs:
   verify:
+    # The job name `Verify` is load-bearing: the Vercel production gate (project 04_camera, Settings -> Build and Deployment ->
+    # Deployment Checks, P0-02, camera issue 809) waits for a green GitHub check with exactly this name before promoting a
+    # production deployment. Renaming the job stops every production promotion. Rollback of the gate: remove the check there.
     name: Verify
     runs-on: ubuntu-latest
     timeout-minutes: 25

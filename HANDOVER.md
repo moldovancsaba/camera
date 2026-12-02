@@ -1,5 +1,9 @@
 # Handover
 
+## Current change — Vercel production waits for Verify (P0-02, camera issue 809)
+
+Since 2026-12-02 Vercel project `04_camera` holds every production deployment until the GitHub check named `Verify` (`.github/workflows/ci.yml`, job `verify`) is green for its commit; a red, cancelled or skipped `Verify` leaves production on the previous deployment. The job name is load-bearing (comment in the workflow). `main` blocks force-push and deletion but needs no pull request (owner, 2026-11-30). Rollback: remove the check in Vercel, project `04_camera` -> Settings -> Build and Deployment -> Deployment Checks. Details: RUNBOOK.md "Production gate", docs/BRANCHING.md.
+
 ## Current change — fleet version lockstep v12.3.51
 
 Merged to main 2026-11-20 (commit `5faf08d3`). Synchronized `camera` package version from `12.3.47` to `12.3.51` in strict lockstep with the connected workspace fleet (`messmass`, `fanmass`, `savetheworld`) per [fleet-version-policy.md](file:///Users/Shared/Projects/messmass/docs/_audit/fleet-version-policy.md). Passed `npm run type-check`. No breaking API changes.

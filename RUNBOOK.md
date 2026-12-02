@@ -6,9 +6,11 @@
 
 Single long-lived branch `main` (production), plus short-lived per-task branches
 (`feature/*`, `fix/*`, `chore/*`, `dependabot/*`, …) merged in and then
-deleted; no `dev`/`preview` branch exists. Every merge to `main` deploys. Changes
-must go through a pull request and the required `Verify` check; direct pushes are
-blocked. See the policy in
+deleted; no `dev`/`preview` branch exists. Every push to `main` builds a production
+deployment, and Vercel promotes it only after GitHub's `Verify` check is green
+(Deployment Checks, since 2026-12-02). The owner's order of 2026-11-30 is no pull
+requests: the full local gate (`npm run inventory:check`, `TZ=UTC npm run release:check`)
+runs before a push straight to `main`. See the policy in
 [docs/BRANCHING.md](docs/BRANCHING.md).
 
 ## Visual asset inheritance and experience defaults
@@ -60,11 +62,18 @@ DNS zone as part of this change: `sso.doneisbetter.com` is still the shared live
 identity provider for the app fleet. `fff.messmass.com` was detached on
 2026-09-30.
 
-`main` has a GitHub branch protection rule requiring a pull request (0
-approvals) and the `Verify` status check (`.github/workflows/ci.yml`). Since
-2026-09-30 it is enforced for admins (`enforce_admins: true`) and force-pushes
-are off, so every change reaches `main` through a green PR. Vercel deploys each
-merge to production without waiting for further checks.
+`main` has a GitHub branch protection rule that blocks force-pushes and deletion,
+enforced for admins. It no longer requires a pull request (owner, 2026-11-30: push
+straight to `main` after the full local gate).
+
+**Production gate (P0-02, camera issue 809, since 2026-12-02):** Vercel project
+`04_camera` has a Deployment Check on the GitHub check named `Verify`
+(`.github/workflows/ci.yml`, job `verify`). A production deployment built from a
+`main` commit is promoted only when that commit's `Verify` is green; a red,
+cancelled or skipped `Verify` leaves camera.messmass.com and go.messmass.com on the
+previous deployment. The check matches the job's display name, so renaming the
+job blocks every promotion. Rollback: remove the check in Vercel, project
+`04_camera` -> Settings -> Build and Deployment -> Deployment Checks.
 
 ### Verify after deploy
 
