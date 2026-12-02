@@ -19,7 +19,7 @@ const design = {
   updatedAt: 'x',
 };
 
-function setup(t: import('node:test').TestContext, options: { event?: Record<string, unknown> | null; deny?: boolean; imagesFail?: boolean } = {}) {
+function setup(t: import('node:test').TestContext, options: { event?: Record<string, unknown> | null; deny?: boolean; imagesFail?: boolean; role?: 'viewer' | 'manager' | 'admin' } = {}) {
   const generated: unknown[] = [];
   const generatedOptions: unknown[] = [];
   const access: Array<{ id: string; role: unknown }> = [];
@@ -38,6 +38,7 @@ function setup(t: import('node:test').TestContext, options: { event?: Record<str
       assertGlobalAdminOrPartnerEventAccess: async (_db: unknown, _s: unknown, eventId: string, role: unknown) => {
         access.push({ id: eventId, role });
         if (options.deny) throw apiReal.apiForbidden('No access to this event');
+        return { role: options.role ?? 'viewer', partnerId: 'p' };
       },
     },
   });
@@ -70,6 +71,18 @@ test('GET returns the snapshot, the default list and the limits to a viewer', as
   assert.equal(body.data.generatedFrameEnabled, true);
   assert.deepEqual(body.data.defaultMessages, [...DEFAULT_FRAME_MESSAGES]);
   assert.deepEqual(body.data.limits, { maxMessages: 10, maxLength: 80, maxImages: 40 });
+  assert.equal(body.data.canEdit, false, 'a viewer is not offered save, refresh or reset');
+});
+
+test('GET tells a manager and an admin that they may change the setup', async (t) => {
+  for (const role of ['manager', 'admin'] as const) {
+    await t.test(role, async (st) => {
+      setup(st, { role });
+      const { GET } = await importRoute(`get-${role}`);
+      const body = await (await GET(req('GET'), ctx())).json();
+      assert.equal(body.data.canEdit, true);
+    });
+  }
 });
 
 test('GET for an event without a snapshot returns null, not an error', async (t) => {

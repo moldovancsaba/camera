@@ -6,7 +6,7 @@
  *   generated afterwards, one per usable message (a 502 means the list is saved but the images are not; repeat the request).
  *   `darkArea` (`frame`, the default, or `generated`) says where the dark area of the designs comes from: their own layers, or the mask of the generated default frame.
  *   `messageFrames` says which frames of the event (assigned, switched on, with a message area) each message is written on, one id or a list (camera#366, issue 449).
- * The GET answer also lists those frames (`availableFrames`) so the editor can offer them, and `inheritedSlots` (`{ slots, source }`: what the slots follow when the event has none of its own).
+ * The GET answer says whether the caller may change it (`canEdit`, manager and above) and also lists those frames (`availableFrames`) so the editor can offer them, and `inheritedSlots` (`{ slots, source }`: what the slots follow when the event has none of its own).
  *
  * `[id]` is the Mongo _id of the event, as in the other admin event routes.
  */
@@ -39,16 +39,16 @@ type RouteContext = { params?: Promise<{ id: string }> };
 async function loadEvent(id: string, session: Session, minRole: 'viewer' | 'manager') {
   if (!ObjectId.isValid(id)) throw apiBadRequest('Invalid event id');
   const db = await connectToDatabase();
-  await assertGlobalAdminOrPartnerEventAccess(db, session, id, minRole);
+  const access = await assertGlobalAdminOrPartnerEventAccess(db, session, id, minRole);
   const event = await db.collection(COLLECTIONS.EVENTS).findOne({ _id: new ObjectId(id) });
   if (!event) throw apiNotFound('Event');
-  return { db, event };
+  return { db, event, role: access.role };
 }
 
 export const GET = withErrorHandler(async (request: NextRequest, context?: RouteContext) => {
   const session = await requireAuth(request);
   const { id } = await context!.params!;
-  const { db, event } = await loadEvent(id, session, 'viewer');
+  const { db, event, role } = await loadEvent(id, session, 'viewer');
   const carriers = await loadMessageFrames(db, event);
 
   return apiSuccess({
@@ -59,6 +59,8 @@ export const GET = withErrorHandler(async (request: NextRequest, context?: Route
     availableFrames: [...carriers.values()].map(({ frameId, name, imageUrl }) => ({ frameId, name, imageUrl })),
     // What the event's slots follow when it has none of its own (issue 502): its partner's default, the general default, or the built-in default frame.
     inheritedSlots: await loadInheritedSlots(db, event),
+    // A viewer may read the panel but not save, refresh or reset (PUT and refresh need a manager): the panel hides those buttons (issue 237).
+    canEdit: role === 'manager' || role === 'admin',
   });
 });
 

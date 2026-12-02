@@ -42,6 +42,8 @@ interface Loaded {
   defaultMessages: string[];
   limits: Limits;
   availableFrames?: CarrierFrame[];
+  /** False for a viewer: the server refuses their save, refresh and reset, so the panel does not offer them (issue 237). Missing means true. */
+  canEdit?: boolean;
 }
 
 /** The frames chosen for each message of a design, in the order of its messages; empty means no assigned design. */
@@ -400,7 +402,7 @@ export default function GeneratedFramePanel({
                 ? 'Enabled as a fallback; an active complete event frame takes precedence.'
                 : 'Enabled for photos without an active complete event frame.'}
           </p>
-          {!loaded.generatedFrameEnabled ? (
+          {loaded.canEdit === false ? null : !loaded.generatedFrameEnabled ? (
             <div>
             <Button type="button" loading={busy === 'refresh'} disabled={busy !== null} onClick={() => void refresh()}>
               Generate default frame
@@ -607,6 +609,12 @@ export default function GeneratedFramePanel({
               {validationError}
             </p>
           ) : null}
+          {loaded.canEdit === false ? (
+            <Text size="xs" c="dimmed" mt="md">
+              You can view this setup. A manager of the event can change the messages and draw the images.
+            </Text>
+          ) : (
+          <>
           <Group gap="xs" mt="md" wrap="wrap">
             <Button type="button" variant="light" size="xs" disabled={busy !== null || draft.length >= limits.maxMessages} onClick={() => { setDraft((list) => [...list, '']); setDraftFrames((list) => [...list, []]); }}>
               Add message
@@ -636,6 +644,8 @@ export default function GeneratedFramePanel({
           <Text size="xs" c="dimmed" mt="xs">
             Saving draws the images again, which takes a few seconds. {dirty ? 'You have unsaved changes.' : ''}
           </Text>
+          </>
+          )}
         </div>
 
         <div>
