@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { collectMediaReferences, createMediaDeleteTasks, deleteAndVerifyMediaReference } from './media-erasure';
+import { collectMediaReferences, createMediaDeleteTasks, deleteAndVerifyMediaReference, probeMediaReference } from './media-erasure';
 
 const TOKEN = 'vercel_blob_rw_Store123_secret';
 const BLOB = 'https://store123.public.blob.vercel-storage.com/event/photo.jpg';
@@ -108,4 +108,14 @@ test('a public asset still referenced by another live photo remains unresolved a
   });
   assert.deepEqual(outcome, { state: 'retry', errorCode: 'media_reference_shared' });
   assert.equal(deleteCalls, 0);
+});
+
+test('the read-only probe asks each provider whether the object still exists and never deletes', async () => {
+  const key = `camera/originals/event-1/${'a'.repeat(24)}/${'b'.repeat(64)}.jpg`;
+  assert.equal(await probeMediaReference({ refIndex: 0, provider: 'blob', url: BLOB, deleteUrl: null, variants: [] }, { checkBlobPublic: async () => 'absent' }), 'absent');
+  assert.equal(await probeMediaReference({ refIndex: 0, provider: 'r2', url: null, deleteUrl: null, objectKey: key, variants: [] }, { r2Exists: async () => true }), 'present');
+  assert.equal(await probeMediaReference({ refIndex: 0, provider: 'r2', url: null, deleteUrl: null, objectKey: 'bad', variants: [] }, { r2Exists: async () => true }), 'unknown');
+  assert.equal(await probeMediaReference({ refIndex: 0, provider: 'imgbb', url: IMG, deleteUrl: DELETE, variants: [] }, { checkPicture: async () => 'broken' }), 'absent');
+  assert.equal(await probeMediaReference({ refIndex: 0, provider: 'imgbb', url: IMG, deleteUrl: DELETE, variants: [] }, { checkPicture: async () => 'ok' }), 'present');
+  assert.equal(await probeMediaReference({ refIndex: 0, provider: 'blob', url: BLOB, deleteUrl: null, variants: [] }, { checkBlobPublic: async () => { throw new Error('net'); } }), 'unknown');
 });

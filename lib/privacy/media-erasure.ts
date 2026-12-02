@@ -27,7 +27,22 @@ export interface MediaDeleteTask {
   nextAttemptAt: string;
   lastErrorCode?: string;
   processingAt?: string;
+  /** When the worker's own absence check proved the object gone (set with `deleted` or `already_absent`). */
+  verifiedAbsentAt?: string;
 }
+
+/**
+ * The media-erasure worker release that reads the claimed receipt correctly (driver 6 returns the document from findOneAndUpdate).
+ * `process-erasure` stamps receipts it hands over with this value; the worker claims only stamped receipts, or older ones an operator
+ * approved (`mediaRedriveApprovedAt`). WHY: the earlier worker read `claimed.value` and never deleted a file, so older receipts are a
+ * backlog whose deletions the owner sees in `GET /api/admin/privacy/media-erasure-receipts` before they are re-driven (P0-25).
+ */
+export const MEDIA_WORKER_RELEASE = 2;
+
+/** Mongo clause: a receipt the worker may claim (handed over by this release, or an approved older one). */
+export const MEDIA_WORKER_CLAIMABLE_FILTER: Document = {
+  $or: [{ mediaWorkerRelease: MEDIA_WORKER_RELEASE }, { mediaRedriveApprovedAt: { $type: 'string' } }],
+};
 
 export type MediaDeleteOutcome =
   | { state: 'deleted' }
@@ -177,6 +192,31 @@ async function checkBlobPublicUrl(url: string): Promise<'absent' | 'present' | '
     });
     if (response.status === 404 || response.status === 410) return 'absent';
     if (response.status === 200 || response.status === 206) return 'present';
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * Read-only: does the provider still hold this object? Used by the operator view of stuck receipts, never deletes anything.
+ * Blob by a public one-byte GET (404/410 means gone), R2 by its existence check, ImgBB by the picture check of lib/media/broken.ts.
+ */
+export async function probeMediaReference(
+  reference: MediaReference,
+  options: { checkBlobPublic?: typeof checkBlobPublicUrl; r2Exists?: typeof cameraImageR2CopyExists; checkPicture?: typeof checkPicture } = {},
+): Promise<'present' | 'absent' | 'unknown'> {
+  try {
+    if (reference.provider === 'r2') {
+      if (!reference.objectKey || !isCameraImageR2Key(reference.objectKey)) return 'unknown';
+      return (await (options.r2Exists ?? cameraImageR2CopyExists)(reference.objectKey)) ? 'present' : 'absent';
+    }
+    if (!reference.url) return 'unknown';
+    if (reference.provider === 'blob') return await (options.checkBlobPublic ?? checkBlobPublicUrl)(reference.url);
+    if (reference.provider === 'imgbb') {
+      const state = await (options.checkPicture ?? checkPicture)(reference.url);
+      return state === 'broken' ? 'absent' : state === 'ok' ? 'present' : 'unknown';
+    }
     return 'unknown';
   } catch {
     return 'unknown';

@@ -7,6 +7,7 @@ import { logSharedSecretRejection } from '@/lib/security/safeEqual';
 import { checkSharedSecret } from '@/lib/security/safeEqual';
 import { logWarn } from '@/lib/observability/logger';
 import { encryptMediaReferences, minimalErasedSubmission } from '@/lib/privacy/erasure';
+import { MEDIA_WORKER_RELEASE } from '@/lib/privacy/media-erasure';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -126,7 +127,8 @@ const handler = withErrorHandler(async (request: NextRequest) => {
       const completed = await receipts.updateOne(
         { _id: receipt._id, requestId: receipt.requestId, status: 'processing', processingAt: now },
         {
-          $set: { status: nextStatus, recordErasedAt: erasedAt, updatedAt: now },
+          // mediaWorkerRelease: the media worker claims receipts handed over by this release (lib/privacy/media-erasure.ts).
+          $set: { status: nextStatus, recordErasedAt: erasedAt, mediaWorkerRelease: MEDIA_WORKER_RELEASE, updatedAt: now },
           $unset: { processingAt: '', errorCode: '' },
         },
       );

@@ -1,3 +1,15 @@
+/**
+ * Privacy media-erasure worker (Vercel cron, every minute, CRON_SECRET): claims one receipt, decrypts its provider references and deletes
+ * each Blob, R2 and ImgBB object with a verified absence check. A receipt reaches `media_erased` only when every task is `deleted` or
+ * `already_absent` (each with `verifiedAbsentAt`).
+ * Only receipts handed over by this release (`mediaWorkerRelease`) or approved by an operator (`mediaRedriveApprovedAt`) are claimed
+ * (MEDIA_WORKER_CLAIMABLE_FILTER): the earlier worker never deleted a file, and the owner sees that backlog before it is re-driven (P0-25).
+ *
+ * GET  -> process one receipt
+ * POST { request_id, photo_id }      -> retry a media_failed / media_review_required receipt (approves it for the worker)
+ * POST { approve_backlog: true }     -> approve every older receipt waiting in the media stage (field-scoped $set of mediaRedriveApprovedAt)
+ */
+
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { ObjectId, type Document } from 'mongodb';
@@ -9,12 +21,13 @@ import { decryptMediaReferences, type EncryptedMediaReferences } from '@/lib/pri
 import { requireCameraPrivacyMediaKey } from '@/lib/privacy/internal';
 import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
 import {
+  MEDIA_WORKER_CLAIMABLE_FILTER,
   collectMediaReferences,
   createMediaDeleteTasks,
   deleteAndVerifyMediaReference,
   type MediaDeleteTask,
 } from '@/lib/privacy/media-erasure';
-import { logWarn } from '@/lib/observability/logger';
+import { logInfo, logWarn } from '@/lib/observability/logger';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -88,7 +101,7 @@ async function processOne(db: Awaited<ReturnType<typeof connectToDatabase>>, now
   const now = nowDate.toISOString();
   const staleBefore = new Date(nowDate.getTime() - STALE_CLAIM_MS).toISOString();
   const leaseToken = randomUUID();
-  const claimed = await receipts.findOneAndUpdate(
+  const receipt = await receipts.findOneAndUpdate(
     {
       $and: [
         { $or: [
@@ -103,12 +116,14 @@ async function processOne(db: Awaited<ReturnType<typeof connectToDatabase>>, now
           { status: 'media_processing', mediaProcessingAt: { $lt: staleBefore } },
         ] },
         { $or: [{ mediaProcessingAt: { $exists: false } }, { mediaProcessingAt: { $lt: staleBefore } }] },
+        MEDIA_WORKER_CLAIMABLE_FILTER,
       ],
     },
     { $set: { status: 'media_processing', mediaProcessingAt: now, mediaLeaseToken: leaseToken, updatedAt: now } },
-    { sort: { createdAt: 1, _id: 1 }, returnDocument: 'after' },
+    // mongodb driver 6 returns the document itself (not `{ value }`) unless includeResultMetadata is true; reading `.value` here made
+    // every run a no-op that claimed a receipt and deleted nothing (P0-25).
+    { sort: { createdAt: 1, _id: 1 }, returnDocument: 'after', includeResultMetadata: false },
   );
-  const receipt = claimed?.value;
   if (!receipt) return null;
 
   try {
@@ -129,6 +144,11 @@ async function processOne(db: Awaited<ReturnType<typeof connectToDatabase>>, now
     }
 
     const due = dueTasks(tasks, now);
+    logInfo('privacy.camera_erasure.media_claimed', 'A media erasure receipt was claimed', {
+      requestRef: String(receipt.requestId ?? '').slice(-8),
+      photoRef: receipt._id.toHexString().slice(-8),
+      dueTasks: due.length,
+    });
     if (!due.length && tasks.length === 0) {
       await receipts.updateOne(
         { _id: receipt._id, mediaLeaseToken: leaseToken },
@@ -162,6 +182,8 @@ async function processOne(db: Awaited<ReturnType<typeof connectToDatabase>>, now
       delete task.processingAt;
       if (outcome.state === 'deleted' || outcome.state === 'already_absent') {
         task.status = outcome.state;
+        // deleteAndVerifyMediaReference returns these states only after its own absence check.
+        task.verifiedAbsentAt = nowAfter;
         delete task.lastErrorCode;
         continue;
       }
@@ -191,6 +213,13 @@ async function processOne(db: Awaited<ReturnType<typeof connectToDatabase>>, now
         $unset: { mediaProcessingAt: '', mediaLeaseToken: '', ...(complete ? { mediaReferences: '' } : {}) },
       },
     );
+    if (complete) {
+      logInfo('privacy.camera_erasure.media_erased', 'Every provider copy of an erased photo is verified absent', {
+        requestRef: String(receipt.requestId ?? '').slice(-8),
+        photoRef: receipt._id.toHexString().slice(-8),
+        tasks: tasks.length,
+      });
+    }
     if (unresolved || exhausted) {
       logWarn('privacy.camera_erasure.media_unresolved', 'A provider media deletion needs recovery and the erasure remains incomplete', {
         requestRef: String(receipt.requestId ?? '').slice(-8),
@@ -246,7 +275,19 @@ const retryHandler = withErrorHandler(async (request: NextRequest) => {
   try { body = JSON.parse(raw); } catch { throw apiBadRequest('A valid JSON body is required'); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw apiBadRequest('A JSON object is required');
   const value = body as Record<string, unknown>;
-  if (Object.keys(value).some((key) => !['request_id', 'photo_id'].includes(key))) throw apiBadRequest('Only request_id and photo_id are supported');
+  if (Object.keys(value).length === 1 && value.approve_backlog === true) {
+    // The owner's step after reading GET /api/admin/privacy/media-erasure-receipts: release the receipts the earlier worker left in the
+    // media stage. Field-scoped: only mediaRedriveApprovedAt is set; the worker then deletes and verifies as for any new receipt.
+    const db = await connectToDatabase();
+    const approvedAt = new Date().toISOString();
+    const result = await db.collection(COLLECTIONS.PRIVACY_ERASURE_TOMBSTONES).updateMany(
+      { status: { $in: ['media_pending', 'media_processing'] }, $nor: [MEDIA_WORKER_CLAIMABLE_FILTER] },
+      { $set: { mediaRedriveApprovedAt: approvedAt } },
+    );
+    logInfo('privacy.camera_erasure.media_backlog_approved', 'Older media erasure receipts were approved for the worker', { approved: result.modifiedCount });
+    return apiSuccess({ version: 1, approved: result.modifiedCount, approvedAt });
+  }
+  if (Object.keys(value).some((key) => !['request_id', 'photo_id'].includes(key))) throw apiBadRequest('Only request_id and photo_id, or approve_backlog alone, are supported');
   const requestId = typeof value.request_id === 'string' ? value.request_id.trim() : '';
   const photoId = typeof value.photo_id === 'string' ? value.photo_id.trim().toLowerCase() : '';
   if (!UUID.test(requestId) || !PHOTO_ID.test(photoId)) throw apiBadRequest('A valid request_id and photo_id are required');
@@ -262,7 +303,8 @@ const retryHandler = withErrorHandler(async (request: NextRequest) => {
     : task);
   await receipts.updateOne(
     { _id, requestId, status: receipt.status },
-    { $set: { status: 'media_pending', mediaTasks: tasks, updatedAt: new Date().toISOString() }, $unset: { mediaLastErrorCode: '', mediaProcessingAt: '', mediaLeaseToken: '' } },
+    // A manual retry is an operator's explicit approval, so the receipt is claimable even if it predates this worker release.
+    { $set: { status: 'media_pending', mediaTasks: tasks, mediaRedriveApprovedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, $unset: { mediaLastErrorCode: '', mediaProcessingAt: '', mediaLeaseToken: '' } },
   );
   return apiSuccess({ version: 1, request_id: requestId, photo_id: photoId, status: 'media_pending', pending: tasks.filter((task) => ['pending', 'processing', 'retry'].includes(task.status)).length });
 });

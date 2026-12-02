@@ -559,6 +559,21 @@ durable receipt stays private and is retried after the key is configured.
 
 An authorized operator provisions the documented case-insensitive e-mail indexes with `npm run db:ensure-indexes` after reviewing the index plan and current Atlas load. This PR deliberately does not run that command against production. Test the endpoint only with a synthetic approved case and synthetic records in a non-production database. SSO must fetch every page until `complete: true` before scheduling target work. `ambiguous` and `invalid_proof` are review states, not permission to guess. `503` and `429` are retryable with bounded backoff. A successful resolution is not a deletion receipt; do not tell a requester that erasure is complete until all product, provider, export, and backup targets have receipts. Camera #509 still blocks backup/restore completeness.
 
+## Stuck media erasure (P0-25)
+
+Until 2026-12-02 the privacy media worker (`/api/internal/privacy/process-media-erasure`) read the wrong result shape from the database
+driver and deleted no file: every receipt it touched sat in `media_pending`/`media_processing` and `erasure-status` answered `in_progress`.
+The fix ships with a hold, so nothing older is deleted before the owner has seen it:
+
+1. Signed in as a global admin, open `https://camera.messmass.com/api/admin/privacy/media-erasure-receipts?probe=1`. Send the owner the
+   counts, the request ids, the task counts and `probe.present` (objects still online). `awaitingApproval: true` marks the older receipts.
+2. Release them (the people concerned asked for these deletions; the owner sees the list first):
+   `curl -sS -X POST -H "Authorization: Bearer $CRON_SECRET" -H 'Content-Type: application/json' -d '{"approve_backlog":true}' https://camera.messmass.com/api/internal/privacy/process-media-erasure`
+   It sets only `mediaRedriveApprovedAt` on those receipts; the every-minute worker then drains about one receipt a minute.
+3. Re-open the admin view once a day until `media_pending + media_processing = 0`; every task ends `deleted` or `already_absent` with
+   `verifiedAbsentAt`. A receipt left in `media_failed`/`media_review_required` carries error codes; fix the cause and use the per-photo
+   retry (`POST { request_id, photo_id }`).
+
 ## Bulk consent stamp of 2026-11-21 (history)
 
 A script outside this repo stamped every submission with `consentStatus: 'given'` on 2026-11-21. It was resolved by the owner's data fix of
