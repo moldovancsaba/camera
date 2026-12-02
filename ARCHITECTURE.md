@@ -131,6 +131,7 @@ The event capture layout resolves the localized `capture.loading` message for th
 - `/admin/landing-pages/**`
 - `/admin/submissions`
 - `/admin/users`
+- `/users/[name]` — a user's history (events, consents, photos, user management), reached from `/admin/users`. It sits outside `/admin` but is admin-only since P0-28: no session goes to `/admin/login`, anyone who is not a global admin with app access gets the 404 page, and it is never indexed.
 
 ## 4. Admin information architecture
 

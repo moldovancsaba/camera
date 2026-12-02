@@ -1,33 +1,32 @@
 /**
- * User Profile Page
+ * User Profile Page (admin only, P0-28)
  *
- * Displays detailed user profile with all submissions, consents, and event participation.
- * Accessible at /users/[name] - shows full history and photo gallery.
+ * A user's history: events, consents, photos and user management (role / active / merge). Reached from the admin users list.
+ * Only a Camera global admin with app access sees it: no session goes to sign-in, anyone else gets the 404 page, which does not say
+ * whether a name exists (INV-A11). One bounded, projected query (lib/admin/user-profile-query.ts, newest 500) replaces the old read of the
+ * whole collection, nothing about the person is logged, and the page is never indexed.
  *
- * Admins with Camera app access (`admin` / `superadmin`) see user management (role / active / merge) on this page.
- *
- * Note: Usernames in URLs are sanitized (spaces/special chars → underscores)
- * We search for matching names by converting both to sanitized format
+ * Note: Usernames in URLs are sanitized (every character outside A-Z, a-z, 0-9 becomes an underscore); the query reverses that per character.
  */
 
 import { connectToDatabase } from '@/lib/db/mongodb';
 import Link from 'next/link';
 import Image from 'next/image';
-import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import { notFound, redirect } from 'next/navigation';
 import { Badge, Card, Container, Group, SimpleGrid, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
 import { getSession } from '@/lib/auth/session';
 import { buildUserManagementPropsFromSubmissions } from '@/lib/admin/build-user-management-props';
 import UserManagementActions from '@/components/admin/UserManagementActions';
-import { isPubliclyVisible, visibilityInputOf } from '@/lib/submissions/visibility';
+import { authEntryPathForCurrentHost } from '@/lib/auth/auth-entry';
+import { COLLECTIONS } from '@/lib/db/schemas';
+import { PROFILE_PROJECTION, PROFILE_ROW_LIMIT, parseProfileName, profileAccess, profileFilter } from '@/lib/admin/user-profile-query';
+import { logInfo, reportServerError } from '@/lib/observability/logger';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * Sanitize username for comparison
- * Replaces spaces and special characters with underscores
- */
-function sanitizeUsername(name: string): string {
-  return name.replace(/[^a-zA-Z0-9]/g, '_');
+export async function generateMetadata(): Promise<Metadata> {
+  return { robots: { index: false, follow: false } };
 }
 
 function isLikelyEmail(value: string): boolean {
@@ -65,7 +64,7 @@ function resolveDisplayName(userName: string | undefined, nameFromUserInfo: stri
       return normalizedUserName;
     }
   }
-  return 'Guest';
+  return 'User';
 }
 
 interface PageProps {
@@ -93,6 +92,7 @@ interface SubmissionRecord {
   previewImageUrl?: string | null;
   frameName?: string;
   playCount?: number;
+  mediaHealth?: { broken?: boolean };
 }
 
 interface ConsentRecord {
@@ -126,81 +126,44 @@ interface UserProfileView {
     playCount: number;
   }>;
   totalPhotos: number;
+  limited: boolean;
 }
 
 export default async function UserProfilePage({ params }: PageProps) {
   const { name } = await params;
-  const sanitizedUrlName = name;  // Already sanitized in URL (spaces → underscores)
   const session = await getSession();
-  const viewerCanManageUsers =
-    (session?.appRole === 'admin' || session?.appRole === 'superadmin') &&
-    session.appAccess !== false;
+  const access = profileAccess(session);
+  if (access === 'sign_in') redirect(await authEntryPathForCurrentHost());
+  if (access !== 'admin') notFound();
+  const viewerCanManageUsers = true;
+  const query = parseProfileName(name);
+  if (!query) notFound();
 
   let user: UserProfileView | null = null;
-  let error = null;
   let managementProps: Awaited<
     ReturnType<typeof buildUserManagementPropsFromSubmissions>
   > = null;
 
+  let submissions: SubmissionRecord[] = [];
   try {
     const db = await connectToDatabase();
-    
-    console.log('=== User Profile Debug ===');
-    console.log('Looking for user with sanitized name:', sanitizedUrlName);
-    
-    // Get all submissions and find matching user by sanitized name comparison.
-    // Admins see every submission of the user (they manage them here); everyone else only sees what is public: nothing
-    // archived, removed from its events, pending, rejected or a stored try-on result (camera#262).
-    const allSubmissions = (
-      await db
-        .collection('submissions')
-        .find({ 'privacyErasure.state': { $nin: ['fenced', 'record_erased'] } })
-        .sort({ createdAt: -1 })
-        .toArray()
-    ).filter((sub) => viewerCanManageUsers || isPubliclyVisible(visibilityInputOf(sub)));
-    
-    console.log('Total submissions:', allSubmissions.length);
-    console.log('Sample submission:', allSubmissions[0] ? {
-      userId: allSubmissions[0].userId,
-      userName: allSubmissions[0].userName,
-      userEmail: allSubmissions[0].userEmail,
-      userInfo: allSubmissions[0].userInfo,
-    } : 'none');
-    
-    // Filter submissions where sanitized username matches the URL parameter
-    const submissions = allSubmissions.flatMap((sub) => {
-      const nameFromUserInfo = sub.userInfo?.name;
-      const nameFromSession = sub.userName;  // From SSO session when user authenticated
-      // Check multiple variations of anonymous email for backward compatibility
-      const isAnonymous = sub.userId === 'anonymous' || 
-                         sub.userEmail === 'anonymous@event.com' ||
-                         sub.userEmail === 'anonymous@event';
-      
-      // Priority: userInfo (from pseudo reg) > session name (from SSO) > Anonymous > Unknown
-      const actualName = nameFromUserInfo || 
-                        (isAnonymous ? 'Anonymous User' : nameFromSession) || 
-                        'Unknown';
-      const sanitized = sanitizeUsername(actualName);
-      
-      console.log(`Checking submission: sanitized="${sanitized}" vs urlName="${sanitizedUrlName}" (userInfo=${nameFromUserInfo}, userName=${nameFromSession}, userEmail=${sub.userEmail}, isAnon=${isAnonymous})`);
-      
-      return sanitized === sanitizedUrlName ? [sub as unknown as SubmissionRecord] : [];
-    });
+    // One bounded read: this name only, the fields the page shows, newest first, at most PROFILE_ROW_LIMIT rows.
+    submissions = (await db
+      .collection(COLLECTIONS.SUBMISSIONS)
+      .find(profileFilter(query), { projection: PROFILE_PROJECTION })
+      .sort({ createdAt: -1 })
+      .limit(PROFILE_ROW_LIMIT)
+      .toArray()) as unknown as SubmissionRecord[];
+  } catch (err) {
+    reportServerError('users.profile.load_failed', err, { route: '/users/[name]' });
+    notFound();
+  }
+  if (submissions.length === 0) notFound();
+  const limited = submissions.length >= PROFILE_ROW_LIMIT;
+  logInfo('users.profile.viewed', 'admin viewed a user profile', { rowCount: submissions.length, limited });
 
-    console.log('Matched submissions:', submissions.length);
-    if (submissions.length === 0) {
-      console.log('No submissions found for user:', sanitizedUrlName);
-      // Show all unique sanitized names to help debug
-      const uniqueNames = new Set(
-        allSubmissions.map((s) => {
-          const n = s.userInfo?.name || s.userName || 'Unknown';
-          return sanitizeUsername(n);
-        })
-      );
-      console.log('Available sanitized names:', Array.from(uniqueNames).slice(0, 10));
-      notFound();
-    }
-
+  {
+    // The management card and the sections below are built as before, for the admin.
     if (viewerCanManageUsers) {
       managementProps = await buildUserManagementPropsFromSubmissions(
         submissions,
@@ -254,7 +217,8 @@ export default async function UserProfilePage({ params }: PageProps) {
       registeredAt: firstSubmission.userInfo?.collectedAt || firstSubmission.createdAt,
       events: Array.from(eventsMap.values()),
       consents: Array.from(consentsMap.values()),
-      submissions: submissions.map((sub) => ({
+      // A picture that cannot be shown is left out of the gallery (CLAUDE.md section 9); the counts above still include it.
+      submissions: submissions.filter((sub) => sub.mediaHealth?.broken !== true).map((sub) => ({
         _id: sub._id,
         imageUrl: sub.imageUrl || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=',
         previewImageUrl: sub.previewImageUrl ?? null,
@@ -264,14 +228,11 @@ export default async function UserProfilePage({ params }: PageProps) {
         playCount: sub.playCount || 0,
       })),
       totalPhotos: submissions.length,
+      limited,
     };
-
-  } catch (err) {
-    console.error('Error fetching user profile:', err);
-    error = err instanceof Error ? err.message : 'Unknown error';
   }
 
-  if (!user || error) {
+  if (!user) {
     notFound();
   }
 
@@ -342,6 +303,9 @@ export default async function UserProfilePage({ params }: PageProps) {
             <Stack gap={4}>
               <Text c="dimmed"><Text span fw={600}>Registered:</Text> {new Date(user.registeredAt).toLocaleString()}</Text>
               <Text c="dimmed"><Text span fw={600}>Total Photos:</Text> {user.totalPhotos}</Text>
+              {user.limited ? (
+                <Text size="sm" c="dimmed">Showing the newest {PROFILE_ROW_LIMIT} photos.</Text>
+              ) : null}
             </Stack>
           </Stack>
             

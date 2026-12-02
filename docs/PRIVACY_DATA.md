@@ -17,6 +17,8 @@ Written for owner decision 243 (2026-10-10, issue 521 phase 2): **stop storing t
 
 ## What is kept about a user
 
+Who can read it: a user's history across events (events, photos, consent texts) is shown only on `/users/[name]`, which is admin-only since P0-28 (a global admin with app access; others get a 404). The page reads one bounded, projected query and logs no name or e-mail.
+
 | What | Where | Holds | Kept |
 |---|---|---|---|
 | The photo | `submissions` | the picture, the event, the frame and message chosen, how it was taken, the framing, sizes, the times, the review decisions; account identity when signed in, or the explicit `NO USER` marker when not registered; the name and e-mail **if the user gave them** (the Who-are-you page or a sign-in); the device class and browser family (new photos) | until the photo is removed |

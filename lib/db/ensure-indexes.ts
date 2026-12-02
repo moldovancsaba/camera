@@ -229,6 +229,17 @@ export async function ensureCameraIndexes(db: Db): Promise<IndexEnsureResult[]> 
       .collection(COLLECTIONS.SUBMISSIONS)
       .createIndex({ userId: 1, createdAt: -1 }, { name: 'submissions_userId_createdAt' })
   );
+  // The admin user history page /users/[name] (P0-28) reads one name, newest first: by the pseudo-registration name or the account name.
+  await track(COLLECTIONS.SUBMISSIONS, () =>
+    db
+      .collection(COLLECTIONS.SUBMISSIONS)
+      .createIndex({ 'userInfo.name': 1, createdAt: -1 }, { name: 'submissions_userInfo_name_createdAt' })
+  );
+  await track(COLLECTIONS.SUBMISSIONS, () =>
+    db
+      .collection(COLLECTIONS.SUBMISSIONS)
+      .createIndex({ userName: 1, createdAt: -1 }, { name: 'submissions_userName_createdAt' })
+  );
   await track(COLLECTIONS.SUBMISSIONS, () =>
     db
       .collection(COLLECTIONS.SUBMISSIONS)

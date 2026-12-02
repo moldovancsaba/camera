@@ -561,6 +561,15 @@ durable receipt stays private and is retried after the key is configured.
 
 An authorized operator provisions the documented case-insensitive e-mail indexes with `npm run db:ensure-indexes` after reviewing the index plan and current Atlas load. This PR deliberately does not run that command against production. Test the endpoint only with a synthetic approved case and synthetic records in a non-production database. SSO must fetch every page until `complete: true` before scheduling target work. `ambiguous` and `invalid_proof` are review states, not permission to guess. `503` and `429` are retryable with bounded backoff. A successful resolution is not a deletion receipt; do not tell a requester that erasure is complete until all product, provider, export, and backup targets have receipts. Camera #509 still blocks backup/restore completeness.
 
+## User history page `/users/[name]` (P0-28)
+
+Admin-only since 2026-12-02: no session is sent to `/admin/login`, anyone who is not a global admin with app access gets the 404 page (it
+does not say whether a name exists), and the page is `noindex`. It reads one projected query of the newest 500 photos of that name and logs
+only `users.profile.viewed` (row count, whether the limit was hit) or `users.profile.load_failed`, never a name or e-mail. Two indexes
+serve it (`submissions_userInfo_name_createdAt`, `submissions_userName_createdAt` in `lib/db/ensure-indexes.ts`); they exist only after an
+owner-approved `npm run db:ensure-indexes` run. Without them the page is correct, only slower. Live check:
+`curl -s -o /dev/null -w "%{http_code}\n" https://camera.messmass.com/users/Anonymous_User` answers 307.
+
 ## Stuck media erasure (P0-25)
 
 Until 2026-12-02 the privacy media worker (`/api/internal/privacy/process-media-erasure`) read the wrong result shape from the database
