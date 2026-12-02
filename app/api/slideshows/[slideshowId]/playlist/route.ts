@@ -36,7 +36,8 @@ import { checkRateLimit, RATE_LIMITS } from '@/lib/api';
 import type { Event } from '@/lib/db/schemas';
 import { EXCLUDE_CAP } from '@/lib/slideshow/queue';
 import { SLOW_PLAYLIST_MS, createLapTimer } from '@/lib/slideshow/server-timing';
-import { logWarn } from '@/lib/observability/logger';
+import { logInfo, logWarn } from '@/lib/observability/logger';
+import { publiclyVisibleClauses } from '@/lib/submissions/visibility';
 import {
   resolveSlideshowStageAspect,
   type SlideshowStageSource,
@@ -48,15 +49,6 @@ export const dynamic = 'force-dynamic';
 const PLAYLIST_NO_CACHE_HEADERS = {
   'Cache-Control': 'private, no-store, must-revalidate',
 } as const;
-
-function hiddenFromEventsClause(eventIdKeys: string[]): object {
-  return {
-    $or: [
-      { hiddenFromEvents: { $exists: false } },
-      { hiddenFromEvents: { $nin: eventIdKeys } },
-    ],
-  };
-}
 
 function accountActiveClause(inactiveEmails: Iterable<string>): object {
   return {
@@ -77,29 +69,12 @@ function accountActiveClause(inactiveEmails: Iterable<string>): object {
   };
 }
 
-/**
- * A plain photo (never a stored try-on result, issue 557), unless it is a vetted photo that is waiting or was rejected (camera#270): such a photo
- * has no picture yet or must stay private. Photos from before vetting carry no review status and stay in.
- */
-function approvedOriginalsClause(): object {
-  return {
-    $and: [
-      { $or: [{ submissionKind: { $exists: false } }, { submissionKind: 'original' }] },
-      { reviewStatus: { $nin: ['pending_review', 'rejected'] } },
-    ],
-  };
-}
-
 export interface BuildPlaylistMatchFilterOptions {
   eventIdKeys: string[];
   inactiveEmails: Iterable<string>;
   excludeOids: ObjectId[];
 }
 
-/**
- * Build match filter: event + optional exclude + archived/hidden + active users only, plain photos that are not waiting or rejected.
- * (The slideshow's source mode and its hand-pinned try-on results went with the try-on integration, issue 557.)
- */
 /**
  * The playlist query: the eligible pool, cut down to the fields a slide needs *before* the sort, in fairness order (least played, then oldest).
  * Without the `$project` every call read the whole pool as full documents (user info, consents, IP and device data, play history) and sorted
@@ -132,11 +107,18 @@ export function buildPlaylistPipeline(matchFilter: object) {
 const reloadToken = (slideshow: Record<string, unknown>): string | null =>
   typeof slideshow.reloadRequestedAt === 'string' && slideshow.reloadRequestedAt ? slideshow.reloadRequestedAt : null;
 
+/**
+ * The playlist pool: the photos of the event, from active accounts, that pass the one public visibility rule
+ * (`publiclyVisibleClauses`, lib/submissions/visibility.ts: not archived, not broken, consent and retention valid, no privacy-erasure
+ * fence, not hidden from this event, a plain photo, not waiting or rejected), minus the exclude list. The giant screen is the most public
+ * surface camera has, so it must not write its own filter (CLAUDE.md section 9; P0-24). The inactive-account clause is not part of the
+ * rule and stays here. (The slideshow's source mode and its hand-pinned try-on results went with the try-on integration, issue 557.)
+ */
 export function buildPlaylistMatchFilter({
   eventIdKeys,
   inactiveEmails,
   excludeOids,
-}: BuildPlaylistMatchFilterOptions): object {
+}: BuildPlaylistMatchFilterOptions): { $and: object[] } {
   const and: object[] = [
     {
       $or: [
@@ -144,13 +126,8 @@ export function buildPlaylistMatchFilter({
         { eventIds: { $in: eventIdKeys } },
       ],
     },
-    { isArchived: { $ne: true } },
-    // A picture that is gone is never shown on a screen (lib/media/broken.ts).
-    { 'mediaHealth.broken': { $ne: true } },
-    hiddenFromEventsClause(eventIdKeys),
     accountActiveClause(inactiveEmails),
-    // Plain photos only: a stored try-on result is never on a screen, whatever its review says (issue 557).
-    approvedOriginalsClause(),
+    ...publiclyVisibleClauses(eventIdKeys),
   ];
   if (excludeOids.length > 0) {
     and.push({ _id: { $nin: excludeOids } });
@@ -328,6 +305,7 @@ export async function GET(
       }
       submissions = await fetchSubmissionsSorted([]);
     }
+    if (dbg) logInfo('slideshow.playlist_pool', 'Playlist pool size', { slideshowId, poolSize: submissions.length });
     timer.lap('aggregate');
 
     const orderMode = slideshow.orderMode === 'random' ? 'random' : 'fixed';

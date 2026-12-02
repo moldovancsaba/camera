@@ -2,13 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ObjectId } from 'mongodb';
 import { buildPlaylistMatchFilter, buildPlaylistPipeline } from './route';
-
-type Op =
-  | { $eq: unknown }
-  | { $ne: unknown }
-  | { $in: unknown[] }
-  | { $nin: unknown[] }
-  | { $exists: boolean };
+import { publiclyVisibleClauses } from '@/lib/submissions/visibility';
 
 function getPath(doc: Record<string, unknown>, path: string): unknown {
   return path.split('.').reduce<unknown>((value, key) => {
@@ -18,37 +12,34 @@ function getPath(doc: Record<string, unknown>, path: string): unknown {
 }
 
 function isOperatorObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (value === null || typeof value !== 'object' || Array.isArray(value) || value instanceof ObjectId) return false;
   return Object.keys(value).every((key) => key.startsWith('$'));
 }
 
+const same = (a: unknown, b: unknown) => a === b || (a instanceof ObjectId && String(a) === String(b));
+/** As in MongoDB, an array field matches a value when one of its elements does. */
+const candidates = (actual: unknown): unknown[] => (Array.isArray(actual) ? [actual, ...actual] : [actual]);
+const bsonType = (v: unknown) => (typeof v === 'string' ? 'string' : v instanceof Date ? 'date' : typeof v);
+
 function matchesLeaf(doc: Record<string, unknown>, field: string, condition: unknown): boolean {
   const actual = getPath(doc, field);
-  if (!isOperatorObject(condition)) {
-    return actual === condition;
-  }
-  const ops = condition as Op;
-  if ('$exists' in ops) {
-    const exists = typeof actual !== 'undefined';
-    return exists === ops.$exists;
-  }
-  if ('$eq' in ops) return actual === ops.$eq;
-  if ('$ne' in ops) return actual !== ops.$ne;
-  if ('$in' in ops) return ops.$in.some((v) => String(v) === String(actual));
-  if ('$nin' in ops) return !ops.$nin.some((v) => String(v) === String(actual));
-  throw new Error(`Unsupported operator in condition: ${JSON.stringify(condition)}`);
+  if (!isOperatorObject(condition)) return candidates(actual).some((v) => same(v, condition) || (condition === null && v === undefined));
+  return Object.entries(condition).every(([op, arg]) => {
+    if (op === '$exists') return (typeof actual !== 'undefined') === arg;
+    if (op === '$ne') return !candidates(actual).some((v) => same(v, arg));
+    if (op === '$in') return (arg as unknown[]).some((a) => candidates(actual).some((v) => same(v, a)));
+    if (op === '$nin') return !(arg as unknown[]).some((a) => candidates(actual).some((v) => same(v, a)));
+    if (op === '$type') return typeof actual !== 'undefined' && bsonType(actual) === arg;
+    throw new Error(`Unsupported operator in condition: ${op}`);
+  });
 }
 
-/** Minimal evaluator for the specific $and/$or/$in/$nin/$ne/$exists shapes buildPlaylistMatchFilter emits. */
+/** Minimal evaluator for the $and/$or/$nor/$in/$nin/$ne/$exists/$type shapes the playlist filter and the visibility rule emit. */
 function matches(doc: Record<string, unknown>, filter: object): boolean {
-  const entries = Object.entries(filter as Record<string, unknown>);
-  return entries.every(([key, value]) => {
-    if (key === '$and') {
-      return (value as object[]).every((clause) => matches(doc, clause));
-    }
-    if (key === '$or') {
-      return (value as object[]).some((clause) => matches(doc, clause));
-    }
+  return Object.entries(filter as Record<string, unknown>).every(([key, value]) => {
+    if (key === '$and') return (value as object[]).every((clause) => matches(doc, clause));
+    if (key === '$or') return (value as object[]).some((clause) => matches(doc, clause));
+    if (key === '$nor') return !(value as object[]).some((clause) => matches(doc, clause));
     return matchesLeaf(doc, key, value);
   });
 }
@@ -135,4 +126,46 @@ test('the playlist query cuts the documents down to what a slide needs before it
     assert.ok(!kept.includes(heavy), `${heavy} is not read`);
   }
   assert.deepEqual(project.$project.normalizedPlayCount, { $ifNull: ['$playCount', 0] });
+});
+
+test('a photo waiting for required consent is never in a playlist', () => {
+  for (const consentStatus of ['pending', 'expiring']) {
+    assert.equal(matches(baseDoc({ consentStatus }), playlistFilter()), false, consentStatus);
+  }
+  assert.equal(matches(baseDoc({ consentStatus: 'received' }), playlistFilter()), true, 'a received consent is shown');
+});
+
+test('a photo under retention erasure is never in a playlist', () => {
+  for (const retentionStatus of ['pending_erasure', 'erasing']) {
+    assert.equal(matches(baseDoc({ retentionStatus }), playlistFilter()), false, retentionStatus);
+  }
+});
+
+test('a photo fenced for privacy erasure is never in a playlist', () => {
+  for (const state of ['fenced', 'record_erased']) {
+    assert.equal(matches(baseDoc({ privacyErasure: { state } }), playlistFilter()), false, state);
+  }
+});
+
+test('an expired photo with an owner slideshow grant for this event is in the playlist; without one it is not', () => {
+  const grant = {
+    version: 1,
+    source: 'event_owner_instruction',
+    status: 'active',
+    eventId: 'event-uuid-1',
+    authorizationId: '123e4567-e89b-12d3-a456-426614174000',
+    grantedAt: '2026-12-01T19:22:00.000Z',
+    scopes: ['storage', 'slideshow'],
+  };
+  assert.equal(matches(baseDoc({ consentStatus: 'expired', mediaUseAuthorization: grant }), playlistFilter()), true);
+  assert.equal(matches(baseDoc({ consentStatus: 'expired' }), playlistFilter()), false);
+  assert.equal(matches(baseDoc({ consentStatus: 'expired', mediaUseAuthorization: { ...grant, eventId: 'other-event' } }), playlistFilter()), false);
+});
+
+test('the playlist filter contains every clause of publiclyVisibleClauses, so the two cannot drift', () => {
+  const filter = playlistFilter();
+  const inFilter = filter.$and.map((clause) => JSON.stringify(clause));
+  for (const clause of publiclyVisibleClauses(eventIdKeys)) {
+    assert.ok(inFilter.includes(JSON.stringify(clause)), JSON.stringify(clause));
+  }
 });

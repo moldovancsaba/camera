@@ -85,12 +85,19 @@ The route accepts `limit` (slides wanted), `instanceKey` (a layout cell) and `ex
 
 ## 7. Submission eligibility
 
-Playlist sourcing excludes or accounts for:
+The playlist pool is **the one public visibility rule plus active accounts** (P0-24, 2026-12-02): `buildPlaylistMatchFilter` in the
+route combines the event match, the inactive-account clause and `publiclyVisibleClauses(eventIdKeys)` from
+`lib/submissions/visibility.ts`, the same rule the share page, the share download and the next-candidate route use. So the screen leaves out:
 
-- archived submissions
-- event-hidden submissions
-- inactive SSO users where that filter is available
-- pseudo users explicitly marked inactive
+- archived photos and photos whose picture is gone (`mediaHealth.broken`)
+- photos waiting for required consent (`consentStatus` `pending` or `expiring`) and `expired` ones without an owner grant for this event
+- photos waiting for their contact step or being erased (`retentionStatus` `pending_erasure` or `erasing`; `erased` without a grant)
+- photos under a privacy-erasure request (`privacyErasure.state` `fenced` or `record_erased`)
+- photos hidden from this event, anything that is not a plain photo, and vetted photos that are waiting or rejected
+- photos of inactive SSO users and pseudo users explicitly marked inactive
+
+A photo waiting for consent or for its contact step joins the screen once it becomes valid. The route writes no filter of its own; a test
+checks that every clause of the rule is in the playlist filter.
 
 The exact logic lives in the playlist route and `lib/slideshow/playlist.ts`.
 
