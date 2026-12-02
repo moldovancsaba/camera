@@ -202,6 +202,11 @@ When writing new code:
 4. if the resource is partner-scoped, resolve partner assignment
 5. enforce `appKey`, `role`, and `isActive`
 
+**Query filters never widen the partner scope.** A list route intersects every filter from the query string with the session's
+accessible partners: `GET /api/events?partnerId=<id>` returns that partner's events only when `<id>` is one of them (a global admin may
+name any partner), and an empty page otherwise, the same answer as `/admin/events`, so the route does not confirm that a partner exists
+(`app/api/events/list-filter.ts`, P0-26). Free-text search goes through `escapeRegex` (`lib/security/regex.ts`) and is capped at 100 characters.
+
 Do not replace all global checks with partner checks. The layers solve different problems.
 
 ## 8. Preferred helpers

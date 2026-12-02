@@ -1,7 +1,8 @@
 /**
  * Events API - List and Create
  * 
- * GET: List all events with pagination, search, and partner filtering
+ * GET: List the events of the session's partners (all for a global admin) with pagination, literal name search and a partner filter
+ *      that can only narrow the scope
  * POST: Create new event (global admin or partner-scoped Events manager, requires partnerId)
  */
 
@@ -33,6 +34,8 @@ import { defaultPhotoVetting } from '@/lib/events/photo-vetting';
 import { scheduleScreenForNewEvent } from '@/lib/screen/new-event-screen';
 import { trackedSlugExists } from '@/lib/short-links/store';
 import { SELFIE_SLOT } from '@/lib/slots/selfie';
+import { logWarn } from '@/lib/observability/logger';
+import { buildEventListFilter } from './list-filter';
 
 /**
  * GET /api/events
@@ -52,31 +55,21 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   const partnerId = searchParams.get('partnerId');
   const active = searchParams.get('active');
 
-  const db = await connectToDatabase();
   const session = await requireAuth(request);
+  // Check order of docs/AUTHORIZATION.md: session, app access, global bypass, partner scope.
+  if (session.appAccess === false) throw apiForbidden('No access to this app');
+  if (search && search.length > 100) throw apiBadRequest('Search is too long');
+  const db = await connectToDatabase();
   const accessiblePartnerIds = await listAccessiblePartnerIds(db, session, 'events');
-    
-    // Build query
-    // Query filters narrow down events based on partner, name, or status
-    const query: Record<string, unknown> = {};
-    if (!isGlobalAdminSession(session)) {
-      query.partnerId = { $in: accessiblePartnerIds };
-    }
-    
-    // Filter by partner
-    if (partnerId) {
-      query.partnerId = partnerId;
-    }
-    
-    // Search by event name (case-insensitive)
-    if (search) {
-      query.name = { $regex: search, $options: 'i' };
-    }
-    
-    // Filter by active status
-    if (active !== null) {
-      query.isActive = active === 'true';
-    }
+  const isGlobalAdmin = isGlobalAdminSession(session);
+  // Query parameters narrow the list; they never widen the session's partner scope (INV-A11, P0-26).
+  const query = buildEventListFilter({ isGlobalAdmin, accessiblePartnerIds, partnerId, search, active });
+  if (partnerId && !isGlobalAdmin && !accessiblePartnerIds.includes(partnerId)) {
+    logWarn('events.list_partner_out_of_scope', 'A partner filter outside the session scope was ignored', {
+      requestedPartnerRef: partnerId.slice(-6),
+      accessibleCount: accessiblePartnerIds.length,
+    });
+  }
 
     // Get total count for pagination
     const total = await db.collection(COLLECTIONS.EVENTS).countDocuments(query);

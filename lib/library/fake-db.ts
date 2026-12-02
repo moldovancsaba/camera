@@ -1,7 +1,7 @@
 /**
  * A database of plain arrays for the tests of the libraries: just the calls lib/library and its routes make (find with sort and limit,
  * findOne, countDocuments, insertOne (a duplicate `_id` is refused, as MongoDB does), updateOne with $set, $push, $addToSet and $pull (and `upsert` with plain filters), updateMany with $set, $unset and $pull (also on a dotted path such as
- * `library.images`), deleteOne). Filters: equality (null matches a missing field),
+ * `library.images`), deleteOne). Filters: equality (null matches a missing field), $regex with $options,
  * $in, $nin, $ne, $exists, $or, $not (as the only operator of a field) and dotted paths through arrays (`frames.frameId`; a plain value also matches an array that holds it); $set (also `frames.$.isActive` and `imageCopies.$`, the whole matched element), $unset, $push and $pull; $inc and
  * $setOnInsert on an update or an upsert, insertMany, createIndex (recorded, nothing indexed) and bulkWrite (updateOne and insertOne operations) for the journey recording. Not part of the app.
  */
@@ -35,6 +35,9 @@ function matchesValue(value: unknown, want: unknown): boolean {
         return op === '$gt' ? a > b : op === '$gte' ? a >= b : op === '$lt' ? a < b : a <= b;
       }
       if (op === '$elemMatch') return Array.isArray(value) && value.some((item) => matches(item as Doc, arg as Doc));
+      // `$regex` with its `$options`, as MongoDB evaluates them on a string field.
+      if (op === '$regex') return typeof value === 'string' && new RegExp(String(arg), typeof ops.$options === 'string' ? ops.$options : '').test(value);
+      if (op === '$options') return true;
       throw new Error(`fake db: unsupported operator ${op}`);
     });
   }

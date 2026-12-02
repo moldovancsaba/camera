@@ -9,11 +9,8 @@ import type { Document } from 'mongodb';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { withErrorHandler, apiSuccess, checkRateLimit, RATE_LIMITS } from '@/lib/api';
+import { escapeRegex } from '@/lib/security/regex';
 
-/** Escape user input for safe use inside MongoDB `$regex` (avoid ReDoS / broken patterns). */
-function escapeRegex(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 /**
  * GET /api/hashtags

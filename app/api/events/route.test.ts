@@ -35,3 +35,59 @@ test('new events start without a welcome sample selfie and keep generated frames
   assert.equal(body.data.event.generatedFrameEnabled, false);
   assert.equal(seeded.data.events.length, 1);
 });
+
+function listSetup(t: import('node:test').TestContext, session: Record<string, unknown>, accessible: string[]) {
+  const seeded = fakeDb({
+    partners: [{ partnerId: 'partner-1' }, { partnerId: 'partner-2' }],
+    events: [
+      { eventId: 'e1', name: 'Vasas home', partnerId: 'partner-1', isActive: true, createdAt: '2026-11-01' },
+      { eventId: 'e2', name: 'AC Milan (U19)', partnerId: 'partner-2', isActive: true, createdAt: '2026-11-02' },
+      { eventId: 'e3', name: 'AC Milan U19 friendly', partnerId: 'partner-2', isActive: true, createdAt: '2026-11-03' },
+    ],
+  });
+  t.mock.module('@/lib/db/mongodb', { exports: { connectToDatabase: async () => seeded.db } });
+  t.mock.module('@/lib/api', { exports: { ...apiReal, requireAuth: async () => session } });
+  t.mock.module('@/lib/partners/authorization', {
+    exports: {
+      getPartnerScopedAccessForPartner: async () => ({ allowed: false }),
+      isGlobalAdminSession: (s: { appRole?: string }) => s.appRole === 'admin' || s.appRole === 'superadmin',
+      listAccessiblePartnerIds: async () => accessible,
+    },
+  });
+}
+
+async function list(caseId: string, query: string) {
+  const { GET } = await import('./route?case=' + caseId);
+  const response = await GET(new NextRequest('http://localhost/api/events' + query));
+  return { status: response.status as number, body: (await response.json()) as { data?: { events: Array<{ eventId: string }>; pagination: { total: number } } } };
+}
+
+const PARTNER_USER = { appRole: 'user', user: { id: 'u-1', email: 'manager@example.com' } };
+
+test('GET: a partner user cannot list another partner\'s events with ?partnerId', async (t) => {
+  listSetup(t, PARTNER_USER, ['partner-1']);
+  const foreign = await list('foreign-partner', '?partnerId=partner-2');
+  assert.equal(foreign.status, 200);
+  assert.deepEqual(foreign.body.data?.events, []);
+  assert.equal(foreign.body.data?.pagination.total, 0);
+  const own = await list('own-partner', '');
+  assert.deepEqual(own.body.data?.events.map((e) => e.eventId), ['e1']);
+});
+
+test('GET: a global admin may filter any partner', async (t) => {
+  listSetup(t, ADMIN, ['partner-1', 'partner-2']);
+  const result = await list('admin-partner', '?partnerId=partner-2');
+  assert.deepEqual(result.body.data?.events.map((e) => e.eventId).sort(), ['e2', 'e3']);
+});
+
+test('GET: a revoked session gets 403', async (t) => {
+  listSetup(t, { ...PARTNER_USER, appAccess: false }, ['partner-1']);
+  assert.equal((await list('revoked', '')).status, 403);
+});
+
+test('GET: a search with regex characters matches literally, and a long search is refused', async (t) => {
+  listSetup(t, ADMIN, ['partner-1', 'partner-2']);
+  const result = await list('literal-search', '?search=' + encodeURIComponent('AC Milan (U19)'));
+  assert.deepEqual(result.body.data?.events.map((e) => e.eventId), ['e2']);
+  assert.equal((await list('long-search', '?search=' + 'a'.repeat(101))).status, 400);
+});
