@@ -1,7 +1,7 @@
 /**
  * Whether a submission's saved consent audit is complete AND satisfies its event's required-consent rules today.
- * WHY one place: the unconsented-capture cleanup uses it to turn an unknown status into `received`, and the bulk consent-stamp repair
- * (scripts/repair-bulk-consent-stamp.ts) must reach exactly the same verdict, so neither keeps its own copy.
+ * WHY one place: the unconsented-capture cleanup uses it to turn an unknown status into `received`; any other reader of a consent audit
+ * must reach exactly the same verdict, so none keeps its own copy.
  */
 
 import type { Db, Document } from 'mongodb';

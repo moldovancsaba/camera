@@ -1,26 +1,34 @@
-/** Erase captures after identity retention expires, missing required consent, or an unverifiable consent audit. */
+/**
+ * Erase captures after identity retention expires, missing required consent, or an unverifiable consent audit.
+ * Owner's opt-in rule (INV-A4): a photo taken before 2026-12-01 (OPT_IN_CUTOFF_ISO) or carrying an active owner media-use authorization
+ * is never claimed, erased or set to `expired` here; every candidate and claim filter carries `erasureEligibleClause()` and the loop
+ * re-checks each row with `isProtectedFromConsentErasure`. Candidate selection lives in lib/privacy/consent-cleanup.ts, which the
+ * read-only admin preview (`GET /api/admin/privacy/cleanup-preview`) also uses.
+ */
 
 import { NextRequest } from 'next/server';
-import { ObjectId, type Document, type WithId } from 'mongodb';
+import { ObjectId, type Document } from 'mongodb';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { apiForbidden, apiSuccess, withErrorHandler } from '@/lib/api';
 import { checkSharedSecret, logSharedSecretRejection } from '@/lib/security/safeEqual';
 import { deleteSubmissionFiles } from '@/lib/submissions/delete-files';
 import { getDefaultsRollout } from '@/lib/admin/defaults-rollout';
-import { CONSENT_AUDIT_ERASURE_STATUSES, CONSENT_AUDIT_VALID_FILTER, CONSENT_UNKNOWN_FILTER, requiresConsentAuditErasure } from '@/lib/events/consent-eligibility';
+import {
+  CONSENT_AUDIT_VALID_FILTER,
+  CONSENT_UNKNOWN_FILTER,
+  isPreCutoffCapture,
+  isProtectedFromConsentErasure,
+  requiresConsentAuditErasure,
+} from '@/lib/events/consent-eligibility';
 import { hasVerifiedConsentAudit, type ConsentEventCache } from '@/lib/events/consent-audit-verification';
 import { anonymousWithoutFinalContactMongoFilter, hasFinalizedGuestContact, incompleteContactErasure } from '@/lib/submissions/guest-contact';
-import { prioritizeErasureCandidates } from '@/lib/submissions/erasure-batch';
 import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
-import { hasOwnerMediaUseAuthorization, ownerMediaUseMongoFilter } from '@/lib/events/consent-eligibility';
+import { cleanupClock, eligibleOnly, selectCleanupCandidates } from '@/lib/privacy/consent-cleanup';
+import { logInfo, logWarn } from '@/lib/observability/logger';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
-
-const BATCH_SIZE = 40;
-const STALE_ERASURE_AFTER_MS = 30 * 60 * 1000;
-const NOT_OWNER_MEDIA_AUTHORIZED = { $nor: [ownerMediaUseMongoFilter('storage')] };
 
 export const GET = withErrorHandler(async (request: NextRequest) => {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim() || '';
@@ -35,92 +43,27 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   const submissions = db.collection(COLLECTIONS.SUBMISSIONS);
   const rollout = await getDefaultsRollout(db);
   const eventCache: ConsentEventCache = new Map();
-  const now = new Date().toISOString();
-  const contactRetentionCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-  const staleErasureBefore = new Date(Date.now() - STALE_ERASURE_AFTER_MS).toISOString();
-  const consentDueFilter = {
-    $or: [
-      { consentStatus: 'pending', consentExpiresAt: { $lte: now } },
-      {
-        consentStatus: 'expiring',
-        $or: [
-          { 'metadata.consentErasureStartedAt': { $lte: staleErasureBefore } },
-          { 'metadata.consentErasureStartedAt': { $exists: false } },
-        ],
-      },
-    ],
-    retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] },
-    ...PRIVACY_ERASURE_ACTIVE_FILTER,
-    ...NOT_OWNER_MEDIA_AUTHORIZED,
-  };
-  const identityDueFilter = {
-    $and: [
-      { $or: [
-      { retentionStatus: 'pending_erasure', retentionExpiresAt: { $lte: now } },
-      { retentionStatus: 'erasing', $or: [
-        { retentionErasureStartedAt: { $lte: staleErasureBefore } },
-        { retentionErasureStartedAt: { $exists: false } },
-      ] },
-      ] },
-      PRIVACY_ERASURE_ACTIVE_FILTER,
-      NOT_OWNER_MEDIA_AUTHORIZED,
-    ],
-  };
-  const unknownConsentFilter = {
-    $and: [
-      CONSENT_UNKNOWN_FILTER,
-      { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } },
-      PRIVACY_ERASURE_ACTIVE_FILTER,
-      NOT_OWNER_MEDIA_AUTHORIZED,
-    ],
-  };
-  const unverifiedConsentAuditFilter = {
-    $and: [
-      { consentStatus: { $in: [...CONSENT_AUDIT_ERASURE_STATUSES] }, $nor: [CONSENT_AUDIT_VALID_FILTER] },
-      { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } },
-      PRIVACY_ERASURE_ACTIVE_FILTER,
-      NOT_OWNER_MEDIA_AUTHORIZED,
-    ],
-  };
-  // Legacy anonymous captures predate the explicit 24-hour marker. Derive the
-  // same deadline from createdAt, while excluding finalized contacts and admin uploads.
-  const legacyNoContactDueFilter = {
-    $and: [
-      anonymousWithoutFinalContactMongoFilter,
-      { createdAt: { $lte: contactRetentionCutoff } },
-      { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } },
-      PRIVACY_ERASURE_ACTIVE_FILTER,
-      NOT_OWNER_MEDIA_AUTHORIZED,
-    ],
-  };
-  // Run consent erasure before identity-only retries. A large, repeatedly
-  // failing identity backlog must not occupy every batch and starve photos
-  // that have no valid consent evidence.
-  const consentPriorityFilter = { $or: [consentDueFilter, unknownConsentFilter, unverifiedConsentAuditFilter] };
-  const consentPriorityDue = await submissions.find(consentPriorityFilter)
-    .sort({ retentionExpiresAt: 1, consentExpiresAt: 1, createdAt: 1 }).limit(BATCH_SIZE).toArray();
-  let lowerPriorityDue: WithId<Document>[] = [];
-  if (consentPriorityDue.length < BATCH_SIZE) {
-    const remainingCapacity = BATCH_SIZE - consentPriorityDue.length;
-    const lowerPriorityFilter = {
-      $and: [
-        { $or: [identityDueFilter, legacyNoContactDueFilter] },
-        ...(consentPriorityDue.length ? [{ _id: { $nin: consentPriorityDue.map((submission) => submission._id) } }] : []),
-      ],
-    };
-    lowerPriorityDue = await submissions.find(lowerPriorityFilter)
-      .sort({ retentionExpiresAt: 1, consentExpiresAt: 1, createdAt: 1 }).limit(remainingCapacity).toArray();
-  }
-  const due = prioritizeErasureCandidates(consentPriorityDue, lowerPriorityDue, BATCH_SIZE);
+  const clock = cleanupClock();
+  const { now, contactRetentionCutoff, staleErasureBefore } = clock;
+  const due = await selectCleanupCandidates(db, clock);
   let deleted = 0;
   let erasedNoIdentity = 0;
   let erasedNoConsent = 0;
   let reconciledLegacyConsent = 0;
   let retried = 0;
+  let skippedProtected = 0;
 
   for (const submission of due) {
     if (submission.privacyErasure?.state === 'fenced' || submission.privacyErasure?.state === 'record_erased') continue;
-    if (hasOwnerMediaUseAuthorization(submission, 'storage')) continue;
+    // Authoritative opt-in check: the filters already exclude these rows, so any occurrence is a filter bug to investigate.
+    if (isProtectedFromConsentErasure(submission)) {
+      skippedProtected += 1;
+      logWarn('privacy.consent_cleanup.protected_skip', 'A protected photo reached the consent cleanup and was skipped', {
+        photoRef: String(submission._id).slice(-8),
+        reason: isPreCutoffCapture(submission.createdAt) ? 'pre_cutoff' : 'owner_authorized',
+      });
+      continue;
+    }
     const legacyNoContactDue = (submission.userId === 'anonymous' || !submission.userId)
       && submission.metadata?.adminGalleryUpload !== true
       && !hasFinalizedGuestContact(submission)
@@ -129,7 +72,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       && submission.createdAt <= contactRetentionCutoff;
     if (legacyNoContactDue) {
       const retention = incompleteContactErasure(submission.createdAt);
-      const claim = await submissions.updateOne({
+      const claim = await submissions.updateOne(eligibleOnly({
         _id: submission._id,
         $and: [
           anonymousWithoutFinalContactMongoFilter,
@@ -137,7 +80,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
           { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } },
           PRIVACY_ERASURE_ACTIVE_FILTER,
         ],
-      }, { $set: { retentionStatus: retention.status, retentionExpiresAt: retention.retentionExpiresAt, updatedAt: now } });
+      }), { $set: { retentionStatus: retention.status, retentionExpiresAt: retention.retentionExpiresAt, updatedAt: now } });
       if (claim.modifiedCount !== 1) continue;
       submission.retentionStatus = retention.status;
       submission.retentionExpiresAt = retention.retentionExpiresAt;
@@ -152,16 +95,13 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     if (requiresConsentAuditErasure(submission)) {
       // Older deployments could retain either a received or expired status
       // without its evidence array. Neither status is proof; erase the photo.
-      const claim = await submissions.updateOne({
+      const claim = await submissions.updateOne(eligibleOnly({
         _id: submission._id,
         consentStatus: submission.consentStatus,
         retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] },
-        $and: [
-          { $nor: [CONSENT_AUDIT_VALID_FILTER] },
-          NOT_OWNER_MEDIA_AUTHORIZED,
-        ],
+        $nor: [CONSENT_AUDIT_VALID_FILTER],
         ...PRIVACY_ERASURE_ACTIVE_FILTER,
-      }, {
+      }), {
         $set: {
           consentStatus: 'expiring',
           'metadata.consentErasureStartedAt': now,
@@ -178,10 +118,10 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       unknownConsentAlreadyClaimed = true;
     } else if (isConsentUnknown) {
       if (await hasVerifiedConsentAudit(db, submission, rollout, eventCache)) {
-        const reconciled = await submissions.updateOne({
+        const reconciled = await submissions.updateOne(eligibleOnly({
           _id: submission._id,
-          $and: [CONSENT_UNKNOWN_FILTER, { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } }, PRIVACY_ERASURE_ACTIVE_FILTER, NOT_OWNER_MEDIA_AUTHORIZED],
-        }, {
+          $and: [CONSENT_UNKNOWN_FILTER, { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } }, PRIVACY_ERASURE_ACTIVE_FILTER],
+        }), {
           $set: { consentStatus: 'received', 'metadata.consentAuditVerifiedAt': now, updatedAt: now },
         });
         if (reconciled.modifiedCount === 1) reconciledLegacyConsent += 1;
@@ -191,15 +131,14 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       // A missing or unverifiable audit is not pending consent. Keep it private
       // and erase it on this cleanup pass; the separate 24-hour deadline applies
       // only to submissions explicitly saved as pending required consent.
-      const claim = await submissions.updateOne({
+      const claim = await submissions.updateOne(eligibleOnly({
         _id: submission._id,
         $and: [
           CONSENT_UNKNOWN_FILTER,
           { retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] } },
           PRIVACY_ERASURE_ACTIVE_FILTER,
-          NOT_OWNER_MEDIA_AUTHORIZED,
         ],
-      }, {
+      }), {
         $set: {
           consentStatus: 'expiring',
           'metadata.consentErasureStartedAt': now,
@@ -220,13 +159,13 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       // Claim the identity-erasure state atomically. A concurrent identity PATCH
       // or cleanup worker cannot make this photo visible while files are removed.
       const erasureClaim = submission.retentionStatus === 'pending_erasure'
-        ? { _id: submission._id, retentionStatus: 'pending_erasure', retentionExpiresAt: { $lte: now }, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED }
-        : { _id: submission._id, retentionStatus: 'erasing', ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED, $or: [
+        ? { _id: submission._id, retentionStatus: 'pending_erasure', retentionExpiresAt: { $lte: now }, ...PRIVACY_ERASURE_ACTIVE_FILTER }
+        : { _id: submission._id, retentionStatus: 'erasing', ...PRIVACY_ERASURE_ACTIVE_FILTER, $or: [
             { retentionErasureStartedAt: { $lte: staleErasureBefore } },
             { retentionErasureStartedAt: { $exists: false } },
           ] };
       const claim = await submissions.updateOne(
-        erasureClaim,
+        eligibleOnly(erasureClaim),
         { $set: { retentionStatus: 'erasing', retentionErasureStartedAt: now, isShareVisible: false, updatedAt: now } },
       );
       if (claim.modifiedCount !== 1) continue;
@@ -234,14 +173,14 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
         const files = await deleteSubmissionFiles(db, submission);
         if (files.imgbbFailed > 0) {
           await submissions.updateOne(
-            { _id: submission._id, retentionStatus: 'erasing', retentionErasureStartedAt: now, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED },
+            eligibleOnly({ _id: submission._id, retentionStatus: 'erasing', retentionErasureStartedAt: now, ...PRIVACY_ERASURE_ACTIVE_FILTER }),
             { $set: { retentionStatus: 'pending_erasure', updatedAt: now }, $unset: { retentionErasureStartedAt: '' } },
           );
           retried += 1;
           continue;
         }
         await submissions.updateOne(
-          { _id: submission._id, retentionStatus: 'erasing', retentionErasureStartedAt: now, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED },
+          eligibleOnly({ _id: submission._id, retentionStatus: 'erasing', retentionErasureStartedAt: now, ...PRIVACY_ERASURE_ACTIVE_FILTER }),
           {
             $set: {
               retentionStatus: 'erased',
@@ -274,7 +213,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       } catch (error) {
         console.error(`No-identity capture erasure failed for ${String(submission._id)}`, error);
         await submissions.updateOne(
-          { _id: submission._id, retentionStatus: 'erasing', retentionErasureStartedAt: now, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED },
+          eligibleOnly({ _id: submission._id, retentionStatus: 'erasing', retentionErasureStartedAt: now, ...PRIVACY_ERASURE_ACTIVE_FILTER }),
           { $set: { retentionStatus: 'pending_erasure', updatedAt: now }, $unset: { retentionErasureStartedAt: '' } },
         );
         retried += 1;
@@ -298,12 +237,11 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
               { 'metadata.consentErasureStartedAt': { $exists: false } },
             ],
           };
-      const claim = await submissions.updateOne({
+      const claim = await submissions.updateOne(eligibleOnly({
         ...consentErasureClaim,
         retentionStatus: { $nin: ['pending_erasure', 'erasing', 'erased'] },
         ...PRIVACY_ERASURE_ACTIVE_FILTER,
-        ...NOT_OWNER_MEDIA_AUTHORIZED,
-      }, {
+      }), {
         $set: { consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, updatedAt: now },
       });
       if (claim.modifiedCount !== 1) continue;
@@ -314,7 +252,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
       // ImgBB deletion is best-effort in the shared delete helper. Keep the source URLs and retry next run if it failed.
       if (files.imgbbFailed > 0) {
         if (!noConsentAudit) {
-          await submissions.updateOne({ _id: submission._id, consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED }, { $set: { consentStatus: 'pending', updatedAt: now }, $unset: { 'metadata.consentErasureStartedAt': '' } });
+          await submissions.updateOne(eligibleOnly({ _id: submission._id, consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, ...PRIVACY_ERASURE_ACTIVE_FILTER }), { $set: { consentStatus: 'pending', updatedAt: now }, $unset: { 'metadata.consentErasureStartedAt': '' } });
         }
         retried += 1;
         continue;
@@ -369,7 +307,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
             'metadata.consentErasureStartedAt': '',
           };
       await submissions.updateOne(
-        { _id: submission._id, consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED },
+        eligibleOnly({ _id: submission._id, consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, ...PRIVACY_ERASURE_ACTIVE_FILTER }),
         {
           $set: setFields,
           $unset: unsetFields,
@@ -380,11 +318,14 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     } catch (error) {
       console.error(`Unconsented capture cleanup failed for ${String(submission._id)}`, error);
       if (!noConsentAudit) {
-        await submissions.updateOne({ _id: submission._id, consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, ...PRIVACY_ERASURE_ACTIVE_FILTER, ...NOT_OWNER_MEDIA_AUTHORIZED }, { $set: { consentStatus: 'pending', updatedAt: now }, $unset: { 'metadata.consentErasureStartedAt': '' } });
+        await submissions.updateOne(eligibleOnly({ _id: submission._id, consentStatus: 'expiring', 'metadata.consentErasureStartedAt': now, ...PRIVACY_ERASURE_ACTIVE_FILTER }), { $set: { consentStatus: 'pending', updatedAt: now }, $unset: { 'metadata.consentErasureStartedAt': '' } });
       }
       retried += 1;
     }
   }
 
-  return apiSuccess({ examined: due.length, deleted, erasedNoIdentity, erasedNoConsent, reconciledLegacyConsent, retried });
+  logInfo('privacy.consent_cleanup.run', 'Unconsented capture cleanup run', {
+    examined: due.length, deleted, erasedNoIdentity, erasedNoConsent, skippedProtected, retried,
+  });
+  return apiSuccess({ examined: due.length, deleted, erasedNoIdentity, erasedNoConsent, reconciledLegacyConsent, retried, skippedProtected });
 });

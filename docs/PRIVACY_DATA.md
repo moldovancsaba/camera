@@ -71,7 +71,9 @@ operational gate is complete. See [the integration contract](MESSMASS_FANMASS_IN
 and the Fanmass `docs/CAMERA_ATLAS_QUEUE_CONTRACT.md` for the exact source
 projection, queue, privacy, and recovery contract.
 
-Camera treats a missing or unverifiable consent audit as **no consent**. A
+**Opt-in rule (owner, INV-A4, 2026-12-01):** every photo taken before `2026-12-01T00:00:00.000Z` (`OPT_IN_CUTOFF_ISO`, `lib/events/consent-eligibility.ts`), and every photo with an active owner media-use authorization (`mediaUseAuthorization`, scope `storage`), counts as opt-in. The cleanup never claims, erases or marks such a photo `expired` for a missing or unverifiable audit or a missing contact: every candidate and claim filter carries `erasureEligibleClause()` and the loop re-checks each row (`isProtectedFromConsentErasure`; a missing or unreadable `createdAt` counts as pre-cutoff). Only an explicit privacy-erasure request (`/api/internal/privacy/*`) still erases such a photo. A global admin can see what the cleanup would select, without a database login, at `GET /api/admin/privacy/cleanup-preview` (counts and 8-character id suffixes; `preCutoffCandidates` and `ownerAuthorizedCandidates` must be 0; `preCutoffHeld` counts pre-cutoff photos still held private by an older state, whose release is a separate owner-approved data step).
+
+For photos taken after the cutoff, Camera treats a missing or unverifiable consent audit as **no consent**. A
 status-less legacy submission is reconciled to `received` only when it has a
 complete, timestamped consent record that satisfies the event's required
 checkboxes. A submission marked `received` with a missing or malformed audit is

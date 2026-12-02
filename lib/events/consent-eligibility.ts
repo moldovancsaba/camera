@@ -70,9 +70,51 @@ export function mediaUseEligibleFilter(scope: OwnerMediaUseScope, eventId?: stri
 
 export const CONSENT_AUDIT_ERASURE_STATUSES = ['received', 'expired'] as const;
 
-/** A received or expired legacy status without its proof must be erased, not trusted. */
+/**
+ * The owner's opt-in rule (INV-A4, 2026-12-01): every photo taken until 2026-12-01 counts as opt-in. It is never erased by the
+ * unconsented-capture cleanup for a missing or unverifiable consent audit or a missing contact, and never marked `expired`.
+ * Only an explicit privacy-erasure request (`/api/internal/privacy/*`) still erases such a photo.
+ */
+export const OPT_IN_CUTOFF_ISO = '2026-12-01T00:00:00.000Z';
+const OPT_IN_CUTOFF_MS = Date.parse(OPT_IN_CUTOFF_ISO);
+
+/**
+ * Whether a capture was taken before the opt-in cutoff. `createdAt` is an ISO string on new rows and a BSON Date on some older imports
+ * and restored rows; a missing or unreadable value counts as pre-cutoff, because keeping a photo is the safe side.
+ */
+export function isPreCutoffCapture(createdAt: unknown): boolean {
+  const ms = typeof createdAt === 'string' ? Date.parse(createdAt) : createdAt instanceof Date ? createdAt.getTime() : Number.NaN;
+  return !Number.isFinite(ms) || ms < OPT_IN_CUTOFF_MS;
+}
+
+/** A photo the consent cleanup must never claim, erase or expire: taken before the cutoff, or carrying an active owner authorization. */
+export function isProtectedFromConsentErasure(submission: Record<string, unknown>): boolean {
+  return isPreCutoffCapture(submission.createdAt) || hasOwnerMediaUseAuthorization(submission, 'storage');
+}
+
+/**
+ * Mongo clause every candidate and claim filter of the consent cleanup carries: taken at or after the cutoff (string or Date
+ * `createdAt`; a missing one matches neither branch, so it is kept) AND without an active owner storage authorization.
+ * The string comparison selects candidates; `isProtectedFromConsentErasure` in the loop is the authoritative check.
+ */
+export function erasureEligibleClause(): Document {
+  return {
+    $and: [
+      {
+        $or: [
+          { createdAt: { $type: 'string', $gte: OPT_IN_CUTOFF_ISO } },
+          { createdAt: { $type: 'date', $gte: new Date(OPT_IN_CUTOFF_ISO) } },
+        ],
+      },
+      { $nor: [ownerMediaUseMongoFilter('storage')] },
+    ],
+  };
+}
+
+/** A received or expired legacy status without its proof must be erased, not trusted (only after the opt-in cutoff). */
 export function requiresConsentAuditErasure(submission: Record<string, unknown>): boolean {
   return !hasOwnerMediaUseAuthorization(submission, 'storage')
+    && !isPreCutoffCapture(submission.createdAt)
     && (CONSENT_AUDIT_ERASURE_STATUSES as readonly unknown[]).includes(submission.consentStatus)
     && !hasVerifiableConsentAudit(submission.consents);
 }
