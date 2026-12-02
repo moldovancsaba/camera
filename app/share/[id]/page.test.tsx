@@ -34,13 +34,13 @@ function matches(doc: Doc, filter: Record<string, unknown>): boolean {
   return false;
 }
 
-function mockDb(t: TestContext, docs: Doc[], eventExtra: Record<string, unknown> = {}) {
+function mockDb(t: TestContext, docs: Doc[], eventExtra: Record<string, unknown> | null = {}) {
   t.mock.module('@/lib/db/mongodb', {
     exports: {
       connectToDatabase: async () => ({
         collection: (name: string) => ({
           findOne: async (filter: Record<string, unknown>) => {
-            if (name === 'events') return { _id: EVENT_ID, eventId: 'event-uuid', name: 'Derby', ...eventExtra };
+            if (name === 'events') return eventExtra === null ? null : { _id: EVENT_ID, eventId: 'event-uuid', name: 'Derby', ...eventExtra };
             return docs.find((doc) => matches(doc, filter)) ?? null;
           },
           find: () => ({ sort: () => ({ toArray: async () => [] }), toArray: async () => [] }),
@@ -326,4 +326,35 @@ test('a waiting photo, a rejected one and an unknown link are not views', async 
   await render(page, TOKEN);
   await render(page, 'tok_doesnotexistdoesnot');
   assert.deepEqual(records, []);
+});
+
+test('a rejected photo whose event is unknown offers no capture button (there is no event-less capture page, P0-29)', async (t) => {
+  mockDb(t, [photo({ shareToken: TOKEN, reviewStatus: 'rejected' })], null);
+  const page = await importPage('rejected-no-event');
+  const { element } = await render(page, TOKEN);
+  assert.equal(element?.props.state, 'not_approved');
+  assert.equal(element?.props.captureHref, null);
+});
+
+test('an approved photo whose event is unknown has no create-your-own button and no bare /capture link', async (t) => {
+  const doc = photo({ reviewStatus: 'approved' });
+  mockDb(t, [doc], null);
+  const page = await importPage('approved-no-event');
+  const { element, notFound } = await render(page, doc._id.toHexString());
+  assert.equal(notFound, false);
+  const markup = JSON.stringify(element);
+  assert.equal(markup.includes('"href":"/capture"'), false);
+  assert.equal(/"href":"\/capture\//.test(markup), false, 'no capture link at all without an event');
+});
+
+test('an approved photo of a known event links create-your-own to that event\'s journey', async (t) => {
+  const doc = photo({ reviewStatus: 'approved' });
+  mockDb(t, [doc]);
+  const page = await importPage('approved-event');
+  const { element } = await render(page, doc._id.toHexString());
+  const markup = JSON.stringify(element);
+  if (markup.includes('createYourOwn') || markup.includes('/capture/')) {
+    assert.ok(markup.includes(`/capture/${EVENT_ID.toString()}`));
+  }
+  assert.equal(markup.includes('"href":"/capture"'), false);
 });

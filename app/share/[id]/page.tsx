@@ -305,7 +305,7 @@ export default async function SharePage({ params }: Props) {
         <PhotoStatusNotice
           state={shareState}
           eventName={noticeEvent?.name ?? translate(noticeLanguage, 'sharePage.sharedPhoto', undefined, noticeEvent?.texts)}
-          captureHref={noticeEvent?.mongoId ? `/capture/${noticeEvent.mongoId}` : '/capture'}
+          captureHref={noticeEvent?.mongoId ? `/capture/${noticeEvent.mongoId}` : null}
           settings={noticeEvent?.sharePageSettings}
           language={noticeLanguage}
         />
@@ -347,10 +347,9 @@ export default async function SharePage({ params }: Props) {
     : null;
 
   // `/capture/[eventId]` expects the event document Mongo `_id`, while submissions often store public `eventId` UUID in `eventIds` / `eventId`.
-  let createYourOwnHref = '/capture';
-  if (event?.mongoId) {
-    createYourOwnHref = `/capture/${event.mongoId}`;
-  }
+  // With no known event there is no capture journey to offer: the legacy event-less capture page is gone (P0-29), so no button then.
+  const createYourOwnHref = event?.mongoId ? `/capture/${event.mongoId}` : null;
+  const showCreateYourOwn = Boolean(sharePageSettings.showCreateYourOwnButton && createYourOwnHref);
 
   const headline = event?.name ?? translate(language, 'sharePage.sharedPhoto', undefined, texts);
   return (
@@ -393,7 +392,7 @@ export default async function SharePage({ params }: Props) {
 
           {/* The two buttons sit one under the other on a phone: side by side, half a phone wide, the themed capitals of "Download" and of a
               Hungarian label were clipped (camera#352). Side by side again from the small breakpoint up; a single button is always full width. */}
-          <SimpleGrid cols={{ base: 1, xs: sharePageSettings.showCreateYourOwnButton ? 2 : 1 }} spacing="md">
+          <SimpleGrid cols={{ base: 1, xs: showCreateYourOwn ? 2 : 1 }} spacing="md">
             {downloadableImageHref ? (
               <Button
                 component="a"
@@ -408,7 +407,7 @@ export default async function SharePage({ params }: Props) {
                 {sharePageText(sharePageSettings, 'downloadButton', language, texts)}
               </Button>
             )}
-            {sharePageSettings.showCreateYourOwnButton ? (
+            {showCreateYourOwn && createYourOwnHref ? (
               <Button component="a" href={createYourOwnHref} variant="default" size="lg">
                 {sharePageText(sharePageSettings, 'createYourOwnButton', language, texts)}
               </Button>

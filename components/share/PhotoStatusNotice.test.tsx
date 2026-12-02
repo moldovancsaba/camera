@@ -6,12 +6,12 @@ import { MantineProvider } from '@mantine/core';
 type NoticeModule = typeof import('./PhotoStatusNotice');
 
 // The refresher reads the app router, which does not exist outside Next: the router is mocked for the whole file.
-async function render(t: TestContext, state: 'waiting' | 'under_review' | 'not_approved', settings?: { texts?: Record<string, string> }, language?: 'en' | 'hu'): Promise<string> {
+async function render(t: TestContext, state: 'waiting' | 'under_review' | 'not_approved', settings?: { texts?: Record<string, string> }, language?: 'en' | 'hu', captureHref: string | null = '/capture/abc'): Promise<string> {
   t.mock.module('next/navigation', { exports: { useRouter: () => ({ refresh: () => undefined }) } });
-  const { default: PhotoStatusNotice } = (await import('./PhotoStatusNotice?case=' + state + (settings ? '-own' : '') + (language ? `-${language}` : ''))) as NoticeModule;
+  const { default: PhotoStatusNotice } = (await import('./PhotoStatusNotice?case=' + state + (settings ? '-own' : '') + (language ? `-${language}` : '') + (captureHref ? '' : '-no-event'))) as NoticeModule;
   return renderToStaticMarkup(
     <MantineProvider>
-      <PhotoStatusNotice state={state} eventName="Derby" captureHref="/capture/abc" settings={settings} language={language} />
+      <PhotoStatusNotice state={state} eventName="Derby" captureHref={captureHref} settings={settings} language={language} />
     </MantineProvider>
   );
 }
@@ -98,4 +98,10 @@ test('in Hungarian the event’s own text wins, and a stored English default cou
   assert.match(text, /Most nem jött össze/);
   assert.match(text, /Új fotó készítése/, 'the English default an editor saved is replaced by the Hungarian one');
   assert.equal(/Take another photo/.test(text), false);
+});
+
+test('a not-approved photo whose event is unknown shows no retake button', async (t) => {
+  const html = await render(t, 'not_approved', undefined, 'en', null);
+  assert.match(html, /data-share-state="not_approved"/);
+  assert.equal(/Take another photo|href="\/capture/.test(html), false);
 });

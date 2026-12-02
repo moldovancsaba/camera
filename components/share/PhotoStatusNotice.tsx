@@ -14,7 +14,8 @@ interface PhotoStatusNoticeProps {
   state: 'waiting' | 'under_review' | 'not_approved';
   eventName: string;
   /** Where "Take another photo" goes (the capture page of the event). */
-  captureHref: string;
+  /** The event's capture page; null when the photo's event is unknown (no button then: there is no event-less capture page, P0-29). */
+  captureHref: string | null;
   /** The event's share page settings: its own texts for the notice, the defaults where it has none. */
   settings?: { texts?: SharePageTexts } | null;
   /** The language of the event (camera#352): the language of the defaults. English when absent. */
@@ -55,9 +56,11 @@ export default function PhotoStatusNotice({ state, eventName, captureHref, setti
             <Text size="sm" c="dimmed">
               {text('notApprovedHint')}
             </Text>
-            <Button component="a" href={captureHref} size="lg">
-              {text('takeAnotherPhotoButton')}
-            </Button>
+            {captureHref ? (
+              <Button component="a" href={captureHref} size="lg">
+                {text('takeAnotherPhotoButton')}
+              </Button>
+            ) : null}
           </>
         )}
       </Stack>

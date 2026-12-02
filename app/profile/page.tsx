@@ -93,12 +93,6 @@ export default async function ProfilePage() {
           </Button>
         </Group>
 
-        <Group>
-          <Button component="a" href="/capture">
-            📸 Take New Photo
-          </Button>
-        </Group>
-
         {error ? (
           <Alert title="Error loading gallery" role="alert">
             <Text size="sm">{error}</Text>
@@ -109,12 +103,7 @@ export default async function ProfilePage() {
           <EmptyState
             icon={<Text fz={48}>📷</Text>}
             title="No photos yet"
-            description="Start creating amazing photos with frames!"
-            action={
-              <Button component="a" href="/capture">
-                Take Your First Photo
-              </Button>
-            }
+            description="Your photos appear here after you take one at an event."
           />
         ) : null}
 

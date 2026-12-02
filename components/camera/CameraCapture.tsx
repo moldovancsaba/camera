@@ -70,7 +70,7 @@ const FACING: FacingModeValue = 'user';
 export interface CameraCaptureProps {
   /**
    * Receives the whole camera image: not cropped, not framed, not mirrored (see FullFrameCapture).
-   * The caller applies the frame's aspect ratio afterwards (lib/camera/frame-crop.ts).
+   * The caller applies the frame's aspect ratio afterwards.
    */
   onCapture: (capture: FullFrameCapture) => void;
   onError?: (error: Error) => void;

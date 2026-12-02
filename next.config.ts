@@ -68,6 +68,10 @@ const nextConfig: NextConfig = {
       { source: '/admin/tryon-results', destination: '/admin/vetting', permanent: false },
       // The all-events Analytics page (issue 521) lived at the address of the try-on report it replaced.
       { source: '/admin/tryon/analytics', destination: '/admin/analytics', permanent: false },
+      // The legacy event-less capture page is gone (P0-29): it saved photos with no event and no consent, told the user they were saved,
+      // and the cleanup erased them within minutes. Old bookmarks and printed codes land on the home page. Not permanent, so browsers do
+      // not cache it. `/capture/<eventId>` is the one capture journey and is not matched here.
+      { source: '/capture', destination: '/', permanent: false },
     ];
   },
 

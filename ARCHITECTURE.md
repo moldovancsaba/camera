@@ -108,7 +108,7 @@ When required acceptance is attached to the post-upload Who-are-you page, tickin
 - `/` — plain public landing page, no session logic (v2.19.0, PR #98). Never
   redirects or renders auth state; its only job is a CTA to `/admin/login`.
 - `/capture/[eventId]` — event capture flow
-- `/capture` — legacy generic capture flow
+- `/capture` (no event) — redirects to `/` (`next.config.ts`, not permanent). The legacy event-less capture page was removed in P0-29: it saved photos without an event or consent that the cleanup then erased. `/capture/[eventId]` is the one capture journey.
 - `/share/[id]` — public submission share page
 - `/slideshow/[slideshowId]` — public slideshow player
 - `/slideshow-layout/[layoutId]` — public multi-cell slideshow layout

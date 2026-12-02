@@ -87,3 +87,9 @@ test('the old address of the vetting page (the try-on page that also held the ph
   assert.equal(to('/admin/tryon/analytics'), '/admin/analytics', 'the all-events analytics page was at the address of the try-on report');
   assert.ok(redirects.every((redirect) => redirect.permanent === false), 'a redirect that may be taken away again is not permanent');
 });
+
+test('the legacy event-less /capture page redirects to the home page, not permanently (P0-29)', async () => {
+  const redirects = (await nextConfig.redirects?.()) ?? [];
+  assert.ok(redirects.some((r) => r.source === '/capture' && r.destination === '/' && r.permanent === false));
+  assert.equal(redirects.some((r) => r.source.startsWith('/capture/')), false, 'the event journey is not redirected');
+});
