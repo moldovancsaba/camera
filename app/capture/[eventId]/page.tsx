@@ -41,6 +41,7 @@ import { welcomeScreenImage, welcomeScreenOf } from '@/lib/events/welcome-screen
 import { forgetConsents, recallConsents, rememberConsents } from '@/lib/capture/consent-memory';
 import { forgetCaptureSelection, recallCaptureSelection, rememberCaptureSelection } from '@/lib/capture/selection-memory';
 import { appendSubmissionConsents } from '@/lib/capture/submit-consents';
+import { newCaptureId, uploadOriginalOnce } from '@/lib/capture/original-upload';
 import { approvalTexts } from '@/lib/events/page-texts';
 import { useT, useUiTexts } from '@/components/i18n/UiLanguageProvider';
 import { translate, type MessageKey, type MessageValues, type UiLanguage } from '@/lib/i18n';
@@ -1048,23 +1049,26 @@ export default function EventCapturePage({
     try {
       // Keep retries tied to one stable source identity and Blob path. The signed
       // completion callback mirrors this exact file before the submission can attach it.
-      const captureId = originalCaptureIdRef.current ?? Array.from(
-        crypto.getRandomValues(new Uint8Array(12)),
-        (byte) => byte.toString(16).padStart(2, '0'),
-      ).join('');
+      let captureId = originalCaptureIdRef.current ?? newCaptureId();
       originalCaptureIdRef.current = captureId;
       let originalForAttempt = storedOriginal;
       if (!originalForAttempt) {
-        const uploaded = await uploadBlobFromClient(
-          `originals/${event.eventId}/${captureId}.jpg`,
-          capturedOriginal.blob,
-          {
-            access: 'public',
-            contentType: 'image/jpeg',
-            handleUploadUrl: ORIGINAL_UPLOAD_ENDPOINT,
-            clientPayload: JSON.stringify({ eventId: event.eventId, captureId }),
-          },
+        // A stored original is never overwritten (P0-27): when this id's upload target already exists, take one new capture id.
+        const { result: uploaded, captureId: uploadedCaptureId } = await uploadOriginalOnce(
+          captureId,
+          (id) => uploadBlobFromClient(
+            `originals/${event.eventId}/${id}.jpg`,
+            capturedOriginal.blob,
+            {
+              access: 'public',
+              contentType: 'image/jpeg',
+              handleUploadUrl: ORIGINAL_UPLOAD_ENDPOINT,
+              clientPayload: JSON.stringify({ eventId: event.eventId, captureId: id }),
+            },
+          ),
+          (id) => { originalCaptureIdRef.current = id; },
         );
+        captureId = uploadedCaptureId;
         originalForAttempt = {
           url: uploaded.url,
           width: capturedOriginal.width,

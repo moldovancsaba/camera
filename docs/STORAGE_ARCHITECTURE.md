@@ -226,3 +226,10 @@ The Vercel plan and the Blob store's size (no access); ImgBB's own plan page and
 - Vercel: [Functions limits](https://vercel.com/docs/functions/limitations), [Blob pricing and limits](https://vercel.com/docs/vercel-blob/usage-and-pricing), [Cron Jobs limits](https://vercel.com/docs/cron-jobs/usage-and-pricing)
 - Backblaze: [B2 pricing](https://www.backblaze.com/cloud-storage/pricing)
 - In this repository: `lib/imgbb/upload.ts`, `lib/photo-vetting/pending.ts`, `lib/photo-vetting/review.ts`, `app/api/submissions/route.ts`, `app/capture/[eventId]/page.tsx`, `lib/submissions/delete-files.ts`, `next.config.ts`, `lib/imgbb/url.ts`
+
+## Original upload tokens (P0-27, 2026-12-02)
+
+The public token route for full-frame originals (`POST /api/uploads/original`) never lets a stored original be replaced: every token has
+`allowOverwrite: false`, so Blob refuses a PUT on an existing object, and the route refuses (409) a capture id that already belongs to a
+submission or to an original asset past `ready`. The capture id becomes the public share id, so without this anyone who knew a share link
+could have replaced the original that approvers judge and Fanmass analyses. See RUNBOOK "Full-frame originals".

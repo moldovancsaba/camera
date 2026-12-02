@@ -4,7 +4,8 @@
  * The browser uploads the pure camera image straight to Vercel Blob (the original plus the
  * composite can exceed the 4.5 MB request-body limit of Vercel Functions). This public route only
  * hands out a short-lived upload token, and only for: an existing event, the stable
- * `originals/<eventId>/<captureId>.jpg` path, a JPEG, and at most ORIGINAL_MAX_BYTES. Vercel Blob
+ * `originals/<eventId>/<captureId>.jpg` path of a capture id that is not already saved or replicated (409 otherwise), a JPEG, and at most
+ * ORIGINAL_MAX_BYTES. Tokens never allow an overwrite: a stored original is never replaced (P0-27). Vercel Blob
  * calls the signed upload-completed handler after upload; that handler verifies Blob, R2, and ImgBB
  * copies before POST /api/submissions can attach the original. Nothing is uploaded through this
  * function.
@@ -35,7 +36,8 @@ import {
   validateOriginalPathname,
   validateTemporaryCapturePathname,
 } from '@/lib/submissions/original-image';
-import { reportServerError } from '@/lib/observability/logger';
+import { logWarn, reportServerError } from '@/lib/observability/logger';
+import { captureIdInUse } from '@/lib/submissions/original-capture-id';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -76,6 +78,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  let captureTakenEventRef = '';
   try {
     const response = await handleUpload({
       request,
@@ -106,14 +109,20 @@ export async function POST(request: NextRequest) {
         if (!event || event.isActive === false) {
           throw new Error('unknown_event');
         }
+        // A stored original is never overwritten (P0-27): the capture id becomes the public share id, so a token for an id that is
+        // already saved or replicated would let anyone replace the original. Refused before any write.
+        if (validateOriginalPathname(pathname, eventId) && await captureIdInUse(db, String(captureId))) {
+          captureTakenEventRef = String(eventId).slice(-8);
+          throw new Error('capture_taken');
+        }
 
         return {
           allowedContentTypes: [ORIGINAL_ALLOWED_TYPE],
           maximumSizeInBytes: ORIGINAL_MAX_BYTES,
-          // The path is the stable capture id, so a browser retry targets the
-          // same Blob object instead of creating an untraceable duplicate.
+          // The path is the stable capture id, so a browser retry of a failed upload targets the same Blob object instead of creating an
+          // untraceable duplicate. Blob itself refuses to replace an object that exists; the capture page then takes a new capture id once.
           addRandomSuffix: false,
-          allowOverwrite: true,
+          allowOverwrite: false,
           validUntil: Date.now() + ORIGINAL_TOKEN_TTL_MS,
           tokenPayload: validateOriginalPathname(pathname, eventId)
             ? JSON.stringify({ eventId, captureId })
@@ -248,6 +257,10 @@ export async function POST(request: NextRequest) {
     const message = error instanceof Error ? error.message : '';
     if (message === 'invalid_payload' || message === 'invalid_path' || message === 'invalid_capture_id' || message === 'unknown_event') {
       return badRequest('Invalid upload request');
+    }
+    if (message === 'capture_taken') {
+      logWarn('uploads.original_capture_taken', 'An upload token was refused for a capture id that is already saved', { eventRef: captureTakenEventRef });
+      return NextResponse.json({ error: 'This photo was already saved. Please take the photo again.' }, { status: 409 });
     }
     reportServerError('uploads.original_token', error);
     return NextResponse.json({ error: 'Could not prepare the upload' }, { status: 500 });

@@ -17,17 +17,24 @@ function importRouteModule(caseId: string): Promise<RouteModule> {
   return import(specifier) as Promise<RouteModule>;
 }
 
-function mockEvents(t: TestContext, existingEventIds: string[]) {
+function mockEvents(t: TestContext, existingEventIds: string[], taken: { submission?: boolean; assetState?: string } = {}) {
+  const writes: string[] = [];
   t.mock.module('@/lib/db/mongodb', {
     exports: {
       connectToDatabase: async () => ({
-        collection: () => ({
-          findOne: async (filter: { eventId?: string }) =>
-            filter.eventId && existingEventIds.includes(filter.eventId) ? { _id: 'event-1' } : null,
+        collection: (name: string) => ({
+          findOne: async (filter: { eventId?: string; _id?: unknown }) => {
+            if (name === 'submissions') return taken.submission && String(filter._id) === CAPTURE_ID ? { _id: filter._id } : null;
+            if (name === 'camera_original_assets') return taken.assetState && String(filter._id) === CAPTURE_ID ? { state: taken.assetState } : null;
+            return filter.eventId && existingEventIds.includes(filter.eventId) ? { _id: 'event-1' } : null;
+          },
+          updateOne: async () => { writes.push(name); return { modifiedCount: 0 }; },
+          insertOne: async () => { writes.push(name); return {}; },
         }),
       }),
     },
   });
+  return { writes };
 }
 
 function tokenRequest(
@@ -68,6 +75,7 @@ test('an existing event gets a short-lived token that allows exactly one JPEG of
     assert.deepEqual(payload.allowedContentTypes, ['image/jpeg']);
     assert.equal(payload.maximumSizeInBytes, 15 * 1024 * 1024);
     assert.equal(payload.addRandomSuffix, false, 'stable capture identity makes upload retries idempotent');
+    assert.equal(payload.allowOverwrite, false, 'a stored original is never overwritten');
     const validUntil = Number(payload.validUntil);
     assert.ok(validUntil > started && validUntil <= started + 10 * 60 * 1000 + 5000, 'valid for at most ten minutes');
     assert.equal(payload.callbackUrl, undefined, 'Vercel derives the completion callback URL from deployment settings');
@@ -155,6 +163,36 @@ test('a flood from one address is cut off with 429', async (t) => {
       if (response.status === 429) limited += 1;
     }
     assert.ok(limited > 0, 'expected 429 after the 30 per minute cap');
+  } finally {
+    restore();
+  }
+});
+
+test('a capture id that was already saved gets 409 and no token', async (t) => {
+  const restore = withBlobToken();
+  try {
+    const { writes } = mockEvents(t, [EVENT], { submission: true });
+    const { POST } = await importRouteModule('taken-submission');
+    const response = await POST(tokenRequest(PATH, validClientPayload));
+    assert.equal(response.status, 409);
+    const body = (await response.json()) as { error: string; clientToken?: string };
+    assert.equal(body.error, 'This photo was already saved. Please take the photo again.');
+    assert.equal(body.clientToken, undefined);
+    assert.deepEqual(writes, [], 'refused before any write');
+  } finally {
+    restore();
+  }
+});
+
+test('an attached or verified original cannot get a new token; a ready or failed one can', async (t) => {
+  const restore = withBlobToken();
+  try {
+    for (const [state, status] of [['attached', 409], ['verified', 409], ['ready', 200], ['failed', 200]] as const) {
+      t.mock.reset();
+      mockEvents(t, [EVENT], { assetState: state });
+      const { POST } = await importRouteModule('asset-' + state);
+      assert.equal((await POST(tokenRequest(PATH, validClientPayload))).status, status, state);
+    }
   } finally {
     restore();
   }
