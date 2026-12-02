@@ -1,5 +1,10 @@
 # RELEASE_NOTES.md
 
+## Unreleased — the frame panel does not offer viewers what they cannot do (2026-12-02)
+
+- **Fixed (issue 237, register 611):** an event viewer saw Save messages, Generate, Discard, Reset and Refresh from messmass on the event's Frames page and got a 403 when pressing them. `GET /api/admin/events/[id]/frame-design` now answers `canEdit` (manager and above, a global admin), and `components/admin/GeneratedFramePanel.tsx` shows a viewer the setup with one line saying a manager can change it, without those buttons. The server checks are unchanged.
+- **Tests:** `app/api/admin/events/[id]/frame-design/route.test.ts` (viewer false, manager and admin true). Not checked in a browser with a real viewer account.
+
 ## Unreleased — failed pushes to messmass are retried (2026-12-01)
 
 - **Fixed (register 545):** a counter push or a tracked-link push to messmass that failed was never repeated, so the event kept old numbers in messmass until its next photo, decision or visit. A failed push now marks the event (`counterSync.retryPending` / `shortLinkSync.retryPending`), and a new scheduled job, `GET /api/internal/messmass-sync-retry` (every 15 minutes, `CRON_SECRET`), runs the ordinary sync again for up to 20 marked events; the next good push clears the mark. Camera still sends whole totals, so a repeated push changes nothing in messmass. When the counters are switched off or the event is unlinked, the job only drops the mark.
