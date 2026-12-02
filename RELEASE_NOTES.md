@@ -1,5 +1,18 @@
 # RELEASE_NOTES.md
 
+## Unreleased — Phase 0 privacy and access fixes (2026-12-02)
+
+- **Opt-in rule in code (P0-07, camera#833):** a photo taken before 2026-12-01, or one with an active owner authorization, is never claimed, erased or marked `expired` by the 15-minute consent cleanup; every candidate and claim filter carries the cutoff and the loop re-checks each row (`privacy.consent_cleanup.protected_skip` would show a filter gap). Read-only global-admin preview: `GET /api/admin/privacy/cleanup-preview`. The bulk consent-stamp repair script is deleted.
+- **Giant screen (P0-24):** the playlist uses the one public visibility rule. In plain words: **a photo still waiting for its required consent, or for the user to finish the contact step, is no longer shown on the giant screen until it becomes valid**, and photos being erased never play. On events where many users skip the contact step the screen shows fewer photos.
+- **Privacy erasure files (P0-25, camera#810):** the media-erasure worker read the wrong result shape from the database driver and deleted no file. Fixed, and each task records `verifiedAbsentAt`. Receipts that were already stuck wait for the owner's approval after the owner has seen them in `GET /api/admin/privacy/media-erasure-receipts` (RUNBOOK "Stuck media erasure").
+- **Event list (P0-26):** `GET /api/events` never widens a partner user's scope through `?partnerId`; revoked app access gets 403; the name search is literal and capped at 100 characters.
+- **Originals (P0-27):** a stored original is never overwritten: upload tokens disallow overwrite and are refused (409) for a capture id that is already saved; the capture page takes one new capture id when needed.
+- **User history page (P0-28):** `/users/[name]` is admin-only (no session: sign-in; others: 404), reads one projected query of the newest 500 photos, logs no names or e-mails, and is never indexed. Two indexes are listed; they exist after an owner-approved `npm run db:ensure-indexes`.
+- **Legacy capture page removed (P0-29, camera#811):** `/capture` (no event) redirects to `/`; the share and profile pages no longer link to it.
+- **Photo linking, release A (P0-30):** the capture page sends a per-capture secret with the photo and every later call; the server stores only its hash and refuses nothing yet. Release B (P0-31, requires the secret for `link_account`, trims `GET /api/submissions`) ships at least 48 hours later after the coverage check.
+- **Vercel production gate (P0-02, camera#809):** production waits for the GitHub check `Verify`; documented in RUNBOOK and docs/BRANCHING.md.
+- **Tests:** unit and route tests for each item (fake collections; no production database read). **Not done:** phone/browser checks of the share page and capture page at 375 px; the read-only production checks that need a signed-in admin (cleanup preview, receipts list, coverage); version bump (lockstep with messmass, left to the lead).
+
 ## Unreleased — the frame panel does not offer viewers what they cannot do (2026-12-02)
 
 - **Fixed (issue 237, register 611):** an event viewer saw Save messages, Generate, Discard, Reset and Refresh from messmass on the event's Frames page and got a 403 when pressing them. `GET /api/admin/events/[id]/frame-design` now answers `canEdit` (manager and above, a global admin), and `components/admin/GeneratedFramePanel.tsx` shows a viewer the setup with one line saying a manager can change it, without those buttons. The server checks are unchanged.
