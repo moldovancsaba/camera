@@ -153,7 +153,7 @@ test('an expired photo with an owner slideshow grant for this event is in the pl
     source: 'event_owner_instruction',
     status: 'active',
     eventId: 'event-uuid-1',
-    authorizationId: '123e4567-e89b-12d3-a456-426614174000',
+    authorizationId: '00000000-0000-4000-8000-000000000002',
     grantedAt: '2026-12-01T19:22:00.000Z',
     scopes: ['storage', 'slideshow'],
   };

@@ -100,7 +100,7 @@ test('an owner-authorized post-cutoff photo is skipped', async (t) => {
     consents: [],
     mediaUseAuthorization: {
       version: 1, source: 'event_owner_instruction', status: 'active', eventId: 'e1',
-      authorizationId: '123e4567-e89b-12d3-a456-426614174000', grantedAt: '2026-12-02T09:00:00.000Z', scopes: ['storage'],
+      authorizationId: '00000000-0000-4000-8000-000000000002', grantedAt: '2026-12-02T09:00:00.000Z', scopes: ['storage'],
     },
   };
   const { updatedIds } = setup(t, [row]);
