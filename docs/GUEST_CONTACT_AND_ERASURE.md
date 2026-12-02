@@ -25,6 +25,18 @@ The canonical shape is `{ status, source, name, email, updatedAt, completedAt }`
 
 For legacy submissions with no canonical contact, Camera may recognize a valid saved `userInfo.email`, or a valid top-level account e-mail only when the record belongs to a non-anonymous account and has no unfinished draft. A top-level `userEmail` on an anonymous record is never trusted because older moderation code could put the reviewer's address there. Fanmass evaluates the same fallback conditions on Atlas and emits only the boolean eligibility result.
 
+## Capture secret (photo linking, P0-30 release A, 2026-12-02)
+
+The photo id is public (share links, the giant-screen playlist), so it cannot prove which browser took a photo. The capture page makes a
+random 256-bit capture secret for each capture (`lib/capture/resume.ts`), sends it with the photo (`POST /api/submissions`, `captureSecret`)
+and with every later call about that photo (`link_account`, `append_consents`, `save_user_info_draft`, `update_user_info`, `finalize`), and
+keeps it next to the submission id in the existing session-storage resume key (`camera:capture-submission-resume:<eventId>`), so it
+survives the sign-in redirect. The server stores only its SHA-256 hash (`captureSecretHash`) and returns neither; a malformed secret is a 400.
+**Release A refuses nothing:** each PATCH logs `submissions.capture_secret_check` with the action and the outcome (`match`, `mismatch`,
+`missing_client`, `missing_stored`) only. Release B (P0-31) makes a match required for `link_account`; it ships at least 48 hours after
+release A, when `GET /api/admin/submissions/capture-secret-coverage?since=<release A + 1 h>` shows `withHash / total` of at least 0.99.
+A browser that blocks session storage cannot carry the secret across a full-page redirect.
+
 ## Consent and deletion
 
 Consent and contact are independent gates. A contact-complete photo without verifiable required-consent evidence cannot be vetted, published, or analyzed. An absent or unverifiable consent audit means no consent: Camera revokes visibility and starts deletion on the cleanup pass. Explicitly pending required consent remains private until its configured consent deadline; incomplete contact separately expires 24 hours after capture.

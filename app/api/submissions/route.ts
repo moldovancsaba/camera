@@ -15,7 +15,8 @@ import { sanitizeReframeRecord } from '@/lib/camera/reframe';
 import { blobStoreHostFromToken, isCaptureOriginalBlobUrl, verifyOriginalImage } from '@/lib/submissions/original-image';
 import { fetchImageBuffer } from '@/lib/media/image-buffer';
 import { createRequiredOriginalBackups, deleteOriginalBackupCopies, OriginalBackupError } from '@/lib/storage/original-backups';
-import { logWarn } from '@/lib/observability/logger';
+import { logInfo, logWarn } from '@/lib/observability/logger';
+import { checkCaptureSecret, hashCaptureSecret, isWellFormedCaptureSecret } from '@/lib/submissions/capture-secret';
 import { dispatchArrivedEmail } from '@/lib/email/triggers';
 import { runAfterResponse } from '@/lib/api/run-after-response';
 import { deviceMetadataOf } from '@/lib/device/coarse';
@@ -122,6 +123,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       originalImageWidth,
       originalImageHeight,
       captureId: claimedCaptureId,
+      // The browser's capture secret (P0-30): only its hash is stored; never returned.
+      captureSecret: claimedCaptureSecret,
       reframe: claimedReframe,
       // The message and image of the generated default frame the photo used (camera#236); checked below.
       frameVariant: claimedFrameVariant,
@@ -145,6 +148,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   }
   if (eventId && (typeof claimedCaptureId !== 'string' || !/^[a-f0-9]{24}$/i.test(claimedCaptureId))) {
     throw apiBadRequest('The original photo capture id is missing or invalid. Please retry the photo.');
+  }
+  if (claimedCaptureSecret !== undefined && !isWellFormedCaptureSecret(claimedCaptureSecret)) {
+    throw apiBadRequest('Invalid capture secret');
   }
   const captureSubmissionId = eventId ? new ObjectId(String(claimedCaptureId)) : new ObjectId();
 
@@ -226,6 +232,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         if (priorSubmission.eventId !== eventId || priorSubmission.originalImageUrl !== verifiedOriginal.url) {
           throw apiBadRequest('This capture id is already assigned to another photo. Please take the photo again.');
         }
+        // Release A (P0-30): the retry is accepted as before; the outcome is only recorded.
+        logInfo('submissions.capture_secret_check', 'Capture secret checked (not enforced)', {
+          action: 'post_retry',
+          outcome: checkCaptureSecret(priorSubmission.captureSecretHash, claimedCaptureSecret),
+        });
         const pending = priorSubmission.reviewStatus === 'pending_review';
         return apiCreated({
           submission: pending
@@ -410,6 +421,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const submission = {
       _id: captureSubmissionId,
       submissionId: `submission_${Date.now()}`,
+      // SHA-256 of the capture secret (P0-30); the secret itself is never stored, and the hash is never returned.
+      ...(typeof claimedCaptureSecret === 'string' ? { captureSecretHash: hashCaptureSecret(claimedCaptureSecret) } : {}),
       userId: session?.user?.id || 'anonymous',
       // Keep the guest-provided contact on the legacy top-level fields too. Admin queues
       // and older email integrations still read these fields; writing only userInfo.email
@@ -714,8 +727,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     };
     // `imageCopies` contains private R2 object paths and ImgBB deletion links.
     // Keep them in Mongo for erasure and operations, never return them to a browser.
-    const clientSafeSubmission = { ...createdSubmission };
+    const clientSafeSubmission: Record<string, unknown> = { ...createdSubmission };
     delete clientSafeSubmission.imageCopies;
+    delete clientSafeSubmission.captureSecretHash;
 
     return apiCreated({ submission: clientSafeSubmission });
 });
@@ -753,6 +767,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     submissions: submissions.map((submission) => {
       const clientSafeSubmission = { ...submission };
       delete clientSafeSubmission.imageCopies;
+      delete clientSafeSubmission.captureSecretHash;
       return clientSafeSubmission;
     }),
     pagination: {

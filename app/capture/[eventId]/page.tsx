@@ -42,6 +42,7 @@ import { forgetConsents, recallConsents, rememberConsents } from '@/lib/capture/
 import { forgetCaptureSelection, recallCaptureSelection, rememberCaptureSelection } from '@/lib/capture/selection-memory';
 import { appendSubmissionConsents } from '@/lib/capture/submit-consents';
 import { newCaptureId, uploadOriginalOnce } from '@/lib/capture/original-upload';
+import { captureSecretFor, newCaptureSecret, readCaptureResume, writeCaptureResume } from '@/lib/capture/resume';
 import { approvalTexts } from '@/lib/events/page-texts';
 import { useT, useUiTexts } from '@/components/i18n/UiLanguageProvider';
 import { translate, type MessageKey, type MessageValues, type UiLanguage } from '@/lib/i18n';
@@ -265,6 +266,11 @@ export default function EventCapturePage({
   const [capturedOriginal, setCapturedOriginal] = useState<FullFrameCapture | null>(null);
   const [storedOriginal, setStoredOriginal] = useState<{ url: string; width: number; height: number; reframe: ReframeRecord } | null>(null);
   const originalCaptureIdRef = useRef<string | null>(null);
+  // The capture secret (P0-30): made with the capture id, sent with the photo and with every later call about it, and kept with the
+  // saved-photo reference in session storage across the sign-in redirect. `savedCapture` keeps the saved photo's secret in memory too,
+  // for a browser that blocks session storage. Only the server's hash of it is stored; it never goes into a URL or a log.
+  const captureSecretRef = useRef<string | null>(null);
+  const [savedCapture, setSavedCapture] = useState<{ submissionId: string; captureSecret: string } | null>(null);
   const [confirmedReframe, setConfirmedReframe] = useState<ReframeRecord | null>(null);
   // How the photo is taken in this environment (camera#257): the device's own camera on every touch device, a real still or
   // the video frame on a desktop webcam. Known after mount.
@@ -971,6 +977,7 @@ export default function EventCapturePage({
     setStoredOriginal(null);
     setConfirmedReframe(null);
     originalCaptureIdRef.current = null;
+    captureSecretRef.current = null;
     setCapturedOriginal(capture);
     setStep('reframe');
   };
@@ -1002,6 +1009,7 @@ export default function EventCapturePage({
     setStoredOriginal(null);
     setConfirmedReframe(null);
     originalCaptureIdRef.current = null;
+    captureSecretRef.current = null;
     setCapturedOriginal(null);
     setCapturedImage(null);
     setCompositeImage(null);
@@ -1051,6 +1059,8 @@ export default function EventCapturePage({
       // completion callback mirrors this exact file before the submission can attach it.
       let captureId = originalCaptureIdRef.current ?? newCaptureId();
       originalCaptureIdRef.current = captureId;
+      const captureSecret = captureSecretRef.current ?? newCaptureSecret();
+      captureSecretRef.current = captureSecret;
       let originalForAttempt = storedOriginal;
       if (!originalForAttempt) {
         // A stored original is never overwritten (P0-27): when this id's upload target already exists, take one new capture id.
@@ -1092,6 +1102,7 @@ export default function EventCapturePage({
         originalImageWidth: number;
         originalImageHeight: number;
         captureId: string;
+        captureSecret: string;
         reframe: ReframeRecord;
         userInfo?: WhoAreYouPageData;
         consents?: CollectedData['consents'];
@@ -1113,6 +1124,7 @@ export default function EventCapturePage({
         originalImageWidth: originalForAttempt.width,
         originalImageHeight: originalForAttempt.height,
         captureId,
+        captureSecret,
         reframe: originalForAttempt.reframe,
         ...(sourceLinkSlug ? { sourceSlug: sourceLinkSlug } : {}),
         // The terms the user accepted cover showing the photo on the event's pledge wall (camera#344), unless the event asks for the user's own permission (issue 554): then only a ticked box makes the photo eligible,
@@ -1172,11 +1184,9 @@ export default function EventCapturePage({
       setStoredOriginal(null);
       setConfirmedReframe(null);
       originalCaptureIdRef.current = null;
-      try {
-        window.sessionStorage.setItem(captureSubmissionResumeKey, JSON.stringify({ eventId, submissionId }));
-      } catch {
-        // The saved photo remains safe if session storage is unavailable.
-      }
+      captureSecretRef.current = null;
+      setSavedCapture({ submissionId, captureSecret });
+      writeCaptureResume(window.sessionStorage, { eventId, submissionId, captureSecret });
       // Keep the stored submission available while the guest completes the remaining journey pages.
       setSavedSubmissionId(submissionId);
       journey.saved(true);
@@ -1240,13 +1250,27 @@ export default function EventCapturePage({
     void handleSaveRef.current();
   }, [saveRequested, compositeImage, isSaving]);
 
+  /** The capture secret of exactly this saved photo (memory first, then session storage), or nothing for any other photo. */
+  const withCaptureSecret = useCallback((submissionId: string, body: Record<string, unknown>) => {
+    let captureSecret: string | undefined;
+    if (savedCapture?.submissionId === submissionId) captureSecret = savedCapture.captureSecret;
+    else {
+      try {
+        captureSecret = captureSecretFor(window.sessionStorage, eventId, submissionId);
+      } catch {
+        captureSecret = undefined;
+      }
+    }
+    return JSON.stringify(captureSecret ? { ...body, captureSecret } : body);
+  }, [savedCapture, eventId]);
+
   type SubmissionWriteResult = { ok: true } | { ok: false; status?: number };
   const updateSubmissionContact = async (submissionId: string, userInfo: WhoAreYouPageData): Promise<SubmissionWriteResult> => {
     try {
       const response = await fetch(`/api/submissions/${submissionId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: withCaptureSecret(submissionId, {
           action: 'update_user_info',
           userInfo,
         }),
@@ -1272,7 +1296,7 @@ export default function EventCapturePage({
         method: 'PATCH',
         keepalive: true,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save_user_info_draft', userInfo }),
+        body: withCaptureSecret(savedSubmissionId, { action: 'save_user_info_draft', userInfo }),
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -1292,7 +1316,7 @@ export default function EventCapturePage({
       const response = await fetch(`/api/submissions/${submissionId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'append_consents', consents }),
+        body: withCaptureSecret(submissionId, { action: 'append_consents', consents }),
       });
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -1316,7 +1340,7 @@ export default function EventCapturePage({
       const response = await fetch(`/api/submissions/${submissionId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: withCaptureSecret(submissionId, {
           action: 'finalize',
           ...(userInfo ? { userInfo } : {}),
         }),
@@ -1336,7 +1360,7 @@ export default function EventCapturePage({
     } finally {
       setIsFinalizingSubmission(false);
     }
-  }, [isFinalizingSubmission, hasFinalizedSubmissionEmail]);
+  }, [isFinalizingSubmission, hasFinalizedSubmissionEmail, withCaptureSecret]);
 
   const finalizeSubmissionForEventEnd = useCallback(() => {
     if (!savedSubmissionId || !shareUrl || hasFinalizedSubmissionEmail || isFinalizingSubmission) {
@@ -1462,26 +1486,26 @@ export default function EventCapturePage({
         }));
 
         if (resumePhase === 'presubmit') {
-          const saved = JSON.parse(window.sessionStorage.getItem(captureSubmissionResumeKey) || 'null') as { eventId?: unknown; submissionId?: unknown } | null;
+          const saved = readCaptureResume(window.sessionStorage, eventId);
           const returnedSubmissionId = urlParams.get('submission');
           const submissionId = typeof returnedSubmissionId === 'string' && /^[a-f\d]{24}$/i.test(returnedSubmissionId)
             ? returnedSubmissionId
-            : saved?.eventId === eventId && typeof saved.submissionId === 'string' && /^[a-f\d]{24}$/i.test(saved.submissionId)
-              ? saved.submissionId
-            : null;
+            : saved?.submissionId ?? null;
           if (!submissionId) throw new Error('The saved photo reference is missing');
+          // The secret goes only with the photo it belongs to: a `?submission=` that is not the stored photo gets none.
+          const captureSecret = saved?.submissionId === submissionId ? saved.captureSecret : undefined;
 
           const linkResponse = await fetch(`/api/submissions/${submissionId}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'link_account' }),
+            body: JSON.stringify({ action: 'link_account', ...(captureSecret ? { captureSecret } : {}) }),
           });
           if (!linkResponse.ok) throw new Error(`Could not link the saved photo to the signed-in account (${linkResponse.status})`);
 
           // The login page can carry required consent after the photo has already uploaded. SSO reloads
           // this page, so the checkbox records live in sessionStorage; persist them before moving past
           // login or the approved photo remains private and its emailed share link returns not found.
-          if (!(await appendSubmissionConsents(fetch, submissionId, remembered))) {
+          if (!(await appendSubmissionConsents(fetch, submissionId, remembered, captureSecret))) {
             throw new Error('Could not save the consent given on the login page');
           }
 

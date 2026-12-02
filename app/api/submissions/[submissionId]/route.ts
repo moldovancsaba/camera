@@ -15,6 +15,8 @@
  */
 
 import { NextRequest } from 'next/server';
+import { logInfo } from '@/lib/observability/logger';
+import { checkCaptureSecret } from '@/lib/submissions/capture-secret';
 import { ObjectId, type Db, type Filter } from 'mongodb';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS, type Submission, type UserConsent } from '@/lib/db/schemas';
@@ -50,6 +52,8 @@ interface FinalizeSubmissionBody {
     email?: string;
   };
   consents?: unknown;
+  /** The capture page's secret for this photo (P0-30); checked and logged, not yet required. */
+  captureSecret?: unknown;
 }
 
 function readTrimmedString(value: unknown): string | null {
@@ -285,6 +289,12 @@ export const PATCH = withErrorHandler(async (
   }
 
   const isAdmin = Boolean(session && (session.appRole === 'admin' || session.appRole === 'superadmin'));
+  // Release A of the photo-linking fix (P0-30): the capture page sends its capture secret on every action about its photo. The outcome is
+  // recorded and nothing is refused yet; release B (P0-31) makes a match required for link_account. Only the action and outcome are logged.
+  logInfo('submissions.capture_secret_check', 'Capture secret checked (not enforced)', {
+    action,
+    outcome: checkCaptureSecret(submission.captureSecretHash, payload.captureSecret),
+  });
 
   if (shouldSaveUserInfoDraft) {
     if ((submission.userInfo?.collectedAt || hasFinalizedGuestContact(submission)) && !isAdmin) {

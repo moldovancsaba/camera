@@ -27,3 +27,13 @@ test('empty remembered consent does not make a request, and a failed write is re
   assert.equal(requests, 1);
   assert.equal(await appendSubmissionConsents(async () => { throw new Error('offline'); }, 'submission-1', consents), false);
 });
+
+test('the helper sends the capture secret when given one (P0-30)', async () => {
+  const bodies: string[] = [];
+  const fetcher = async (_input: RequestInfo | URL, init?: RequestInit) => { bodies.push(String(init?.body)); return new Response('{}', { status: 200 }); };
+  const consent = { pageId: 'p', pageType: 'accept', checkboxText: 'Yes', accepted: true, acceptedAt: '2026-12-02T10:00:00.000Z' };
+  await appendSubmissionConsents(fetcher, 'a'.repeat(24), [consent as never], 'S'.repeat(43));
+  await appendSubmissionConsents(fetcher, 'a'.repeat(24), [consent as never]);
+  assert.equal(JSON.parse(bodies[0]).captureSecret, 'S'.repeat(43));
+  assert.equal('captureSecret' in JSON.parse(bodies[1]), false);
+});

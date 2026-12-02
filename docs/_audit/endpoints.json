@@ -53,6 +53,7 @@
   {"path": "/api/admin/submissions/[submissionId]/people", "methods": ["PUT"], "file": "app/api/admin/submissions/[submissionId]/people/route.ts", "auth_markers": ["requireAuth", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/admin/submissions/[submissionId]/restore", "methods": ["POST"], "file": "app/api/admin/submissions/[submissionId]/restore/route.ts", "auth_markers": ["requireAdmin", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/admin/submissions/[submissionId]/review", "methods": ["POST"], "file": "app/api/admin/submissions/[submissionId]/review/route.ts", "auth_markers": ["isGlobalAdminSession", "requireAuth", "withErrorHandler"], "no_auth_marker": false},
+  {"path": "/api/admin/submissions/capture-secret-coverage", "methods": ["GET"], "file": "app/api/admin/submissions/capture-secret-coverage/route.ts", "auth_markers": ["requireAdmin", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/admin/users/[email]/role", "methods": ["PATCH"], "file": "app/api/admin/users/[email]/role/route.ts", "auth_markers": ["requireAdmin", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/admin/users/[email]/status", "methods": ["PATCH"], "file": "app/api/admin/users/[email]/status/route.ts", "auth_markers": ["requireAdmin", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/admin/users/merge", "methods": ["POST"], "file": "app/api/admin/users/merge/route.ts", "auth_markers": ["requireAdmin", "withErrorHandler"], "no_auth_marker": false},

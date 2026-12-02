@@ -5,6 +5,7 @@ import { ObjectId } from 'mongodb';
 import { defaultView, fitView, toReframeRecord } from '@/lib/camera/reframe';
 
 const apiReal = await import('@/lib/api');
+const { hashCaptureSecret } = await import('@/lib/submissions/capture-secret');
 const originalCaptureId = 'abcdef1234567890abcdef12';
 
 const EVENT = '3f2b8c1e-7a54-4d8e-9c21-0b6a5e4d3c2f';
@@ -749,6 +750,60 @@ test('a vetted event stores the same coarse device and no address either', async
     assert.equal(stored.includes('203.0.113'), false);
     assert.equal(stored.includes('AppleWebKit'), false);
     assert.equal((h.inserted[0] as { metadata: { deviceClass: string } }).metadata.deviceClass, 'ios');
+  } finally {
+    quiet();
+    restore();
+  }
+});
+
+// The capture secret (P0-30, release A): only its hash is stored, nothing is returned, and nothing is refused for a missing one.
+const CAPTURE_SECRET = 'Q'.repeat(20) + '-' + 'z'.repeat(22);
+
+test('a capture with a secret stores only its hash and returns neither', async (t) => {
+  const restore = withStoreToken();
+  const quiet = silence();
+  try {
+    const h = mockDeps(t, goodHead);
+    const { POST } = await importRouteModule('capture-secret');
+    const response = await POST(submissionRequest({ captureSecret: CAPTURE_SECRET }));
+    assert.equal(response.status, 201);
+    const doc = h.inserted[0] as Record<string, unknown>;
+    assert.equal(doc.captureSecretHash, hashCaptureSecret(CAPTURE_SECRET));
+    assert.equal(JSON.stringify(doc).includes(CAPTURE_SECRET), false, 'the secret itself is never stored');
+    const text = await response.text();
+    assert.equal(text.includes(CAPTURE_SECRET), false);
+    assert.equal(text.includes('captureSecretHash'), false);
+    assert.equal(text.includes(hashCaptureSecret(CAPTURE_SECRET)), false);
+  } finally {
+    quiet();
+    restore();
+  }
+});
+
+test('a malformed capture secret is refused', async (t) => {
+  const restore = withStoreToken();
+  const quiet = silence();
+  try {
+    const h = mockDeps(t, goodHead);
+    const { POST } = await importRouteModule('capture-secret-bad');
+    const response = await POST(submissionRequest({ captureSecret: 'short' }));
+    assert.equal(response.status, 400);
+    assert.equal(h.inserted.length, 0);
+  } finally {
+    quiet();
+    restore();
+  }
+});
+
+test('a capture without a secret still saves (release A)', async (t) => {
+  const restore = withStoreToken();
+  const quiet = silence();
+  try {
+    const h = mockDeps(t, goodHead);
+    const { POST } = await importRouteModule('capture-secret-none');
+    const response = await POST(submissionRequest());
+    assert.equal(response.status, 201);
+    assert.equal('captureSecretHash' in (h.inserted[0] as Record<string, unknown>), false);
   } finally {
     quiet();
     restore();

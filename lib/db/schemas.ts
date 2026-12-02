@@ -901,6 +901,8 @@ export interface Submission {
   reframe?: ReframeRecord | null;
   /** Every stored copy of this submission's pictures and its state (issue 509, lib/storage/image-copies.ts). Admin and delete-flow only: it names the private unframed crop, so no public route may return it. */
   imageCopies?: ImageCopy[];
+  /** Hex SHA-256 of the capture page's random capture secret (P0-30); proves which browser took the photo. Never returned to a browser. */
+  captureSecretHash?: string;
   eventId?: string | null;           // Legacy/current single-event mirror for filtering
   frameName?: string | null;         // Cached frame name used by admin listings
   frameCategory?: string | null;     // Cached frame category used by admin filters

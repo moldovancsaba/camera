@@ -561,6 +561,14 @@ durable receipt stays private and is retried after the key is configured.
 
 An authorized operator provisions the documented case-insensitive e-mail indexes with `npm run db:ensure-indexes` after reviewing the index plan and current Atlas load. This PR deliberately does not run that command against production. Test the endpoint only with a synthetic approved case and synthetic records in a non-production database. SSO must fetch every page until `complete: true` before scheduling target work. `ambiguous` and `invalid_proof` are review states, not permission to guess. `503` and `429` are retryable with bounded backoff. A successful resolution is not a deletion receipt; do not tell a requester that erasure is complete until all product, provider, export, and backup targets have receipts. Camera #509 still blocks backup/restore completeness.
 
+## Photo linking: capture secret coverage (P0-30 -> P0-31)
+
+Release A (2026-12-02) makes the capture page send a capture secret and the server store its hash, refusing nothing. Before release B
+(`link_account` requires the secret), a global admin opens
+`https://camera.messmass.com/api/admin/submissions/capture-secret-coverage?since=<release A go-live + 1 h, ISO>`: B ships only when
+`withHash / total >= 0.99`, at least 48 hours after release A, and with no camera event live. `submissions.capture_secret_check` log
+lines (action, outcome) show `mismatch` outcomes, which mean someone is probing photo ids.
+
 ## User history page `/users/[name]` (P0-28)
 
 Admin-only since 2026-12-02: no session is sent to `/admin/login`, anyone who is not a global admin with app access gets the 404 page (it

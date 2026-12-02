@@ -259,3 +259,28 @@ test('DELETE: when the stored files cannot be deleted the answer is 502 and the 
   assert.equal(res.status, 502);
   assert.equal(deletes.length, 0);
 });
+
+test('link_account with a capture secret the row cannot confirm still links in release A, and only action and outcome are logged (P0-30)', async (t) => {
+  const writes: Array<Record<string, unknown>> = [];
+  const user = { ...buildAdminSession(), appRole: 'user', user: { id: 'user-9', email: 'nine@example.com' } } as Session;
+  mockRouteDeps(t, { finalized: false, session: user }, writes);
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (line: unknown) => { lines.push(String(line)); };
+  try {
+    const { PATCH } = await importRouteModule('link-release-a');
+    const res = await PATCH(new NextRequest(`http://localhost/api/submissions/${submissionId}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'link_account', captureSecret: 'W'.repeat(43) }),
+    }), { params: Promise.resolve({ submissionId }) });
+    assert.equal(res.status, 200, 'release A refuses nothing');
+    assert.equal(writes.length >= 1, true);
+  } finally {
+    console.log = original;
+  }
+  const check = lines.map((line) => { try { return JSON.parse(line); } catch { return null; } })
+    .find((record) => record?.event === 'submissions.capture_secret_check');
+  assert.ok(check, 'the check is logged');
+  assert.deepEqual(check.context, { action: 'link_account', outcome: 'missing_stored' }, 'action and outcome only: no id, secret or hash');
+});
