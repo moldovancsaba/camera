@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The default slideshow and the welcome page screen picture for the events that already exist (issue 326, issue 327; owner question 180; lib/screen/welcome-backfill.ts; global admins). Only a new
- * event gets them by itself, so every event that was made before has neither until somebody runs this.
+ * The default slideshow and the welcome page screen picture for the events that already exist (issue 326, issue 327; owner question 180; lib/screen/welcome-backfill.ts; global admins). Every event gets
+ * them by itself (a new one when it is made, an older one on its first read: owner answer 617, lib/screen/welcome-redraw.ts); this card makes them for many events at once, for example ones nobody opens.
  *
  * **Count (dry run)** reads the events and writes nothing: it lists the events that have no picture yet and says for each what the users of the event would see differently afterwards (a default
  * welcome page as their first page, the drawn picture on their welcome page, or nothing). **Nothing is selected**: the person who runs it chooses the events, with shortcuts for the upcoming ones and
@@ -111,7 +111,7 @@ export default function WelcomeScreenBackfillCard() {
           Welcome page screens for existing events
         </h3>
         <p style={{ ...muted, margin: '0.25rem 0 0' }}>
-          A new event gets a default slideshow and its welcome page screen by itself. The events that were made before have neither. This makes them for the events you choose: the default slideshow (with its tracked &quot;Giant screen&quot; link) and the picture. It
+          Every event gets a default slideshow and its welcome page screen by itself: a new event when it is made, an older one the first time it is opened. This makes them now for the events you choose: the default slideshow (with its tracked &quot;Giant screen&quot; link) and the picture. It
           only adds; nothing is deleted and no page of an event is changed. Count first: a count changes nothing and selects nothing.
         </p>
       </div>

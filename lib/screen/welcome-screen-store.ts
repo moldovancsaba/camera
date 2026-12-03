@@ -5,7 +5,7 @@
  * the page is shown. Dependencies are injected so it is unit-tested without Blob, a network or a database.
  *
  * Rule for when it is made (owner, 2026-10-09: "the welcome composition with the big screen has to use exactly the one created for the slideshow, so whenever a slideshow is updated, it
- * has to be updated as well"): it is drawn for a new event with its default slideshow, on request, and **every time the default slideshow is saved or made the default** (also for an event that
+ * has to be updated as well"): it is drawn for a new event with its default slideshow, for an older event that has none on its first read (owner answer 617, lib/screen/welcome-redraw.ts), on request, and **every time the default slideshow is saved or made the default** (also for an event that
  * had none: saving the screen is the editor asking). A welcome page that has a picture of its own keeps it (an own picture on a page wins), so an event whose page should follow its screen has none.
  */
 

@@ -1,6 +1,7 @@
 /**
- * The backfill of the default slideshow and the welcome page screen picture for the events that already exist (issue 326, issue 327; owner question 180). Only a new event gets them by itself
- * (`lib/screen/new-event-screen.ts`); the existing events have neither until somebody runs this, from the card **Welcome page screens for existing events** on the Slideshows page.
+ * The backfill of the default slideshow and the welcome page screen picture for the events that already exist (issue 326, issue 327; owner question 180). Every event gets them by itself: a new one
+ * when it is made (`lib/screen/new-event-screen.ts`), an older one on its first read (owner answer 617, `drawMissingPicture` in `lib/screen/welcome-redraw.ts`, which runs `backfillEvent` below). This
+ * module is also the card **Welcome screen backfill** (Settings > Service), which makes them for many events at once.
  *
  * - **The dry run (`planBackfill`) reads and writes nothing.** It lists the events that have no picture yet, with what a run would do to each and what the users of the event would see
  *   differently afterwards, and counts them (all, upcoming, inactive, with a visible change). Nothing is selected by default: the person who runs it chooses the events.

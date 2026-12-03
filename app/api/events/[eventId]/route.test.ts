@@ -6,6 +6,7 @@ import { ObjectId } from 'mongodb';
 
 const apiReal = await import('@/lib/api');
 const authorizationReal = await import('@/lib/partners/authorization');
+const redrawReal = await import('@/lib/screen/welcome-redraw');
 
 const EVENT_ID = new ObjectId().toString();
 let ipCounter = 0;
@@ -548,6 +549,19 @@ test('GET as a guest: an event without the picture, or with a welcome page of it
   const { GET } = await importRouteModule('get-no-default-welcome');
   const noPicture = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: { customPages: Array<{ pageId: string }> } } };
   assert.ok(!noPicture.data.event.customPages.some((page) => page.pageId === 'default-welcome'));
+});
+
+test('GET: an event without the welcome page screen picture asks for the default one (owner answer 617), as a guest and in the editor; one that has it asks for nothing; the bookkeeping is not sent', async (t) => {
+  const asked: Array<{ id: string; welcomeScreen: unknown }> = [];
+  t.mock.module('@/lib/screen/welcome-redraw', { namedExports: { ...redrawReal, scheduleDefaultWelcomeScreen: (event: { _id?: unknown; welcomeScreen?: unknown }) => asked.push({ id: String(event._id), welcomeScreen: event.welcomeScreen }) } });
+  mockDeps(t, { event: { photoVetting: { required: false }, journeyDefaults: true, customPages: [], welcomeScreenTriedAt: '2026-01-01T00:00:00.000Z' } });
+  const { GET } = await importRouteModule('get-asks-default-welcome');
+  const guest = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: Record<string, unknown> } };
+  await GET(getRequest(), params);
+  assert.deepEqual(asked, [{ id: EVENT_ID, welcomeScreen: undefined }, { id: EVENT_ID, welcomeScreen: undefined }]);
+  assert.equal('welcomeScreenTriedAt' in guest.data.event, false);
+  // The decision itself (has the picture, new event, tried a moment ago) is the scheduler's, tested in lib/screen/welcome-redraw.test.ts.
+  assert.equal(redrawReal.needsDefaultPicture({ _id: EVENT_ID, eventId: 'e', welcomeScreen: { url: 'https://blob.example/w.png' } }, Date.now()), false);
 });
 
 test('PATCH: the message-only frame setting of issue 329 is gone: it is not stored any more (the selection is saved on its own route, epic 444)', async (t) => {

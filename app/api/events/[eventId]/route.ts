@@ -48,7 +48,7 @@ import { brokenAddresses, withoutBroken } from '@/lib/media/pictures';
 import { needsThemeRefresh, refreshEventTheme } from '@/lib/theme/refresh';
 import { trackedSlugExists } from '@/lib/short-links/store';
 import { journeyRecordingEnabled } from '@/lib/journey/setting';
-import { colourInputsOf, scheduleWelcomeRedraw } from '@/lib/screen/welcome-redraw';
+import { colourInputsOf, scheduleDefaultWelcomeScreen, scheduleWelcomeRedraw } from '@/lib/screen/welcome-redraw';
 import { validateWelcomeElements } from '@/lib/events/welcome-composition';
 import { filterUnavailableVisualAssetUrls, visualAssetVisibleToEvent } from '@/lib/visual-assets/filter';
 import { applyExperienceConfig, experienceConfigFromEvent, hasLegacyLocalJourney, JOURNEY_FLOW_FIELDS, journeyConfigFromStoredTemplate, journeyTemplateForAdmin, parseExperienceTemplateConfig, parseExperienceTemplateSelection, resolveEventExperienceConfig, validateTemplateAssetScope, type ExperienceTemplateConfig } from '@/lib/visual-assets/templates';
@@ -101,6 +101,9 @@ function buildEventLookupQuery(eventIdentifier: string) {
   return { $or: or };
 }
 
+/** Room for the work done after a response: the draw of a missing welcome page screen picture may also make the default slideshow (lib/screen/welcome-redraw.ts, up to 40 s). */
+export const maxDuration = 60;
+
 /**
  * GET /api/events/[eventId]
  * Retrieve event details by MongoDB _id, event UUID, or short-url slug.
@@ -139,6 +142,10 @@ export const GET = withErrorHandler(async (
       throw apiForbidden('Partner-level access is required to read this event');
     }
   }
+
+  // An event that has no welcome page screen picture gets the default one after this response (owner answer 617, issue 327, lib/screen/welcome-redraw.ts): its default slideshow when it has
+  // none, then the picture, so an old event follows the default rule like a new one with nothing to run by hand. A page's own picture always wins and is never touched.
+  scheduleDefaultWelcomeScreen(event as unknown as Record<string, unknown>);
 
   // Populate frame details for assigned frames
   // This enriches event.frames[] with full frame data (name, thumbnailUrl, etc.)
@@ -242,6 +249,8 @@ export const GET = withErrorHandler(async (
   delete publicEvent.effectiveExperienceTemplateId;
   // The precheck switch is admin-only; guest clients must not learn moderation settings.
   delete publicEvent.photoModerationPrecheck;
+  // When the default welcome picture was last tried (lib/screen/welcome-redraw.ts) is bookkeeping, not part of the event.
+  delete publicEvent.welcomeScreenTriedAt;
   const vettingRequired = photoVettingRequired({ photoVetting: photoVetting as { required?: unknown } | undefined });
 
   // The look of the guest pages (camera#285): the messmass style snapshot of the event, or for an event without one camera's own

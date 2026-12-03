@@ -9,7 +9,7 @@ import { COLLECTIONS } from '@/lib/db/schemas';
 import { CAMERA_DEFAULT_CTA_BRAND_COLOR, SLIDESHOW_DEFAULT_BACKGROUND_PRIMARY } from '@/lib/gds/tokens/colors';
 import { renderDefaultOverlay } from './default-stage';
 import { ensureWelcomeScreen, type WelcomeScreenDeps } from './welcome-screen-store';
-import { autoRedrawEnabled, colourInputsOf, createRedrawScheduler, hasStoredPicture, redrawEvent, scheduleWelcomeRedraw, scheduleWelcomeRedrawForPartner } from './welcome-redraw';
+import { MISSING_NEW_EVENT_GRACE_MS, MISSING_RETRY_MS, autoRedrawEnabled, colourInputsOf, createRedrawScheduler, drawMissingPicture, hasStoredPicture, needsDefaultPicture, redrawEvent, scheduleDefaultWelcomeScreen, scheduleWelcomeRedraw, scheduleWelcomeRedrawForPartner } from './welcome-redraw';
 
 const OVERLAY = renderDefaultOverlay({ background: SLIDESHOW_DEFAULT_BACKGROUND_PRIMARY, accent: CAMERA_DEFAULT_CTA_BRAND_COLOR });
 /** A colour from its digits: the colour gate allows no raw hex literal in a test. */
@@ -88,7 +88,7 @@ test('the colour inputs change with the brand colours and the Start button colou
   assert.notEqual(colourInputsOf(base), colourInputsOf({ ...base, customPages: [] }));
 });
 
-test('an event without the picture is never given one by a redraw (that is the backfill), and nothing is fetched or written', async () => {
+test('an event without the picture is never given one by a redraw (that is drawMissingPicture, asked for by a read), and nothing is fetched or written', async () => {
   const event = { _id: 'mongo-9', eventId: 'event-uuid-9', name: 'New', partnerId: 'p1' };
   const seeded = fakeDb({ events: [event], partners: [{ partnerId: 'p1', name: 'MTK' }] });
   const made = await ensureDefaultSlideshow(seeded.db, event, { upload: async (pathname) => `https://blob.example/${pathname}`, origin: () => 'https://go.messmass.com', now: () => '2026-10-10T10:00:00.000Z' });
@@ -200,11 +200,66 @@ test('a draw that fails or takes too long is reported, never thrown, and the sto
   assert.deepEqual(w.current().welcomeScreen, before.welcomeScreen, 'the stored picture is as it was');
 });
 
+// ---- an event without the picture gets the default one (owner answer 617, 2026-12-03) ----
+
+test('the default picture is due for an event that has none, unless it is a new event or was tried a moment ago', () => {
+  const now = Date.parse('2026-12-03T12:00:00.000Z');
+  const old = { _id: 'm1', eventId: 'e1', createdAt: '2025-01-10T10:00:00.000Z' };
+  assert.equal(needsDefaultPicture(old, now), true);
+  assert.equal(needsDefaultPicture({ ...old, createdAt: undefined }, now), true, 'an event with no creation time is old');
+  assert.equal(needsDefaultPicture({ ...old, welcomeScreen: { url: 'https://blob.example/w.png' } }, now), false, 'it has the picture');
+  assert.equal(needsDefaultPicture({ ...old, createdAt: new Date(now - MISSING_NEW_EVENT_GRACE_MS + 1000).toISOString() }, now), false, 'its creation draws it');
+  assert.equal(needsDefaultPicture({ ...old, welcomeScreenTriedAt: new Date(now - MISSING_RETRY_MS + 1000).toISOString() }, now), false, 'tried a moment ago');
+  assert.equal(needsDefaultPicture({ ...old, welcomeScreenTriedAt: new Date(now - MISSING_RETRY_MS - 1000).toISOString() }, now), true, 'tried long ago');
+  assert.equal(needsDefaultPicture({ _id: 'm1' }, now), false, 'no event id');
+  assert.equal(needsDefaultPicture(null, now), false);
+});
+
+test('an old event without the picture or a default slideshow gets both by itself, once; its own welcome page picture is not touched', async () => {
+  clearBrokenCache();
+  const own = { pageId: 'w1', pageType: 'welcome', order: 0, isActive: true, config: { screenImageUrl: 'https://r2.example/own.png', title: 'Welcome' } };
+  const event = { _id: 'mongo-old', eventId: 'event-uuid-old', name: 'Old match', partnerId: 'p1', createdAt: '2025-01-10T10:00:00.000Z', customPages: [own] };
+  const seeded = fakeDb({ events: [event], partners: [{ partnerId: 'p1', name: 'MTK' }] });
+  const log: Log = { uploads: [], fetched: [] };
+  const backfillDeps = { slideshow: { upload: async (pathname: string) => `https://blob.example/${pathname}`, origin: () => 'https://go.messmass.com', now: () => '2026-12-03T12:00:00.000Z' }, screen: deps(log) };
+  const now = () => new Date('2026-12-03T12:00:00.000Z');
+
+  const outcome = await drawMissingPicture(seeded.db, seeded.data[COLLECTIONS.EVENTS][0], { deps: backfillDeps, now });
+  assert.deepEqual(outcome, { status: 'drawn' });
+  const stored = seeded.data[COLLECTIONS.EVENTS][0] as Stored & { welcomeScreenTriedAt?: string; customPages?: unknown };
+  assert.match(stored.welcomeScreen?.url ?? '', /^https:\/\/blob\.example\/screens\/event-uuid-old\/welcome-/);
+  assert.equal(stored.welcomeScreenTriedAt, '2026-12-03T12:00:00.000Z');
+  assert.deepEqual(stored.customPages, [own], 'a page\'s own picture is never touched');
+  assert.equal(seeded.data[COLLECTIONS.SLIDESHOWS].filter((row) => row.eventId === 'event-uuid-old' && row.isDefault === true).length, 1);
+
+  // Another server instance that read the event before the draw finished: the claim stops it, so there is never a second default slideshow.
+  const uploadsBefore = log.uploads.length;
+  const second = await drawMissingPicture(seeded.db, event, { deps: backfillDeps, now });
+  assert.equal(second.status, 'skipped');
+  assert.equal(log.uploads.length, uploadsBefore);
+  assert.equal(seeded.data[COLLECTIONS.SLIDESHOWS].filter((row) => row.eventId === 'event-uuid-old').length, 1);
+});
+
+test('a default picture that cannot be made is reported, never thrown, and is tried again only after the retry time', async () => {
+  clearBrokenCache();
+  const event = { _id: 'mongo-fail', eventId: 'event-uuid-fail', name: 'Old match', partnerId: 'p1' };
+  const seeded = fakeDb({ events: [event], partners: [{ partnerId: 'p1', name: 'MTK' }] });
+  const failing = { slideshow: { upload: async () => { throw new Error('blob is down'); }, origin: () => 'https://go.messmass.com', now: () => 'x' } };
+  const at = (iso: string) => () => new Date(iso);
+  assert.deepEqual(await drawMissingPicture(seeded.db, event, { deps: failing, now: at('2026-12-03T12:00:00.000Z') }), { status: 'failed', reason: 'blob is down' });
+  const tried = seeded.data[COLLECTIONS.EVENTS][0];
+  assert.equal((await drawMissingPicture(seeded.db, tried, { deps: failing, now: at('2026-12-03T12:05:00.000Z') })).status, 'skipped');
+  assert.equal((await drawMissingPicture(seeded.db, tried, { deps: failing, now: at('2026-12-03T12:20:00.000Z') })).status, 'failed');
+  assert.equal((tried as { welcomeScreen?: unknown }).welcomeScreen, undefined);
+});
+
 test('outside a request nothing is scheduled and nothing throws', () => {
   assert.doesNotThrow(() => scheduleWelcomeRedraw({ _id: 'x', welcomeScreen: { url: 'https://blob.example/w.png' } }, 'frame'));
   assert.doesNotThrow(() => scheduleWelcomeRedraw(null, 'frame'));
   assert.doesNotThrow(() => scheduleWelcomeRedrawForPartner('p1', 'partner-colours'));
   assert.doesNotThrow(() => scheduleWelcomeRedrawForPartner(null, 'partner-colours'));
+  assert.doesNotThrow(() => scheduleDefaultWelcomeScreen({ _id: 'x', eventId: 'e' }));
+  assert.doesNotThrow(() => scheduleDefaultWelcomeScreen(null));
 });
 
 // ---- the debounce and the queue ----
