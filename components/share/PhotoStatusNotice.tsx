@@ -1,6 +1,10 @@
+'use client';
+
 /**
  * The share page of a vetted photo that is not public yet (camera#269, docs/PHOTO_VETTING_PLAN.md): waiting for approval, or not
  * approved, reopened for review, or not approved. It never shows the photo and sends no preview image; waiting and reopened pages refresh themselves.
+ * A client component: it reads the event's texts with the `useUiTexts` hook, and the server share page renders it. Without the directive the server called the
+ * hook and every waiting or not-approved share link answered 500 (found 2026-12-03 in a local browser run for camera issue 811).
  */
 
 import PublicShell from '@/components/public/PublicPageShell';

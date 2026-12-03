@@ -105,3 +105,10 @@ test('a not-approved photo whose event is unknown shows no retake button', async
   assert.match(html, /data-share-state="not_approved"/);
   assert.equal(/Take another photo|href="\/capture/.test(html), false);
 });
+
+test('the notice is a client component, because it calls a hook and the server share page renders it (a server call of the hook made every waiting or rejected link a 500)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('./PhotoStatusNotice.tsx', import.meta.url), 'utf8');
+  assert.match(source, /useUiTexts\(/);
+  assert.match(source, /^'use client';/);
+});
