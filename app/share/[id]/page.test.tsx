@@ -358,3 +358,16 @@ test('an approved photo of a known event links create-your-own to that event\'s 
   }
   assert.equal(markup.includes('"href":"/capture"'), false);
 });
+
+test('with a known event that shows the button, create-your-own and take-another both lead to that event\'s journey (P0-29)', async (t) => {
+  const doc = photo({ reviewStatus: 'approved' });
+  mockDb(t, [doc], { isActive: true, sharePage: { showCreateYourOwnButton: true } });
+  const approved = await render(await importPage('approved-event-button'), doc._id.toHexString());
+  const markup = JSON.stringify(approved.element);
+  assert.ok(markup.includes(`"href":"/capture/${EVENT_ID.toString()}"`), 'create-your-own goes to the event');
+  assert.equal(/"href":"\/capture(?!\/[a-f\d]{24}")/.test(markup), false, 'no other capture link');
+  t.mock.reset();
+  mockDb(t, [photo({ shareToken: TOKEN, reviewStatus: 'rejected' })], { isActive: true, sharePage: { showCreateYourOwnButton: true } });
+  const rejected = await render(await importPage('rejected-event-button'), TOKEN);
+  assert.equal(rejected.element?.props.captureHref, `/capture/${EVENT_ID.toString()}`, 'take-another goes to the event');
+});
