@@ -91,3 +91,13 @@ test('GET: a search with regex characters matches literally, and a long search i
   assert.deepEqual(result.body.data?.events.map((e) => e.eventId), ['e2']);
   assert.equal((await list('long-search', '?search=' + 'a'.repeat(101))).status, 400);
 });
+
+test('GET: the event picker of /admin/analytics finds events by name for a global admin, across partners, with its own request (security-embargo issue 12)', async (t) => {
+  listSetup(t, ADMIN, ['partner-1', 'partner-2']);
+  // The exact request components/admin/EventPicker.tsx sends: no partnerId, a typed name, limit 8.
+  const result = await list('event-picker', '?search=' + encodeURIComponent('milan') + '&limit=8');
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body.data?.events.map((e) => e.eventId).sort(), ['e2', 'e3']);
+  const vasas = await list('event-picker-vasas', '?search=' + encodeURIComponent('VASAS') + '&limit=8');
+  assert.deepEqual(vasas.body.data?.events.map((e) => e.eventId), ['e1']);
+});
