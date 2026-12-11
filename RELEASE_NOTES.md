@@ -1,5 +1,9 @@
 # RELEASE_NOTES.md
 
+## Unreleased — database library security update (2026-12-11)
+
+- **Changed:** the MongoDB Node.js driver goes from 6.21.0 to 7.10.0, past three published advisories on the old versions (one critical, one high, one medium). No application code changed. Nothing changes for users.
+
 ## Unreleased — every event gets the default welcome page screen by itself (2026-12-03)
 
 - **Changed (owner answer 617, issue 327):** the default rule now holds for the welcome page screen of old events too. An event that has no welcome page screen picture (205 past events made before mid-October 2026) gets it by itself: the first read of the event (`GET /api/events/<id>`: the capture page or the admin editor) makes its default slideshow when it has none and draws the picture after the response (`scheduleDefaultWelcomeScreen` and `drawMissingPicture` in `lib/screen/welcome-redraw.ts`, the same work as a new event and the backfill card). From the next read the event shows the default welcome page (when it gets the journey defaults and has no welcome page of its own) or the drawn picture on its own welcome page that has none; a page's own picture always wins and is never touched. Nothing has to be run by hand; the backfill card stays for doing many at once.
