@@ -191,7 +191,9 @@ function fanmassEligiblePhotoFilter(eventId: string, event: Document): Document 
       { hiddenFromEvents: { $nin: [eventId] } },
       CONSENT_ELIGIBLE_FILTER,
       processingContactMongoFilter,
-      vettingRequired ? { reviewStatus: 'approved' } : { reviewStatus: { $in: [null, '', 'approved'] } },
+      vettingRequired
+        ? { reviewStatus: { $in: ['approved', 'rejected'] } }
+        : { reviewStatus: { $in: [null, '', 'approved', 'rejected'] } },
       partnerId
         ? { $or: [{ partnerId }, { partnerId: { $exists: false } }, { partnerId: null }, { partnerId: '' }] }
         : { partnerId: { $exists: true, $nin: [null, ''] } },

@@ -56,7 +56,7 @@ function FanmassStatusSummary({ data }: { data: FanmassEventAnalysisPage }) {
         ['Approved · consent pending', data.approvedAwaitingConsent],
         ['Approved · consent expired and erased', data.approvedConsentExpired],
         ['Approved · consent status missing', data.approvedConsentUnknown],
-        ['Rejected decisions · not sent to AI', data.rejectedPhotos],
+        ['Rejected decisions (consented sent to AI)', data.rejectedPhotos],
         ['Rejected · consent received', data.rejectedWithConsent],
         ['Rejected · consent pending', data.rejectedAwaitingConsent],
         ['Rejected · consent expired and erased', data.rejectedConsentExpired],
