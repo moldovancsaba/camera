@@ -1,5 +1,13 @@
 # RELEASE_NOTES.md
 
+## Unreleased — deleted events and partners can be restored (2026-12-30)
+
+- **Changed (camera#812, register 877):** deleting an event or partner moves it, whole, to `events_deleted` / `partners_deleted` in one transaction (`lib/db/archive.ts`); before, it was gone for good. Global admins get a **Deleted events** and a **Deleted partners** panel under the lists, with Restore. It comes back exactly as it was. The two delete dialogs no longer say "cannot be undone".
+- **Not a "removed" flag, as the issue first described:** about 100 places read `events`, and each would have to leave removed ones out. With the move, everything behaves after a delete as it always did.
+- **messmass:** an event deleted here that messmass sends again stays deleted, instead of coming back as a second, empty event.
+- **Refused, with nothing changed:** restoring an event whose partner is deleted, or a record whose short address or messmass link is taken. Records deleted before this release cannot be restored.
+- **Tests:** `lib/db/archive.test.ts`, also run against a real MongoDB; it fails if any code deletes an event or partner for good.
+
 ## Unreleased — package security updates (2026-12-30)
 
 - **Changed:** `axios` (1.23.0), `semver` and `minimatch` are on patched versions, past four published advisories (one high, three medium); `npm audit` finds nothing. No application code changed. Nothing changes for users.

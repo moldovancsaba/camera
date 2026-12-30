@@ -2,12 +2,14 @@
  * Admin Partners Listing
  */
 
+import { listArchived, type ArchivedRow } from '@/lib/db/archive';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { getSession } from '@/lib/auth/session';
 import { authEntryPathForCurrentHost } from '@/lib/auth/auth-entry';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { isGlobalAdminSession, listAccessiblePartnerIds } from '@/lib/partners/authorization';
 import { redirect } from 'next/navigation';
+import DeletedItemsPanel from '@/components/admin/DeletedItemsPanel';
 import AdminListPageShell from '@/components/admin/AdminListPageShell';
 import PartnersInventoryList, { type SerializedPartnerRow } from '@/components/gds/PartnersInventoryList';
 import ListPager from '@/components/admin/ListPager';
@@ -64,6 +66,7 @@ export default async function PartnersPage({
   let page = 1;
   let pages = 1;
   let dbError = null;
+  let deletedRows: ArchivedRow[] = [];
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const search = typeof resolvedSearchParams?.search === 'string' ? resolvedSearchParams.search.trim() : '';
 
@@ -138,6 +141,7 @@ export default async function PartnersPage({
         isActive: Boolean(partner.isActive),
       });
     }
+    if (isGlobalAdminSession(session)) deletedRows = await listArchived(db, COLLECTIONS.PARTNERS);
   } catch (error) {
     console.error('Error fetching partners:', error);
     dbError = serializeMongoError(error);
@@ -175,6 +179,7 @@ export default async function PartnersPage({
     >
       <PartnersInventoryList partners={partnerRows} />
       {!dbError ? <ListPager basePath="/admin/partners" query={search ? { search } : {}} page={page} pages={pages} total={matchingPartnerCount} pageSize={PARTNERS_PAGE_SIZE} /> : null}
+      <DeletedItemsPanel kind="partners" items={deletedRows} />
     </AdminListPageShell>
   );
 }

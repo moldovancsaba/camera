@@ -45,6 +45,10 @@ The partner overview shows the total event count and a compact preview of its 10
 
 Global admins and partner event managers can use the eye button on an event card, in a partner's event list, or in the event workspace. A green open eye means the event is active; a red closed eye means it is inactive. The control saves through the authenticated `PATCH /api/events/[eventId]` route and refreshes the current view. If the request fails, the status remains as it was and the UI displays an error so the manager can retry. Viewers see the same status as a read-only icon. Inactive events remain in the Events inventory to allow reactivation. Their public event-specific URLs redirect to the event's Greatest Selfies page; see [Tracked short links — inactive events](docs/SHORT_LINKS.md#inactive-events). No photo or event asset is removed by this switch.
 
+## Restoring a deleted event or partner
+
+Deleting moves the record to `events_deleted` / `partners_deleted`; its photos, slideshows and links are never touched. A global admin finds it under **Deleted events** at the bottom of Events (or **Deleted partners** under Partners) and presses **Restore**: it comes back exactly as it was, active when it was active. Restoring is refused, with nothing changed, when the event's partner is deleted (restore the partner first) or when another record has taken its short address or messmass link. An event deleted here that messmass sends again stays deleted (`events.provision_matched_deleted` in the log). Records deleted before 2026-12-30 cannot be restored. Nothing empties the archive.
+
 ## Deploying to production
 
 Production deploys from git: every push to `main` builds and promotes

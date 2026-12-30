@@ -43,7 +43,7 @@ export default function DeleteEventButton({ eventId, eventName }: DeleteEventBut
   const confirmDelete = async () => {
     const confirmed = await confirmDestructive({
       title: 'Delete event',
-      message: 'Are you sure you want to delete this event? This action cannot be undone.',
+      message: 'The event disappears from every list and its pages stop working for users. Photos, slideshows and links are kept. A global admin can restore it at the bottom of the Events page.',
       targetName: eventName,
     });
     if (confirmed) {

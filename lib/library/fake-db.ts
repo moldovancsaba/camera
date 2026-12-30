@@ -3,7 +3,7 @@
  * findOne, countDocuments, insertOne (a duplicate `_id` is refused, as MongoDB does), updateOne with $set, $push, $addToSet and $pull (and `upsert` with plain filters), updateMany with $set, $unset and $pull (also on a dotted path such as
  * `library.images`), deleteOne). Filters: equality (null matches a missing field), $regex with $options,
  * $in, $nin, $ne, $exists, $or, $nor, $not (as the only operator of a field) and dotted paths through arrays (`frames.frameId`; a plain value also matches an array that holds it); $set (also `frames.$.isActive` and `imageCopies.$`, the whole matched element), $unset, $push and $pull; $inc and
- * $setOnInsert on an update or an upsert, insertMany, createIndex (recorded, nothing indexed) and bulkWrite (updateOne and insertOne operations) for the journey recording. Not part of the app.
+ * $setOnInsert on an update or an upsert, insertMany, createIndex (recorded, nothing indexed) and bulkWrite (updateOne and insertOne operations) for the journey recording; replaceOne and a transaction that rolls back for the archive. Not part of the app.
  */
 
 import type { Db } from 'mongodb';
@@ -164,6 +164,20 @@ export function fakeDb(seed: Record<string, Doc[]> = {}): { db: Db; data: Record
     return { matchedCount: 1, modifiedCount: 1 };
   };
   const db = {
+    // A transaction (lib/db/archive.ts): what it wrote is put back when it throws.
+    client: {
+      withSession: (run: (session: unknown) => unknown) => run({
+        withTransaction: async (work: () => Promise<unknown>) => {
+          const copies = Object.fromEntries(Object.entries(data).map(([name, docs]) => [name, docs.map((doc) => ({ ...doc }))]));
+          try {
+            return await work();
+          } catch (error) {
+            for (const name of Object.keys(data)) data[name] = copies[name] ?? [];
+            throw error;
+          }
+        },
+      }),
+    },
     collection(name: string) {
       return {
         find(filter: Doc = {}) {
@@ -255,6 +269,12 @@ export function fakeDb(seed: Record<string, Doc[]> = {}): { db: Db; data: Record
             }
           }
           return { deletedCount: deleted };
+        },
+        replaceOne: async (filter: Doc, doc: Doc) => {
+          calls.push({ collection: name, op: 'replaceOne', args: [filter, doc] });
+          const i = list(name).findIndex((d) => matches(d, filter));
+          if (i >= 0) list(name)[i] = { ...doc };
+          return { matchedCount: i >= 0 ? 1 : 0 };
         },
         deleteOne: async (filter: Doc) => {
           calls.push({ collection: name, op: 'deleteOne', args: [filter] });

@@ -185,6 +185,10 @@ These now follow the same partner-aware policy and should require global admin o
 - event frame design routes: reading the snapshot and message list needs partner `viewer` access to the event, saving the messages and refreshing from messmass need `manager`; access is checked before the event is looked up (camera#234). The editor panel on `/admin/events/[id]/frames` (camera#237) shows the same controls to everyone who can open that page; a viewer who presses Save or Refresh gets the route's 403 shown in the panel, and nothing is changed
 - slideshow background image upload (partner Events manager)
 
+### Deleting and restoring an event or partner
+
+An event is deleted by a global admin or a partner `admin` of its partner, a partner only by a global admin and only without events. Both move to an archive (camera#812) and **only a global admin** restores them: `POST /api/events/[eventId]/restore`, `POST /api/partners/[partnerId]/restore`, or the "Deleted events" / "Deleted partners" panel under the lists.
+
 ### Permanent deletion of a submission
 
 `DELETE /api/submissions/[submissionId]` is allowed for the submission's owner (the fan's own erasure) and for

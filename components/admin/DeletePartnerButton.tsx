@@ -62,7 +62,7 @@ export default function DeletePartnerButton({
   const confirmDelete = async () => {
     const confirmed = await confirmDestructive({
       title: 'Delete partner',
-      message: 'Are you sure you want to delete this partner? This action cannot be undone.',
+      message: 'The partner disappears from every list. A global admin can restore it at the bottom of the Partners page.',
       targetName: partnerName,
     });
     if (confirmed) {

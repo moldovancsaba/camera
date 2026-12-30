@@ -333,6 +333,7 @@ Core collections:
 - `organizations`
 - `partners`
 - `events`
+- `events_deleted`, `partners_deleted` (deleted ones, whole, with an `archive` block: when, who by id, restored when; `lib/db/archive.ts`. The live collections hold no "deleted" flag, so no reader has to filter. Nothing empties them)
 - `frames`
 - `logos`
 - `images` (the Images library: pictures the picture fields choose; docs/LIBRARIES.md)

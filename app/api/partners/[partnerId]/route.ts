@@ -8,7 +8,9 @@
 
 import { NextRequest } from 'next/server';
 import { ObjectId } from 'mongodb';
+import { archiveDoc } from '@/lib/db/archive';
 import { connectToDatabase } from '@/lib/db/mongodb';
+import { logInfo } from '@/lib/observability/logger';
 import { COLLECTIONS, generateTimestamp } from '@/lib/db/schemas';
 import { updateChildEventsFromPartner } from '@/lib/db/events';
 import {
@@ -271,7 +273,7 @@ export const DELETE = withErrorHandler(async (
   _request: NextRequest,
   context: { params: Promise<{ partnerId: string }> }
 ) => {
-  await requireAdmin();
+  const session = await requireAdmin();
   const { partnerId } = await context.params;
 
   if (!ObjectId.isValid(partnerId)) {
@@ -289,7 +291,9 @@ export const DELETE = withErrorHandler(async (
     throw apiError('Cannot delete partner with existing events', 409, { eventCount });
   }
 
-  await db.collection(COLLECTIONS.PARTNERS).deleteOne({ _id: new ObjectId(partnerId) });
+  // The partner moves to `partners_deleted`; POST /api/partners/[partnerId]/restore brings it back (camera#812)
+  if (!(await archiveDoc(db, COLLECTIONS.PARTNERS, new ObjectId(partnerId), session.user.id))) throw apiNotFound('Partner');
+  logInfo('partners.deleted', 'A partner was deleted (it can be restored)', { partnerId });
 
   return apiSuccess({ message: 'Partner deleted successfully' });
 });

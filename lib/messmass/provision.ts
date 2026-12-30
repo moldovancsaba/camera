@@ -10,10 +10,12 @@
  * partner's default design (brand colors / frames / logos), still editable in
  * camera via the *Overridden flags.
  */
+import { NOT_RESTORED, deletedCollection } from '@/lib/db/archive';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS, generateId, generateTimestamp } from '@/lib/db/schemas';
 import { inheritPartnerDefaults } from '@/lib/db/events';
 import { apiBadRequest, apiNotFound } from '@/lib/api';
+import { logWarn } from '@/lib/observability/logger';
 import { after } from 'next/server';
 import { defaultPhotoVetting } from '@/lib/events/photo-vetting';
 import { collectMessmassLogo, nextPartnerLogoUrl } from '@/lib/library/messmass-logo';
@@ -145,6 +147,14 @@ export async function provisionEvent(input: {
   const existing = await db.collection(COLLECTIONS.EVENTS).findOne({ messmassEventId: input.messmassEventId });
   if (existing && input.cameraEventId && existing.eventId !== input.cameraEventId) {
     throw apiBadRequest('Messmass event is already linked to a different Camera event');
+  }
+  if (!existing && !input.cameraEventId) {
+    // Deleted here on purpose: it stays deleted until someone restores it, and never comes back as a second, empty event (camera#812)
+    const deleted = await deletedCollection(db, COLLECTIONS.EVENTS).findOne({ messmassEventId: input.messmassEventId, ...NOT_RESTORED });
+    if (deleted) {
+      logWarn('events.provision_matched_deleted', 'messmass sent an event that was deleted in camera; it stays deleted', { eventId: String(deleted._id) });
+      return { eventId: deleted.eventId as string, mongoId: String(deleted._id), partnerId: partner.partnerId, created: false };
+    }
   }
   let target = existing;
   if (input.cameraEventId) {

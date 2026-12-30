@@ -2,6 +2,7 @@
  * Admin Events Listing
  */
 
+import { listArchived, type ArchivedRow } from '@/lib/db/archive';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { getSession } from '@/lib/auth/session';
 import { authEntryPathForCurrentHost } from '@/lib/auth/auth-entry';
@@ -12,6 +13,7 @@ import {
   listSessionPartnerAssignments,
 } from '@/lib/partners/authorization';
 import { redirect } from 'next/navigation';
+import DeletedItemsPanel from '@/components/admin/DeletedItemsPanel';
 import AdminListPageShell from '@/components/admin/AdminListPageShell';
 import ListPager from '@/components/admin/ListPager';
 import EventsInventoryList, { type SerializedEventRow } from '@/components/gds/EventsInventoryList';
@@ -52,6 +54,7 @@ export default async function EventsPage({
   let pages = 1;
   let partnerNameFilter = '';
   let dbError = null;
+  let deletedRows: ArchivedRow[] = [];
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const search = typeof resolvedSearchParams?.search === 'string' ? resolvedSearchParams.search.trim() : '';
   const partnerFilter =
@@ -158,6 +161,7 @@ export default async function EventsPage({
         ? { isActive: true, partnerId: { $in: accessiblePartnerIds } }
         : { isActive: true }
     );
+    if (isGlobalAdminSession(session)) deletedRows = await listArchived(db, COLLECTIONS.EVENTS);
   } catch (error) {
     console.error('Error fetching events:', error);
     dbError = serializeMongoError(error);
@@ -221,6 +225,7 @@ export default async function EventsPage({
     >
       <EventsInventoryList events={eventRows} canCreate={canCreate} canManageEvents={canCreate} />
       {!dbError ? <ListPager basePath="/admin/events" query={pagerQuery} page={page} pages={pages} total={matchingEventCount} pageSize={EVENTS_PAGE_SIZE} /> : null}
+      <DeletedItemsPanel kind="events" items={deletedRows} />
     </AdminListPageShell>
   );
 }

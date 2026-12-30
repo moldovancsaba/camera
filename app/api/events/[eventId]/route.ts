@@ -7,9 +7,11 @@
  */
 
 import { NextRequest, after } from 'next/server';
+import { archiveDoc } from '@/lib/db/archive';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS, generateId, generateTimestamp, CustomPageType } from '@/lib/db/schemas';
 import { ObjectId } from 'mongodb';
+import { logInfo } from '@/lib/observability/logger';
 import {
   withErrorHandler,
   requireAuth,
@@ -748,7 +750,7 @@ export const PATCH = withErrorHandler(async (
 
 /**
  * DELETE /api/events/[eventId]
- * Delete an event
+ * Delete an event; a global admin can restore it
  * 
  * Admin only
  */
@@ -773,19 +775,11 @@ export const DELETE = withErrorHandler(async (
     }
   }
 
-  // Check event exists
-  const event = await db
-    .collection(COLLECTIONS.EVENTS)
-    .findOne({ _id: new ObjectId(eventId) });
-
-  if (!event) {
+  // The event moves to `events_deleted`; POST /api/events/[eventId]/restore brings it back (camera#812)
+  if (!(await archiveDoc(db, COLLECTIONS.EVENTS, new ObjectId(eventId), session.user.id))) {
     throw apiNotFound('Event');
   }
-
-  // Delete the event
-  await db
-    .collection(COLLECTIONS.EVENTS)
-    .deleteOne({ _id: new ObjectId(eventId) });
+  logInfo('events.deleted', 'An event was deleted (it can be restored)', { eventId });
 
   return apiSuccess({
     message: 'Event deleted successfully',
