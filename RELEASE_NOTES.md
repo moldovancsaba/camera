@@ -1,5 +1,11 @@
 # RELEASE_NOTES.md
 
+## Unreleased — Camera answers whether a backup copy still holds a deleted photo (2026-12-31)
+
+- **Added (sso#203, registers 882 and 883):** `POST /api/internal/privacy/backup-inventory` for the SSO deletion service (`lib/privacy/backup-inventory.ts`). It counts, read-only, the records of a case's erased photos in every hand-made copy (`*backup*` collections) in the Camera and Fanmass pipeline databases. SSO closes a deletion request 30 days after the deletion, and only when nothing is left. Nothing changes for users.
+- **Data:** the old hand-made copies of photo records from November and December 2026 were removed on 2026-12-31 with the owner's consent.
+- **Tests:** `lib/privacy/backup-inventory.test.ts`.
+
 ## Unreleased — deleted events and partners can be restored (2026-12-30)
 
 - **Changed (camera#812, register 877):** deleting an event or partner moves it, whole, to `events_deleted` / `partners_deleted` in one transaction (`lib/db/archive.ts`); before, it was gone for good. Global admins get a **Deleted events** and a **Deleted partners** panel under the lists, with Restore. It comes back exactly as it was. The two delete dialogs no longer say "cannot be undone".

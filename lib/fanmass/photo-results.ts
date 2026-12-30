@@ -6,7 +6,7 @@ import { CONSENT_ELIGIBLE_FILTER, CONSENT_EXPIRED_FILTER, CONSENT_PENDING_FILTER
 import { processingContactMongoFilter } from '@/lib/submissions/guest-contact';
 import { isBlobStorageHostname } from '@/lib/imgbb/url';
 
-const PIPELINE_DATABASE = process.env.CAMERA_PIPELINE_DATABASE?.trim() || 'fanmass_camera_pipeline';
+export const PIPELINE_DATABASE = process.env.CAMERA_PIPELINE_DATABASE?.trim() || 'fanmass_camera_pipeline';
 const QUEUE_COLLECTION = 'fanmass_camera_analysis_queue';
 const RESULT_COLLECTION = 'fanmass_camera_analysis_results';
 const DELIVERY_COLLECTION = 'fanmass_camera_analysis_delivery';

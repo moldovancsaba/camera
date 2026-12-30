@@ -110,6 +110,7 @@
   {"path": "/api/internal/messmass-sync-retry", "methods": ["GET"], "file": "app/api/internal/messmass-sync-retry/route.ts", "auth_markers": ["checkSharedSecret", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/photo-moderation-precheck", "methods": ["GET", "POST"], "file": "app/api/internal/photo-moderation-precheck/route.ts", "auth_markers": ["checkSharedSecret", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/pictures-scan", "methods": ["GET"], "file": "app/api/internal/pictures-scan/route.ts", "auth_markers": ["checkSharedSecret", "withErrorHandler"], "no_auth_marker": false},
+  {"path": "/api/internal/privacy/backup-inventory", "methods": ["POST"], "file": "app/api/internal/privacy/backup-inventory/route.ts", "auth_markers": ["requireCameraPrivacyResolver", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/privacy/erase", "methods": ["POST"], "file": "app/api/internal/privacy/erase/route.ts", "auth_markers": ["requireCameraPrivacyResolver", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/privacy/erasure-status", "methods": ["POST"], "file": "app/api/internal/privacy/erasure-status/route.ts", "auth_markers": ["requireCameraPrivacyResolver", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/privacy/process-erasure", "methods": ["GET", "POST"], "file": "app/api/internal/privacy/process-erasure/route.ts", "auth_markers": ["checkSharedSecret", "withErrorHandler"], "no_auth_marker": false},
