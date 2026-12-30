@@ -1,5 +1,9 @@
 # RELEASE_NOTES.md
 
+## Unreleased — package security updates (2026-12-30)
+
+- **Changed:** `axios` (1.23.0), `semver` and `minimatch` are on patched versions, past four published advisories (one high, three medium); `npm audit` finds nothing. No application code changed. Nothing changes for users.
+
 ## Unreleased — database library security update (2026-12-11)
 
 - **Changed:** the MongoDB Node.js driver goes from 6.21.0 to 7.10.0, past three published advisories on the old versions (one critical, one high, one medium). No application code changed. Nothing changes for users.
