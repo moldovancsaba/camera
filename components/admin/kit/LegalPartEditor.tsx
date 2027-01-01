@@ -55,14 +55,14 @@ export default function LegalPartEditor({ own, inherited, eventId, initialLangua
   const defaults = emailDefaults(language);
 
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
       {error ? <InlineAlert title="That did not work" message={error} severity="error" /> : null}
       {saved && !dirty ? <InlineAlert title="Saved" message="The legal part is saved. The next e-mail uses it." severity="info" /> : null}
 
       <Group gap="md" align="flex-end" wrap="wrap">
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
+        <label style={{ display: 'grid', gap: '0.25rem', gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: '100%', minWidth: 0 }}>
           <span style={{ fontWeight: 600 }}>Language</span>
-          <select aria-label="Language" value={language} onChange={(event) => { const next = event.currentTarget.value; if (isUiLanguage(next)) setLanguage(next); }} style={{ minHeight: 34 }}>
+          <select aria-label="Language" value={language} onChange={(event) => { const next = event.currentTarget.value; if (isUiLanguage(next)) setLanguage(next); }} style={{ maxWidth: '100%', minHeight: 34, width: '100%' }}>
             {UI_LANGUAGES.map((code) => (
               <option key={code} value={code}>
                 {uiLanguageOptionLabel(code)}
@@ -91,7 +91,7 @@ export default function LegalPartEditor({ own, inherited, eventId, initialLangua
       ) : null}
 
       <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 22rem), 1fr))', alignItems: 'start' }}>
-        <div style={{ display: 'grid', gap: '0.5rem' }}>
+        <div style={{ display: 'grid', gap: '0.5rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
           <EmailTextEditor
             label={`Legal part (${UI_LANGUAGE_LABELS[language]})`}
             kind="legal"

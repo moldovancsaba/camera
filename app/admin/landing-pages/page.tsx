@@ -5,6 +5,8 @@ import { COLLECTIONS } from '@/lib/db/schemas';
 import { isGlobalAdminSession } from '@/lib/partners/authorization';
 import LandingPagesPageView, { type SerializedLandingPageRow } from '@/components/gds/LandingPagesPageView';
 import { formatAdminDate, mongoIdString } from '@/lib/gds/serialize-admin-rows';
+import { PARTNERS_PAGE_SIZE as PAGE_SIZE, pageNumber } from '@/lib/partners/list';
+import { initialUiLanguages } from '@/lib/i18n/server-language';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 
 export const dynamic = 'force-dynamic';
@@ -31,7 +33,7 @@ interface EventLookup {
 export default async function LandingPagesInventoryPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ search?: string; partner?: string }>;
+  searchParams?: Promise<{ search?: string; partner?: string; page?: string }>;
 }) {
   const session = await getSession();
   if (!isGlobalAdminSession(session)) {
@@ -39,6 +41,9 @@ export default async function LandingPagesInventoryPage({
   }
 
   let landingPageRows: SerializedLandingPageRow[] = [];
+  let total = 0;
+  let page = 1;
+  let pages = 1;
   let dbError = null;
 
   const resolvedSearchParams = searchParams ? await searchParams : {};
@@ -58,14 +63,26 @@ export default async function LandingPagesInventoryPage({
       ];
     }
 
-    let landingPages = (await db
+    if (partnerFilter) {
+      query.eventId = {
+        $in: await db.collection(COLLECTIONS.EVENTS).distinct('eventId', { partnerName: partnerFilter }, { collation: { locale: 'en', strength: 2 } }),
+      };
+    }
+
+    total = await db.collection(COLLECTIONS.LANDING_PAGES).countDocuments(query);
+    pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    page = pageNumber(typeof resolvedSearchParams?.page === 'string' ? resolvedSearchParams.page : undefined, pages);
+    const { interfaceLanguage } = await initialUiLanguages();
+
+    const landingPages = (await db
       .collection(COLLECTIONS.LANDING_PAGES)
       .find(query)
-      .sort({ updatedAt: -1, createdAt: -1 })
-      .limit(200)
+      .sort({ updatedAt: -1, createdAt: -1, _id: 1 })
+      .skip((page - 1) * PAGE_SIZE)
+      .limit(PAGE_SIZE)
       .toArray()) as unknown as LandingPageInventoryItem[];
 
-    const eventIds = [...new Set(landingPages.map((page) => page.eventId).filter(Boolean))];
+    const eventIds = [...new Set(landingPages.map((item) => item.eventId).filter(Boolean))];
     const eventLookup = new Map<string, EventLookup>();
     if (eventIds.length > 0) {
       const events = (await db.collection(COLLECTIONS.EVENTS).find({ eventId: { $in: eventIds } }).toArray()) as unknown as EventLookup[];
@@ -74,28 +91,21 @@ export default async function LandingPagesInventoryPage({
       }
     }
 
-    if (partnerFilter) {
-      const lowered = partnerFilter.toLowerCase();
-      landingPages = landingPages.filter(
-        (page) => (eventLookup.get(page.eventId)?.partnerName || '').toLowerCase() === lowered
-      );
-    }
-
     landingPageRows = [];
-    for (const page of landingPages) {
-      const id = mongoIdString(page._id);
+    for (const item of landingPages) {
+      const id = mongoIdString(item._id);
       if (!id) continue;
-      const ownerEvent = eventLookup.get(page.eventId);
+      const ownerEvent = eventLookup.get(item.eventId);
       landingPageRows.push({
         id,
-        slug: page.slug,
-        title: page.title ?? null,
-        eventMongoId: page.eventMongoId,
-        eventName: page.eventName,
-        targetType: page.targetType,
-        targetName: page.targetName,
-        isActive: Boolean(page.isActive),
-        updatedAtLabel: formatAdminDate(page.updatedAt || page.createdAt),
+        slug: item.slug,
+        title: item.title ?? null,
+        eventMongoId: item.eventMongoId,
+        eventName: item.eventName,
+        targetType: item.targetType,
+        targetName: item.targetName,
+        isActive: Boolean(item.isActive),
+        updatedAtLabel: formatAdminDate(item.updatedAt || item.createdAt, interfaceLanguage),
         partnerName: ownerEvent?.partnerName ?? null,
       });
     }
@@ -109,6 +119,7 @@ export default async function LandingPagesInventoryPage({
       search={search}
       partnerFilter={partnerFilter}
       dbError={dbError}
+      pager={{ page, pages, total, pageSize: PAGE_SIZE }}
     />
   );
 }

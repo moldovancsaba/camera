@@ -7,7 +7,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -29,7 +28,9 @@ import ImagePicker from '@/components/admin/library/ImagePicker';
 import { EMAIL_PICTURE_TYPES, EMAIL_PICTURE_WORDS } from '@/lib/library/image-files';
 import { defaultGoShortOrigin } from '@/lib/site-hosts';
 import { FormSection } from '@sovereignsquad/gds-admin/client';
-import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { StateBlock } from '@sovereignsquad/gds-core/client';
+import EventPicture from '@/components/admin/EventPicture';
+import EventFormProblem, { eventProblem, type EventProblem } from '@/components/admin/EventFormProblem';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import type { JourneyContext } from '@/lib/events/journey';
 import {
@@ -117,6 +118,7 @@ export default function EditEventPage({
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<EventProblem | null>(null);
   const [event, setEvent] = useState<EventRecord | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -205,7 +207,7 @@ export default function EditEventPage({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setError(null);
+    setProblem(null);
 
     const formData = new FormData(e.currentTarget);
 
@@ -239,7 +241,7 @@ export default function EditEventPage({
           throw new Error('Upload finished without an image URL');
         }
       } catch (err: unknown) {
-        setError(`Failed to upload logo: ${getErrorMessage(err)}`);
+        setProblem(eventProblem(`Failed to upload logo: ${getErrorMessage(err)}`));
         setIsSubmitting(false);
         setIsUploadingLogo(false);
         return;
@@ -302,7 +304,7 @@ export default function EditEventPage({
       router.push(`/admin/events/${mongoId}`);
       router.refresh();
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
+      setProblem(eventProblem(getErrorMessage(err)));
       setIsSubmitting(false);
     }
   };
@@ -346,10 +348,6 @@ export default function EditEventPage({
       }
     >
 
-      {error ? (
-        <InlineAlert title="Error" message={error} severity="error" />
-      ) : null}
-
       <form onSubmit={handleSubmit}>
         <Stack gap="lg">
           <FormSection title="Partner" description="Partner cannot be changed after event creation.">
@@ -361,7 +359,7 @@ export default function EditEventPage({
             <Text size="sm" c="dimmed" mt={-4}>
               Inactive events will not be available for frame selection.
             </Text>
-            <TextInput name="name" label="Event name" required defaultValue={event?.name} />
+            <TextInput name="name" label="Event name" required error={problem?.field === 'name' ? problem.message : undefined} defaultValue={event?.name} />
             <Textarea
               name="description"
               label="Description"
@@ -390,6 +388,7 @@ export default function EditEventPage({
             <TextInput
               name="shortUrlSlug"
               label="URL slug (optional)"
+              error={problem?.field === 'shortUrlSlug' ? problem.message : undefined}
               defaultValue={event?.shortUrlSlug || ''}
               description={`Lowercase letters, digits, and hyphens (2–63 chars). When set, ${defaultGoShortOrigin()}/your-slug redirects to this event’s capture page.`}
               styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
@@ -438,7 +437,7 @@ export default function EditEventPage({
             />
 
             <Text size="sm">
-              Edit the full-screen loading message under <Link href={`/admin/events/${mongoId}/texts`}>Texts</Link> by searching for “capture.loading”.
+              You can change the message people see while the camera page loads on the <Link href={`/admin/events/${mongoId}/texts`}>Texts</Link> page of the event.
             </Text>
 
             {logoPreview ? (
@@ -447,12 +446,11 @@ export default function EditEventPage({
                   Event logo
                 </Text>
                 <Group gap="md">
-                  <Image
+                  <EventPicture
                     src={logoPreview}
                     alt="Logo preview"
                     width={96}
                     height={96}
-                    unoptimized
                     style={{ borderRadius: 8, border: '1px solid var(--mantine-color-gray-3)' }}
                   />
                   <Button
@@ -482,7 +480,7 @@ export default function EditEventPage({
 
             <ImagePicker
               label="Email footer picture"
-              helper="Shown under the card of every guest email of this event (the club's footer strip). An https address, PNG, JPEG or WebP (email apps do not show SVG); 1120 px wide is sharp on phones, it is shown 560 px wide."
+              helper="Shown under the card of every e-mail to the users of this event (the club's footer strip). An https address, PNG, JPEG or WebP (email apps do not show SVG); 1120 px wide is sharp on phones, it is shown 560 px wide."
               value={emailFooterImageUrl}
               onChange={setEmailFooterImageUrl}
               level={{ scope: 'event', eventId: mongoId }}
@@ -578,6 +576,7 @@ export default function EditEventPage({
             )}
           </FormSection>
 
+          <EventFormProblem problem={problem} />
           <Group>
             <Button type="submit" loading={isSubmitting || isUploadingLogo}>
               {isUploadingLogo ? 'Uploading logo…' : isSubmitting ? 'Saving…' : 'Save changes'}

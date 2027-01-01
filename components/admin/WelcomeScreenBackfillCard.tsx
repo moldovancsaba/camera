@@ -12,6 +12,9 @@
  */
 
 import { useRef, useState } from 'react';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import type { MessageValues } from '@/lib/i18n';
 import { InlineAlert, LabelTag } from '@sovereignsquad/gds-core/client';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import { Button, Checkbox, Group } from '@/components/gds/PublicPrimitives';
@@ -27,7 +30,6 @@ async function call<T>(init?: RequestInit): Promise<T> {
 }
 
 const muted = { color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' } as const;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const CHANGE_LABEL: Record<BackfillChange, { tone: 'info' | 'warning' | 'neutral'; label: string; help: string }> = {
   'default-welcome-page': { tone: 'warning', label: 'New first page', help: 'its users get the default welcome page (the giant screen and the Start button) as their first page' },
@@ -38,6 +40,9 @@ const CHANGE_LABEL: Record<BackfillChange, { tone: 'info' | 'warning' | 'neutral
 const OUTCOME_LABEL: Record<BackfillResult['outcome'], string> = { drawn: 'Made', 'already-done': 'Already done', 'not-found': 'Not found', failed: 'Not made' };
 
 export default function WelcomeScreenBackfillCard() {
+  const language = useUiLanguage();
+  const t = (source: string, values?: MessageValues) => adminPageText(source, language, values);
+  const events = (n: number) => t(n === 1 ? '{n} event' : '{n} events', { n });
   const [plan, setPlan] = useState<BackfillPlan | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
@@ -108,22 +113,21 @@ export default function WelcomeScreenBackfillCard() {
     <section aria-labelledby="welcome-backfill-title" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '0.75rem', marginBottom: '1rem', padding: '1rem 1.5rem' }} data-welcome-backfill>
       <div>
         <h3 id="welcome-backfill-title" style={{ margin: 0 }}>
-          Welcome page screens for existing events
+          {t('Welcome page screens for existing events')}
         </h3>
         <p style={{ ...muted, margin: '0.25rem 0 0' }}>
-          Every event gets a default slideshow and its welcome page screen by itself: a new event when it is made, an older one the first time it is opened. This makes them now for the events you choose: the default slideshow (with its tracked &quot;Giant screen&quot; link) and the picture. It
-          only adds; nothing is deleted and no page of an event is changed. Count first: a count changes nothing and selects nothing.
+          {t('Every event gets a default slideshow and its welcome page screen by itself: a new event when it is made, an older one the first time it is opened. This makes them now for the events you choose: the default slideshow (with its tracked "Giant screen" link) and the picture. It only adds; nothing is deleted and no page of an event is changed. Count first: a count changes nothing and selects nothing.')}
         </p>
       </div>
       <InlineAlert
-        title="This can change what users see"
-        message="For an event that gets the journey defaults and has no welcome page of its own, the picture also brings the default welcome page: its users then see a new first page (the giant screen and the Start button). A welcome page that has no picture of its own shows the drawn one. The count says which events that is."
+        title={t('This can change what users see')}
+        message={t('For an event that gets the journey defaults and has no welcome page of its own, the picture also brings the default welcome page: its users then see a new first page (the giant screen and the Start button). A welcome page that has no picture of its own shows the drawn one. The count says which events that is.')}
         severity="warning"
       />
-      {error ? <InlineAlert title="Not done" message={error} severity="error" /> : null}
+      {error ? <InlineAlert title={t('Not done')} message={t(error)} severity="error" /> : null}
       <Group gap="xs" wrap="wrap">
         <Button type="button" variant="light" loading={busy === 'count'} disabled={busy !== null} onClick={() => void count()}>
-          Count what would be made (dry run)
+          Count what would be made
         </Button>
       </Group>
 
@@ -131,14 +135,14 @@ export default function WelcomeScreenBackfillCard() {
         <div style={{ display: 'grid', gap: '0.5rem' }} data-backfill-plan>
           <span>
             {totals.toDo === 0
-              ? `Every one of the ${plural(totals.events, 'event')} has its welcome page screen.`
-              : `${totals.toDo} of ${plural(totals.events, 'event')} ${totals.toDo === 1 ? 'has' : 'have'} no welcome page screen yet (${totals.withPicture} ${totals.withPicture === 1 ? 'has' : 'have'} one). ${totals.toDoWithoutSlideshow} of them ${totals.toDoWithoutSlideshow === 1 ? 'has' : 'have'} no default slideshow either.`}
+              ? t('Every one of the {events} has its welcome page screen.', { events: events(totals.events) })
+              : t('Without a welcome page screen: {n} of {events} (with one: {done}). Of these, without a default slideshow too: {none}.', { n: totals.toDo, events: events(totals.events), done: totals.withPicture, none: totals.toDoWithoutSlideshow })}
           </span>
           {totals.toDo > 0 ? (
             <span style={muted}>
-              {totals.toDoUpcoming} upcoming (from {plan.today}), {totals.toDoInactive} inactive. {totals.toDoWithVisibleChange} would show their users something new; the other {totals.toDo - totals.toDoWithVisibleChange} see no difference. The journey defaults switch is{' '}
-              <strong>{plan.rolloutOn ? 'on' : 'off'}</strong>
-              {plan.rolloutOn ? ': every event that has no welcome page of its own gets the default one.' : ': only events created with the defaults get the default welcome page.'}
+              {t('{upcoming} upcoming (from {day}), {inactive} inactive. {changed} would show their users something new; the other {same} see no difference. The journey defaults switch is:', { upcoming: totals.toDoUpcoming, day: plan.today, inactive: totals.toDoInactive, changed: totals.toDoWithVisibleChange, same: totals.toDo - totals.toDoWithVisibleChange })}{' '}
+              <strong>{t(plan.rolloutOn ? 'on' : 'off')}</strong>.{' '}
+              {t(plan.rolloutOn ? 'Every event that has no welcome page of its own gets the default one.' : 'Only events created with the defaults get the default welcome page.')}
             </span>
           ) : null}
         </div>
@@ -146,18 +150,18 @@ export default function WelcomeScreenBackfillCard() {
 
       {plan && rows.length > 0 ? (
         <>
-          <Group gap="xs" wrap="wrap" aria-label="Choose events">
+          <Group gap="xs" wrap="wrap" aria-label={t('Choose events')}>
             <Button type="button" size="xs" variant="light" disabled={busy !== null} onClick={() => setSelected(new Set())}>
               None
             </Button>
             <Button type="button" size="xs" variant="light" disabled={busy !== null || totals?.toDoUpcoming === 0} onClick={() => choose((row) => row.upcoming)}>
-              Upcoming ({totals?.toDoUpcoming ?? 0})
+              {t('Upcoming')} ({totals?.toDoUpcoming ?? 0})
             </Button>
             <Button type="button" size="xs" variant="light" disabled={busy !== null || totals?.toDoWithVisibleChange === totals?.toDo} onClick={() => choose((row) => row.change === 'none')}>
-              No visible change ({(totals?.toDo ?? 0) - (totals?.toDoWithVisibleChange ?? 0)})
+              {t('No visible change')} ({(totals?.toDo ?? 0) - (totals?.toDoWithVisibleChange ?? 0)})
             </Button>
             <Button type="button" size="xs" variant="light" disabled={busy !== null} onClick={() => choose(() => true)}>
-              All ({rows.length})
+              {t('All')} ({rows.length})
             </Button>
           </Group>
           <div style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.75rem', display: 'grid', maxHeight: '26rem', overflowY: 'auto' }} data-backfill-list>
@@ -173,14 +177,14 @@ export default function WelcomeScreenBackfillCard() {
                   label={
                     <span style={{ display: 'grid', gap: '0.25rem', overflowWrap: 'anywhere' }}>
                       <strong style={{ fontSize: '0.875rem' }}>{row.name}</strong>
-                      <span style={muted}>{[row.partnerName, row.eventDate ? row.eventDate.slice(0, 10) : 'no date'].filter(Boolean).join(' · ')}</span>
+                      <span style={muted}>{[row.partnerName, row.eventDate ? row.eventDate.slice(0, 10) : t('no date')].filter(Boolean).join(' · ')}</span>
                       <span style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '0.375rem' }}>
-                        {row.upcoming ? <LabelTag tone="info" label="Upcoming" /> : null}
+                        {row.upcoming ? <LabelTag tone="info" label={t('Upcoming')} /> : null}
                         {row.isActive ? null : <VisibilityStatusIcon isVisible={false} />}
-                        <LabelTag tone={change.tone} label={change.label} />
-                        <LabelTag tone="neutral" label={row.hasDefaultSlideshow ? 'Has its slideshow' : 'Slideshow to be made'} />
+                        <LabelTag tone={change.tone} label={t(change.label)} />
+                        <LabelTag tone="neutral" label={t(row.hasDefaultSlideshow ? 'Has its slideshow' : 'Slideshow to be made')} />
                       </span>
-                      <span style={muted}>If made: {change.help}.</span>
+                      <span style={muted}>{t('If made')}: {t(change.help)}.</span>
                     </span>
                   }
                 />
@@ -189,7 +193,7 @@ export default function WelcomeScreenBackfillCard() {
           </div>
           <Group gap="xs" wrap="wrap">
             <Button type="button" disabled={busy !== null || chosen.length === 0 || confirming} onClick={() => setConfirming(true)}>
-              {chosen.length === 0 ? 'Make them (choose events first)' : `Make for ${plural(chosen.length, 'event')}`}
+              {chosen.length === 0 ? t('Make them (choose events first)') : t('Make for {events}', { events: events(chosen.length) })}
             </Button>
           </Group>
         </>
@@ -197,10 +201,10 @@ export default function WelcomeScreenBackfillCard() {
 
       {confirming ? (
         <InlineAlert
-          title={`Make the welcome page screen for ${plural(chosen.length, 'event')}?`}
-          message={`This writes to the live service: a default slideshow (and its tracked link) where there is none, and the picture, for the ${plural(chosen.length, 'event')} you chose. ${
-            chosenVisible.length > 0 ? `${plural(chosenVisible.length, 'event')} will show their users something new${chosenVisible.length <= 6 ? ` (${chosenVisible.map((row) => row.name).join(', ')})` : ''}.` : 'None of them shows its users anything new.'
-          } Nothing is deleted and no page is changed; you can run it again safely.`}
+          title={t('Make the welcome page screen for {events}?', { events: events(chosen.length) })}
+          message={`${t('This writes to the live service: a default slideshow (and its tracked link) where there is none, and the picture, for the chosen {events}.', { events: events(chosen.length) })} ${
+            chosenVisible.length > 0 ? `${t('{events} will show their users something new', { events: events(chosenVisible.length) })}${chosenVisible.length <= 6 ? ` (${chosenVisible.map((row) => row.name).join(', ')})` : ''}.` : t('None of them shows its users anything new.')
+          } ${t('Nothing is deleted and no page is changed; you can run it again safely.')}`}
           severity="warning"
         />
       ) : null}
@@ -218,8 +222,8 @@ export default function WelcomeScreenBackfillCard() {
       {progress ? (
         <div style={{ display: 'grid', gap: '0.5rem' }} data-backfill-results>
           <span style={{ fontSize: '0.875rem' }}>
-            {busy === 'run' ? 'Working: ' : 'Done: '}
-            {progress.done} of {progress.total} looked at, {results.filter((result) => result.outcome === 'drawn').length} made, {results.filter((result) => result.outcome === 'already-done').length} already done, {failed.length} not made.
+            {t(busy === 'run' ? 'Working' : 'Done')}:{' '}
+            {t('{n} of {all} looked at, {made} made, {before} already done, {failed} not made.', { n: progress.done, all: progress.total, made: results.filter((result) => result.outcome === 'drawn').length, before: results.filter((result) => result.outcome === 'already-done').length, failed: failed.length })}
           </span>
           {busy === 'run' ? (
             <Group gap="xs" wrap="wrap">
@@ -232,7 +236,7 @@ export default function WelcomeScreenBackfillCard() {
             <ul style={{ fontSize: '0.8125rem', margin: 0, paddingLeft: '1.25rem' }}>
               {failed.map((result) => (
                 <li key={result.id} style={{ overflowWrap: 'anywhere' }}>
-                  {OUTCOME_LABEL[result.outcome]}: {result.name || result.id}. {result.reason ? `${result.reason.replace(/\.$/, '')}. ` : ''}It is still to do: count again to see it in the list.
+                  {t(OUTCOME_LABEL[result.outcome])}: {result.name || result.id}. {result.reason ? `${result.reason.replace(/\.$/, '')}. ` : ''}{t('It is still to do: count again to see it in the list.')}
                 </li>
               ))}
             </ul>

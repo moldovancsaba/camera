@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ObjectId } from 'mongodb';
 import { Breadcrumbs, Card, Stack, Text } from '@/components/gds/PublicPrimitives';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
+import ListPager from '@/components/admin/ListPager';
 import EventStatusToggle from '@/components/gds/EventStatusToggle';
 import FanmassPhotoResultsList from '@/components/admin/FanmassPhotoResultsList';
 import FanmassStatusAutoRefresh from '@/components/admin/FanmassStatusAutoRefresh';
@@ -24,7 +25,7 @@ function FanmassStatusSummary({ data }: { data: FanmassEventAnalysisPage }) {
         ['Eligible for Fanmass', data.eligiblePhotos],
         ['Waiting for Fanmass discovery', data.awaitingDiscovery],
         ['Queued', data.queueCounts.queued],
-        ['Starting · leased', data.queueCounts.leased],
+        ['Starting', data.queueCounts.leased],
         ['In progress now', data.queueCounts.processing],
         ['Retrying', data.queueCounts.retry],
         ['Fanmass analysed', data.completedResults],
@@ -46,7 +47,7 @@ function FanmassStatusSummary({ data }: { data: FanmassEventAnalysisPage }) {
     {
       title: 'Vetting and consent',
       cards: [
-        ['Camera submission records (includes erasure tombstones)', data.totalCameraSubmissions],
+        ['Camera submission records (includes deleted photos)', data.totalCameraSubmissions],
         ['Deleted manually', data.deletedManually],
         ['Deleted automatically · no login', data.deletedAutomaticallyNoLogin],
         ['Deleted automatically · no consent / other', data.deletedAutomaticallyOther],
@@ -75,15 +76,19 @@ function FanmassStatusSummary({ data }: { data: FanmassEventAnalysisPage }) {
       ],
     },
   ] as const;
+  // Dozens of zeros before the first photo made the page endless on a phone.
+  const shownGroups = groups
+    .map((group) => ({ title: group.title, cards: group.cards.filter(([, value]) => value !== 0) }))
+    .filter((group) => group.cards.length > 0);
 
   return (
     <Card>
       <Stack gap="sm">
         <Text fw={700}>Fanmass per-photo status</Text>
         <Text size="sm" c="dimmed">
-          Fanmass processes one eligible photo at a time. Human review, corrections, and confirmation are attached to that photo’s Fanmass result. Queue counts are scoped to photos that pass Camera’s consent, retention, image-health, and vetting rules. Camera submission totals can include minimal deletion tombstones. This status refreshes every 10 seconds while the page is open.
+          Only numbers above zero are shown. Fanmass processes one eligible photo at a time. Human review, corrections, and confirmation are attached to that photo’s Fanmass result. Queue counts are scoped to photos that pass Camera’s consent, retention, image-health, and vetting rules. The total of Camera submissions also counts deleted photos. This status refreshes every 10 seconds while the page is open.
         </Text>
-        {groups.map((group) => (
+        {shownGroups.map((group) => (
           <section key={group.title} aria-label={group.title} style={{ display: 'grid', gap: '0.5rem' }}>
             <Text fw={600} size="sm">{group.title}</Text>
             <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 11rem), 1fr))' }}>
@@ -158,13 +163,7 @@ export default async function EventPhotoAnalysisPage({
               <Text size="sm" c="dimmed">Each card shows the source image, Fanmass’s result, queue state, and human confirmation state. Open any result to inspect and correct its structured fields and saved boxes.</Text>
             </div>
             <FanmassPhotoResultsList eventId={id} items={data.items} />
-            {data.pages > 1 ? (
-              <nav aria-label="Photo analysis pages" style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
-                {data.page > 1 ? <Link href={'/admin/events/' + id + '/analysis?photos=analysed&fanmassPage=' + (data.page - 1)}>Previous photos</Link> : <span />}
-                <Text size="sm" c="dimmed">Page {data.page} of {data.pages}</Text>
-                {data.page < data.pages ? <Link href={'/admin/events/' + id + '/analysis?photos=analysed&fanmassPage=' + (data.page + 1)}>Next photos</Link> : <span />}
-              </nav>
-            ) : null}
+            <ListPager basePath={'/admin/events/' + id + '/analysis'} query={{ photos: 'analysed' }} page={data.page} pages={data.pages} total={data.eligiblePhotos} pageSize={PAGE_SIZE} />
           </section>
           <FanmassStatusAutoRefresh />
         </Stack>

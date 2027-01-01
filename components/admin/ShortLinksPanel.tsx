@@ -14,6 +14,7 @@ import { Group, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client'
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import type { ShortLinkView } from '@/lib/short-links/view';
 import type { LinkCounts } from '@/lib/short-links/store';
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 
 interface Loaded {
   links: ShortLinkView[];
@@ -131,7 +132,7 @@ export default function ShortLinksPanel({ eventId }: { eventId: string }) {
           someone opened it. Use a separate QR-kind URL wherever a QR is displayed; older visits through a shared event URL cannot be split later. The totals are added to the event’s QR scans and link clicks in messmass
           {loaded.linkedToMessmass
             ? loaded.lastPush
-              ? `; last sent ${new Date(loaded.lastPush).toLocaleString()}.`
+              ? `; last sent ${formatAdminDateTime(loaded.lastPush)}.`
               : '; nothing has been sent yet.'
             : ', but this event is not linked to messmass, so nothing is sent.'}
         </p>

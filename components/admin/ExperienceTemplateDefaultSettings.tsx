@@ -227,7 +227,7 @@ export default function ExperienceTemplateDefaultSettings({ level, resourceId, s
           <MetadataText>{journeyName} · {editingTemplate.name}</MetadataText>
           <SemanticButton action="experience-template:close-editor" onClick={() => setEditingId(null)} />
         </GdsInline>
-        {activeId === editingTemplate.templateId ? <InlineAlert title={ui('Live guest flow')} message={ui('Saving edits to this selected journey updates the live guest flow, including children that still follow it.')} severity="warning" /> : null}
+        {activeId === editingTemplate.templateId ? <InlineAlert title={ui('Live user flow')} message={ui('Saving edits to this selected journey updates the live user flow, including children that still follow it.')} severity="warning" /> : null}
         <ExperienceTemplatePageEditor
           template={editingTemplate}
           pickerLevel={level === 'global' ? { scope: 'global' } : { scope: 'partner', partnerId: resourceId ?? '' }}

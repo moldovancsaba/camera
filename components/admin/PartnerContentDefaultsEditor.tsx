@@ -43,6 +43,8 @@ const DEFAULT_LANDING: PartnerDefaultLandingPage = {
   cookieConsentRequired: true, isActive: true,
 };
 
+const COLOUR_LABELS = { backgroundColor: 'Background colour', titleColor: 'Title colour', descriptionColor: 'Description colour', buttonColor: 'Button colour', buttonTextColor: 'Button text colour' } as const;
+
 export default function PartnerContentDefaultsEditor({
   scope = 'partner', partnerId, partnerName, kind, initial, canManage = true,
   slideshowTemplates = [], defaultSlideshowTemplateId = null, slideshowRevision = 0, inheritedSlideshow = null,
@@ -190,8 +192,11 @@ export default function PartnerContentDefaultsEditor({
           : `Create and manage slideshow versions for ${partnerName}. Events inherit the selected partner default until they choose their own.`}
         maxWidth="100%"
       >
-        {error ? <InlineAlert title="Slideshow settings" message={error} severity="error" /> : null}
-        {saved ? <InlineAlert title="Saved" message="The slideshow list and selected default are up to date." severity="success" /> : null}
+        {/* In view wherever the pressed card is in a long list. */}
+        <div style={{ position: 'sticky', top: 'calc(var(--app-shell-header-offset, 0rem) + 0.5rem)', zIndex: 3 }}>
+          {error ? <InlineAlert title="Slideshow settings" message={error} severity="error" /> : null}
+          {saved ? <InlineAlert title="Saved" message="The slideshow list and selected default are up to date." severity="success" /> : null}
+        </div>
         <Stack gap="lg">
           <FormSection title={`${ownerLabel} slideshow versions`}>
             <Radio.Group
@@ -260,8 +265,6 @@ export default function PartnerContentDefaultsEditor({
       preview={isSlideshow ? <ParentSlideshowPreview slideshow={slideshow} screenDraft={screenDraft} /> : undefined}
       form={(
         <>
-          {error ? <InlineAlert title="Save failed" message={error} severity="error" /> : null}
-          {saved ? <InlineAlert title="Saved" message={isGlobal ? 'Global default saved. Partners inherit it until they select their own default.' : 'Partner default saved. Events inherit it until an event-level override is selected.'} severity="success" /> : null}
           <Stack gap="lg">
             {isSlideshow ? <Button variant="default" onClick={() => setEditingTemplateId(null)} disabled={busy}>Back to slideshow versions</Button> : null}
             {isSlideshow ? (
@@ -274,8 +277,8 @@ export default function PartnerContentDefaultsEditor({
                     <Field label="Stage scale"><Select value={slideshow.viewportScale ?? 'fit'} onChange={(v) => updateSlideshow('viewportScale', v === 'fill' ? 'fill' : 'fit')} data={[{ value: 'fit', label: 'Fit' }, { value: 'fill', label: 'Fill' }]} /></Field>
                     <Field label="Background primary"><ColorInput value={slideshow.backgroundPrimaryColor ?? ''} onChange={(v) => updateSlideshow('backgroundPrimaryColor', v)} /></Field>
                     <Field label="Background accent"><ColorInput value={slideshow.backgroundAccentColor ?? ''} onChange={(v) => updateSlideshow('backgroundAccentColor', v)} /></Field>
-                    <Field label="Slide duration (ms)"><NumberInput min={1000} max={600000} step={100} value={slideshow.transitionDurationMs} onChange={(v) => updateSlideshow('transitionDurationMs', Number(v) || 5000)} /></Field>
-                    <Field label="Fade duration (ms)"><NumberInput min={0} max={60000} step={100} value={slideshow.fadeDurationMs} onChange={(v) => updateSlideshow('fadeDurationMs', Number(v) || 0)} /></Field>
+                    <Field label="Seconds per photo"><NumberInput min={1} max={600} step={0.5} value={slideshow.transitionDurationMs / 1000} onChange={(v) => updateSlideshow('transitionDurationMs', Math.round((Number(v) || 5) * 1000))} /></Field>
+                    <Field label="Seconds of fade between photos"><NumberInput min={0} max={60} step={0.1} value={slideshow.fadeDurationMs / 1000} onChange={(v) => updateSlideshow('fadeDurationMs', Math.round((Number(v) || 0) * 1000))} /></Field>
                     <Field label="Buffer size"><NumberInput min={1} max={50} value={slideshow.bufferSize} onChange={(v) => updateSlideshow('bufferSize', Number(v) || 10)} /></Field>
                     <Field label="Playback options"><Stack><Checkbox checked={slideshow.crossfade === true} onChange={(e) => updateSlideshow('crossfade', e.currentTarget.checked)} label="Crossfade photos" /><Checkbox checked={slideshow.playMode === 'once'} onChange={(e) => updateSlideshow('playMode', e.currentTarget.checked ? 'once' : 'loop')} label="Play once" /><Checkbox checked={slideshow.orderMode === 'random'} onChange={(e) => updateSlideshow('orderMode', e.currentTarget.checked ? 'random' : 'fixed')} label="Random order" /></Stack></Field>
                   </SimpleGrid>
@@ -321,12 +324,14 @@ export default function PartnerContentDefaultsEditor({
                 </FormSection>
                 <FormSection title="Appearance">
                   <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-                    {(['backgroundColor', 'titleColor', 'descriptionColor', 'buttonColor', 'buttonTextColor'] as const).map((key) => <Field key={key} label={key}><ColorInput value={landing[key] ?? ''} onChange={(v) => updateLanding(key, v)} /></Field>)}
+                    {(['backgroundColor', 'titleColor', 'descriptionColor', 'buttonColor', 'buttonTextColor'] as const).map((key) => <Field key={key} label={COLOUR_LABELS[key]}><ColorInput value={landing[key] ?? ''} onChange={(v) => updateLanding(key, v)} /></Field>)}
                   </SimpleGrid>
-                  <Field label="Custom CSS"><Textarea value={landing.customCss ?? ''} onChange={(e) => updateLanding('customCss', e.currentTarget.value)} rows={8} /></Field>
+                  <Field label="Extra styling of the page (CSS code, for designers)"><Textarea value={landing.customCss ?? ''} onChange={(e) => updateLanding('customCss', e.currentTarget.value)} rows={8} /></Field>
                 </FormSection>
               </>
             )}
+            {error ? <InlineAlert title="Save failed" message={error} severity="error" /> : null}
+            {saved ? <InlineAlert title="Saved" message={isGlobal ? 'Global default saved. Partners inherit it until they select their own default.' : 'Partner default saved. Events inherit it until an event-level override is selected.'} severity="success" /> : null}
             <Stack gap="sm" align="flex-start">
               {canManage ? <Button onClick={() => void save()} loading={busy}>{isSlideshow ? (editingTemplateId === 'new' ? 'Create slideshow' : 'Save slideshow') : `Save ${ownerLabel.toLowerCase()} default`}</Button> : null}
               {!isSlideshow && canManage ? <Button variant="default" onClick={() => void remove()} loading={busy}>Remove {ownerLabel.toLowerCase()} default</Button> : null}

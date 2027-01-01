@@ -223,10 +223,94 @@ export const EVENT_THEME_CSS = `
   color: var(--event-card-text);
   border-color: var(--event-input-border);
 }
+/* An example in an empty field is quieter than typed text, so nobody takes it for an answer (finding U-07). */
 .event-theme .mantine-Input-input::placeholder,
 .event-theme .mantine-TextInput-input::placeholder {
-  color: var(--event-card-muted);
+  color: color-mix(in srgb, var(--event-card-text) 62%, var(--event-card-bg));
   opacity: 1;
+  font-style: italic;
+}
+/* A consent is ticked by a touch anywhere on its card (finding U-14); a link inside stays a link. */
+.event-theme [data-consent-card] {
+  position: relative;
+}
+.event-theme [data-consent-card] .mantine-Checkbox-label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.event-theme [data-consent-card] a {
+  position: relative;
+  z-index: 1;
+  overflow-wrap: anywhere;
+}
+.event-theme [data-consent-card] .mantine-Checkbox-label {
+  overflow-wrap: anywhere;
+}
+/* The main button of a page stays in view at the bottom of a small or sideways phone while the page scrolls under it (finding U-16). */
+.event-theme [data-stage-actions] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding-block: 0.5rem max(0.5rem, var(--gds-safe-area-inset-bottom, 0px));
+  background: var(--event-card-bg);
+}
+.event-theme [data-stage-actions='page'] {
+  background: var(--event-bg);
+}
+/* A field that gets the focus is not left under that button. */
+.event-theme [data-event-stage] input {
+  scroll-margin-block: 5rem;
+}
+/* Where the user is in the photo steps (finding U-22). */
+.event-theme [data-step-mark] {
+  border: 2px solid currentColor;
+  opacity: 0.75;
+}
+.event-theme [data-step-mark][data-active] {
+  /* The heading colour reads on the page by design; the accent can be the page colour itself. */
+  background: var(--event-heading);
+  border-color: var(--event-heading);
+  color: var(--event-bg);
+  opacity: 1;
+}
+/* The three ways a photo fills its frame share one row: a long word wraps, it is never cut (finding U-17). */
+.event-theme .mantine-SegmentedControl-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding-inline: 0.25rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  text-align: center;
+}
+/* Notices also sit at the top on the pages around the photo steps: at the bottom they cover the main button. */
+html[data-app-zoom-lock] .mantine-Notifications-root {
+  top: max(var(--mantine-spacing-md), var(--gds-safe-area-inset-top));
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+/* Everything that is pressed on a phone is at least 44 points high, and a field is written in 16 so the browser does not zoom into it (finding U-23). */
+@media (max-width: 767px), (pointer: coarse) {
+  .event-theme .mantine-Button-root {
+    min-height: max(2.75rem, var(--button-height, 2.75rem));
+  }
+  .event-theme .mantine-Input-input,
+  .event-theme .mantine-TextInput-input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+  .event-theme .mantine-SegmentedControl-label {
+    min-height: 2.75rem;
+  }
+  .mantine-Notification-closeButton {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }
 .event-theme .mantine-AppShell-header {
   background: transparent;
@@ -245,6 +329,14 @@ export const EVENT_THEME_CSS = `
   --mantine-spacing-md: 0.75rem;
   --mantine-h2-font-size: 1.5rem;
   --mantine-h4-font-size: 1rem;
+}
+/* On a low window (a small phone, a phone on its side) the stage loses air before it loses its button. */
+@media (max-height: 680px) {
+  .event-theme [data-event-stage] {
+    --mantine-spacing-lg: 0.75rem;
+    --mantine-spacing-md: 0.5rem;
+    --mantine-spacing-sm: 0.5rem;
+  }
 }
 /* On a narrow phone (375 points and less) the two do not fit side by side without clipping a label: one under the other. */
 @media (max-width: 380px) {

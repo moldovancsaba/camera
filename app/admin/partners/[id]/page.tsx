@@ -5,12 +5,11 @@
  * inherited by child events unless they are overridden.
  */
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ObjectId } from 'mongodb';
-import { AccentPanel, AccessSummary, StatsStrip } from '@/components/gds/ClientWrappers';
-import { Breadcrumbs, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
+import { StatsStrip } from '@/components/gds/ClientWrappers';
+import { Badge, Breadcrumbs, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import EventStatusToggle from '@/components/gds/EventStatusToggle';
@@ -30,7 +29,10 @@ import {
   isGlobalAdminSession,
   listSessionPartnerAssignments,
 } from '@/lib/partners/authorization';
-import { cameraInfoToneMap } from '@/lib/gds/presentation';
+import { initialUiLanguages } from '@/lib/i18n/server-language';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import { formatAdminDate, formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
+import { PictureScope, SafePicture, WithPicture } from '@/components/public/SafePicture';
 
 interface FrameDetailsDoc {
   frameId: string;
@@ -103,6 +105,7 @@ interface SubmissionDoc {
   userEmail?: string;
   eventName?: string;
   createdAt: string;
+  mediaHealth?: { broken?: boolean } | null;
 }
 
 interface PartnerAccessAssignmentDoc {
@@ -125,7 +128,7 @@ function isLegacyGuestName(value: string): boolean {
 
 function resolveDisplayName(userName?: string | null): string {
   const normalized = typeof userName === 'string' ? userName.trim() : '';
-  return normalized && !isLegacyGuestName(normalized) ? normalized : 'Guest';
+  return normalized && !isLegacyGuestName(normalized) ? normalized : 'user';
 }
 
 export default async function PartnerDetailPage({
@@ -150,7 +153,7 @@ export default async function PartnerDetailPage({
   const session = await getSession();
   const canManagePartner = isGlobalAdminSession(session);
   let canManageEvents = isGlobalAdminSession(session);
-  let eventsRoleLabel = isGlobalAdminSession(session) ? 'global admin' : 'no access';
+  let eventsRoleLabel = isGlobalAdminSession(session) ? 'Admin' : 'No access';
 
   try {
     const db = await connectToDatabase();
@@ -174,7 +177,7 @@ export default async function PartnerDetailPage({
       const eventAssignment = assignments.find(
         (assignment) => assignment.partnerId === partner!.partnerId && assignment.appKey === 'events' && assignment.isActive
       );
-      eventsRoleLabel = eventAssignment?.role ?? 'no access';
+      eventsRoleLabel = eventAssignment ? ({ viewer: 'Viewer', manager: 'Manager', admin: 'Admin' } as Record<string, string>)[eventAssignment.role] ?? 'No access' : 'No access';
       canManageEvents = assignments.some(
         (assignment) =>
           assignment.partnerId === partner!.partnerId &&
@@ -301,10 +304,19 @@ export default async function PartnerDetailPage({
   if (!partner) {
     notFound();
   }
+  const { interfaceLanguage: language } = await initialUiLanguages();
+  const t = (source: string) => adminPageText(source, language);
+  const shownPhotos = submissions.filter((submission) => submission.mediaHealth?.broken !== true && (submission.previewImageUrl || submission.imageUrl || submission.finalImageUrl));
+  const facts = [
+    partner.contactName ? { label: t('Contact Person'), value: partner.contactName } : null,
+    partner.contactEmail ? { label: t('Contact Email'), value: <a href={`mailto:${partner.contactEmail}`}>{partner.contactEmail}</a> } : null,
+    { label: t('Created'), value: formatAdminDateTime(partner.createdAt, language) },
+    { label: t('Last Updated'), value: formatAdminDateTime(partner.updatedAt, language) },
+  ].filter((fact) => fact !== null);
   return (
     <Stack gap="xl">
       <Breadcrumbs>
-        <Link href="/admin/partners">Partners</Link>
+        <Link href="/admin/partners">{t('Partners')}</Link>
         <Text>{partner.name}</Text>
       </Breadcrumbs>
 
@@ -313,326 +325,195 @@ export default async function PartnerDetailPage({
         title={partner.name}
         description={partner.description}
         status={<VisibilityStatusIcon isVisible={partner.isActive === true} />}
-        actions={
-          <>
-            {canManagePartner ? (
-              <Link href={`/admin/partners/${id}/edit`} style={{ textDecoration: 'none' }}>
-                <Button>Edit Partner</Button>
-              </Link>
-            ) : null}
-          </>
-        }
+        actions={canManagePartner ? <Button component="a" href={`/admin/partners/${id}/edit`}>{t('Edit Partner')}</Button> : null}
       />
 
       {dbError ? (
         <Card>
-          <Text fw={700}>Error loading data</Text>
+          <Text fw={700}>{t('Error loading data')}</Text>
           <Text size="sm">{dbError}</Text>
         </Card>
       ) : null}
 
-      <StatsStrip
-        stats={[
-          { label: 'Events', value: partnerEventCount },
-          { label: 'Frames', value: partner.frameCount || 0 },
-          { label: 'Photos', value: submissions.length },
-          { label: 'Participants', value: participantCount },
-          { label: 'User assignments', value: partnerAccessAssignments.length },
-        ]}
-      />
+      <div data-compact-stats>
+        <StatsStrip
+          stats={[
+            { label: t('Events'), value: partnerEventCount },
+            { label: t('Frames'), value: partner.frameCount || 0 },
+            { label: t('Photos'), value: submissions.length },
+            { label: t('Participants'), value: participantCount },
+            { label: t('User assignments'), value: partnerAccessAssignments.length },
+          ]}
+        />
+      </div>
 
-      <SimpleGrid cols={{ base: 1, xl: 5 }} spacing="lg">
-        <AccentPanel tone={cameraInfoToneMap.neutral} variant="subtle" title="Partner Operations">
-          <Text size="sm" c="dimmed">
-            Use this page as the operating home for this partner’s resources, app surfaces, and gallery context.
-          </Text>
-        </AccentPanel>
+      <Group gap="sm" wrap="wrap">
+        <Button component="a" variant="default" href={`/admin/partners/${id}/frames`}>{t('Frames and logos')}</Button>
+        <Button component="a" variant="default" href={`/admin/partners/${id}/pictures`}>{t('Pictures')}</Button>
+        {canManagePartner ? <Button component="a" variant="default" href="/admin/users">{t('All users')}</Button> : null}
+      </Group>
 
-        <Link href={`/admin/partners/${id}/frames`} style={{ textDecoration: 'none' }}>
-          <AccentPanel tone={cameraInfoToneMap.blue} variant="subtle" title="Resources">
-            <Text size="sm" c="dimmed">
-              Manage the library of frames and logos of this partner, and the defaults for its new events.
+      <Card p={0}>
+        <Group justify="space-between" align="flex-start" style={{ borderBottom: '1px solid var(--mantine-color-default-border)', padding: '1.25rem' }}>
+          <div>
+            <Title order={2}>{t('Events')}</Title>
+            <Text size="sm" c="dimmed" mt="xs">
+              {t('The newest events of this partner. They use the partner’s defaults until they choose their own.')}
             </Text>
-          </AccentPanel>
-        </Link>
+          </div>
+          <Group gap="sm" wrap="wrap">
+            <PartnerEventsOpenAll partnerId={partner.partnerId} partnerName={partner.name} eventCount={partnerEventCount} />
+            {canManageEvents ? <Button component="a" href={`/admin/events/new?partnerId=${encodeURIComponent(partner.partnerId)}`}>{t('Add Event')}</Button> : null}
+          </Group>
+        </Group>
 
-        <Link
-          href={canManageEvents ? `/admin/events/new?partnerId=${partner.partnerId}` : '/admin/events'}
-          style={{ textDecoration: 'none' }}
-        >
-          <AccentPanel tone={cameraInfoToneMap.green} variant="subtle" title="Events">
-            <Text size="sm" c="dimmed">
-              {canManageEvents
-                ? 'Create and manage the event app instances that use this partner’s brand defaults and resource assignments.'
-                : 'Review the event app instances that use this partner’s brand defaults and resource assignments.'}
-            </Text>
-          </AccentPanel>
-        </Link>
-        {canManagePartner ? (
-          <Link href="/admin/users" style={{ textDecoration: 'none' }}>
-            <AccentPanel tone={cameraInfoToneMap.yellow} variant="subtle" title="Users">
-              <Text size="sm" c="dimmed">
-                View global access-managed users and submission-derived guest identities that show up in this partner’s activity.
-              </Text>
-            </AccentPanel>
-          </Link>
-        ) : null}
-      </SimpleGrid>
-
-      <SimpleGrid cols={{ base: 1, lg: 3 }} spacing="lg">
-        <Stack gap="lg">
-          <Card>
-            <Title order={3}>Partner Information</Title>
-            <Stack gap="md" mt="md">
-              <Group justify="space-between" align="flex-start" wrap="wrap">
-                <Stack gap={4}>
-                  <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.08em' }}>
-                    Partner ID
-                  </Text>
-                  <Text ff="monospace" size="sm">
-                    {partner.partnerId}
-                  </Text>
-                </Stack>
-              </Group>
-              {partner.contactName ? (
-                <Group justify="space-between" align="flex-start" wrap="wrap">
-                  <Stack gap={4}>
-                    <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.08em' }}>
-                      Contact Person
-                    </Text>
-                    <Text>{partner.contactName}</Text>
-                  </Stack>
-                </Group>
-              ) : null}
-              {partner.contactEmail ? (
-                <Group justify="space-between" align="flex-start" wrap="wrap">
-                  <Stack gap={4}>
-                    <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.08em' }}>
-                      Contact Email
-                    </Text>
-                    <Text component="a" href={`mailto:${partner.contactEmail}`}>
-                      {partner.contactEmail}
-                    </Text>
-                  </Stack>
-                </Group>
-              ) : null}
-              <Group justify="space-between" align="flex-start" wrap="wrap">
-                <Stack gap={4}>
-                  <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.08em' }}>
-                    Created
-                  </Text>
-                  <Text>{new Date(partner.createdAt).toLocaleString()}</Text>
-                </Stack>
-              </Group>
-              <Group justify="space-between" align="flex-start" wrap="wrap">
-                <Stack gap={4}>
-                  <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.08em' }}>
-                    Last Updated
-                  </Text>
-                  <Text>{new Date(partner.updatedAt).toLocaleString()}</Text>
-                </Stack>
-              </Group>
-            </Stack>
-          </Card>
-
-          <AccessSummary
-            title="Access summary"
-            description="Global inventory remains restricted to global admins. Partner-scoped roles are limited to the assigned app surfaces for this partner."
-            roles={[
-              canManagePartner ? 'Current operator: Global admin' : 'Current operator: Partner-scoped',
-              `Events role: ${eventsRoleLabel}`,
-            ]}
-            scope={`Active assignments: ${partnerAccessAssignments.filter((assignment) => assignment.isActive).length}`}
-          />
-
-          {canManagePartner ? (
-            <Card>
-              <Title order={3} mb="md">
-                Danger Zone
-              </Title>
-              <DeletePartnerButton partnerId={id} partnerName={partner.name} hasEvents={partnerEventCount > 0} eventCount={partnerEventCount} />
-            </Card>
-          ) : null}
-        </Stack>
-
-        <Stack gap="lg" style={{ gridColumn: 'span 2' }}>
-          {canManagePartner ? (
-            <PartnerUserAccessManager
-              partnerMongoId={id}
-              initialAssignments={partnerAccessAssignments.map((assignment) => ({
-                accessId: assignment.accessId,
-                partnerId: assignment.partnerId,
-                partnerName: assignment.partnerName,
-                userId: assignment.userId ?? null,
-                userEmail: assignment.userEmail,
-                userName: assignment.userName ?? null,
-                appKey: assignment.appKey,
-                role: assignment.role,
-                isActive: assignment.isActive,
-                createdAt: assignment.createdAt,
-                updatedAt: assignment.updatedAt,
-              }))}
-            />
-          ) : null}
-
-          <AuthorizationMatrix
-            compact
-            description="This matrix reflects the current live policy for global admin access versus partner-scoped Events roles."
-          />
-
-          <StyleSections
-            type="partner"
-            id={id}
-            brandColor={partner.defaultBrandColors?.primary}
-            brandBorderColor={partner.defaultBrandColors?.secondary}
-            messmassStyle={messmassStyle}
-            messmassLinked={Boolean(partner.messmassPartnerId)}
-            frames={partner.defaultFramesWithDetails || []}
-            logos={partner.defaultLogosWithDetails || []}
-          />
-
-          <Card p={0}>
-            <Group justify="space-between" align="flex-start" p="xl" style={{ borderBottom: '1px solid var(--mantine-color-default-border)', padding: '1.5rem' }}>
-              <div>
-                <Title order={3}>Events</Title>
-                <Text size="sm" c="dimmed" mt="xs">
-                  Event app instances that inherit this partner’s defaults and can override them when needed.
-                </Text>
-              </div>
-              <Group gap="sm" wrap="wrap">
-                <PartnerEventsOpenAll partnerId={partner.partnerId} partnerName={partner.name} eventCount={partnerEventCount} />
-                {canManageEvents ? (
-                  <Link href={`/admin/events/new?partnerId=${encodeURIComponent(partner.partnerId)}`} style={{ textDecoration: 'none' }}>
-                    <Button>+ Add Event</Button>
-                  </Link>
-                ) : null}
-              </Group>
-            </Group>
-
-            {events.length === 0 ? (
-              <Stack align="center" gap="sm" p="xl">
-                <Text fz={48}>🎯</Text>
-                <Text fw={700} fz="lg">
-                  No events yet
-                </Text>
-                <Text c="dimmed" ta="center">
-                  Create your first event for this partner
-                </Text>
-                {canManageEvents ? (
-                  <Link href={`/admin/events/new?partnerId=${partner.partnerId}`} style={{ textDecoration: 'none' }}>
-                    <Button>Create Event</Button>
-                  </Link>
-                ) : null}
-              </Stack>
-            ) : (
-              <Stack gap={0}>
-                {events.map((event, index) => (
-                  <Group
-                    key={event._id.toString()}
-                    justify="space-between"
-                    align="flex-start"
-                    p="xl"
-                    wrap="wrap"
-                    style={index > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : undefined}
-                  >
-                    <Stack gap={4} maw={720}>
-                      <Link href={`/admin/events/${event._id}`} style={{ textDecoration: 'none' }}>
-                        <Text fw={700}>{event.name}</Text>
-                      </Link>
-                      {event.description ? (
-                        <Text size="sm" c="dimmed">
-                          {event.description}
-                        </Text>
-                      ) : null}
-                      <Group gap="md" wrap="wrap">
-                        {event.eventDate ? (
-                          <Text size="xs" c="dimmed">
-                            📅 {new Date(event.eventDate).toLocaleDateString()}
-                          </Text>
-                        ) : null}
-                        {event.location ? (
-                          <Text size="xs" c="dimmed">
-                            📍 {event.location}
-                          </Text>
-                        ) : null}
-                        <Text size="xs" c="dimmed">
-                          🖼️ {event.frames?.length || 0} frames
-                        </Text>
-                      </Group>
-                    </Stack>
-                    <Group gap="sm" justify="flex-end">
-                      {canManageEvents ? (
-                        <EventStatusToggle
-                          eventId={String(event._id)}
-                          eventName={String(event.name ?? 'Event')}
-                          initialIsActive={event.isActive === true}
-                        />
-                      ) : (
-                        <VisibilityStatusIcon isVisible={event.isActive === true} />
-                      )}
-                      {canManageEvents ? <Link href={`/admin/events/${event._id}/edit`}>Edit</Link> : null}
-                    </Group>
-                  </Group>
-                ))}
-              </Stack>
-            )}
-          </Card>
-        </Stack>
-      </SimpleGrid>
-
-      <Card id="partner-gallery" p={0} style={{ scrollMarginTop: '1.5rem' }}>
-        <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--mantine-color-default-border)' }}>
-          <Title order={2}>Partner Gallery</Title>
-          <Text c="dimmed" mt="xs">
-            All photos captured across {partner.name}&apos;s events
-          </Text>
-        </div>
-
-        {submissions.length === 0 ? (
+        {events.length === 0 ? (
           <Stack align="center" gap="sm" p="xl">
-            <Text fz={48}>📸</Text>
-            <Text fw={700} fz="lg">
-              No submissions yet
-            </Text>
-            <Text c="dimmed" ta="center">
-              Photos captured at this partner&apos;s events will appear here
-            </Text>
-            {events.length > 0 ? (
-              <Link href={`/capture/${events[0]._id}`} style={{ textDecoration: 'none' }}>
-                <Button>📸 Start Capturing</Button>
-              </Link>
-            ) : null}
+            <Text fw={700} fz="lg">{t('No events yet')}</Text>
+            <Text c="dimmed" ta="center">{t('Create your first event for this partner')}</Text>
           </Stack>
         ) : (
-          <div style={{ padding: '1.5rem' }}>
-            <div style={{ columnCount: 5, columnGap: '1rem' }}>
-              {submissions.map((submission) => (
-                <Link
-                  key={submission._id.toString()}
-                  href={`/share/${submission._id}`}
-                  style={{
-                    position: 'relative',
-                    display: 'block',
-                    breakInside: 'avoid',
-                    marginBottom: '1rem',
-                    borderRadius: 16,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <Image
-                    src={submission.previewImageUrl || submission.imageUrl || submission.finalImageUrl || ''}
-                    alt={`Photo by ${resolveDisplayName(submission.userName)}`}
-                    width={1200}
-                    height={1600}
-                    unoptimized
-                    style={{ width: '100%', height: 'auto' }}
-                  />
-                </Link>
-              ))}
-            </div>
+          <Stack gap={0}>
+            {events.map((event, index) => (
+              <Group
+                key={event._id.toString()}
+                justify="space-between"
+                align="flex-start"
+                wrap="wrap"
+                style={{ padding: '1rem 1.25rem', ...(index > 0 ? { borderTop: '1px solid var(--mantine-color-default-border)' } : {}) }}
+              >
+                <Stack gap={4} maw={720} style={{ minWidth: 0 }}>
+                  <Link href={`/admin/events/${event._id}`}>
+                    <strong>{event.name}</strong>
+                  </Link>
+                  {event.description ? <Text size="sm" c="dimmed">{event.description}</Text> : null}
+                  <Text size="xs" c="dimmed">
+                    {[
+                      event.eventDate ? formatAdminDate(event.eventDate, language) : null,
+                      event.location || null,
+                      `${t('Frames')}: ${event.frames?.length || 0}`,
+                    ].filter(Boolean).join(' · ')}
+                  </Text>
+                </Stack>
+                <Group gap="sm" justify="flex-end">
+                  {canManageEvents ? (
+                    <EventStatusToggle eventId={String(event._id)} eventName={String(event.name ?? 'Event')} initialIsActive={event.isActive === true} />
+                  ) : (
+                    <VisibilityStatusIcon isVisible={event.isActive === true} />
+                  )}
+                  {canManageEvents ? <Button component="a" variant="default" href={`/admin/events/${event._id}/edit`}>{t('Edit')}</Button> : null}
+                </Group>
+              </Group>
+            ))}
+          </Stack>
+        )}
+      </Card>
+
+      <StyleSections
+        type="partner"
+        id={id}
+        brandColor={partner.defaultBrandColors?.primary}
+        brandBorderColor={partner.defaultBrandColors?.secondary}
+        messmassStyle={messmassStyle}
+        messmassLinked={Boolean(partner.messmassPartnerId)}
+        frames={partner.defaultFramesWithDetails || []}
+        logos={partner.defaultLogosWithDetails || []}
+      />
+
+      <Card id="partner-gallery" p={0}>
+        <div style={{ padding: '1.25rem', borderBottom: '1px solid var(--mantine-color-default-border)' }}>
+          <Title order={2}>{t('Partner Gallery')}</Title>
+          <Text c="dimmed" mt="xs">{t('The photos of all events of this partner.')}</Text>
+        </div>
+
+        {shownPhotos.length === 0 ? (
+          <Stack align="center" gap="sm" p="xl">
+            <Text fw={700} fz="lg">{t('No photos yet')}</Text>
+            <Text c="dimmed" ta="center">{t('Photos taken at this partner’s events appear here.')}</Text>
+            {events.length > 0 ? <Button component="a" href={`/capture/${events[0]._id}`}>{t('Open the camera of the newest event')}</Button> : null}
+          </Stack>
+        ) : (
+          <div style={{ columnGap: '1rem', columns: '140px 5', padding: '1.25rem' }}>
+            {shownPhotos.map((submission) => (
+              <PictureScope key={submission._id.toString()}>
+                <WithPicture>
+                  <a href={`/share/${submission._id}`} style={{ borderRadius: 16, breakInside: 'avoid', color: 'inherit', display: 'block', marginBottom: '1rem', overflow: 'hidden' }}>
+                    <SafePicture
+                      src={submission.previewImageUrl || submission.imageUrl || submission.finalImageUrl || ''}
+                      alt={`${t('Photo by')} ${resolveDisplayName(submission.userName)}`}
+                      width={1200}
+                      height={1600}
+                      style={{ display: 'block', width: '100%', height: 'auto' }}
+                    />
+                  </a>
+                </WithPicture>
+              </PictureScope>
+            ))}
           </div>
         )}
       </Card>
+
+      {canManagePartner ? (
+        <PartnerUserAccessManager
+          partnerMongoId={id}
+          initialAssignments={partnerAccessAssignments.map((assignment) => ({
+            accessId: assignment.accessId,
+            partnerId: assignment.partnerId,
+            partnerName: assignment.partnerName,
+            userId: assignment.userId ?? null,
+            userEmail: assignment.userEmail,
+            userName: assignment.userName ?? null,
+            appKey: assignment.appKey,
+            role: assignment.role,
+            isActive: assignment.isActive,
+            createdAt: assignment.createdAt,
+            updatedAt: assignment.updatedAt,
+          }))}
+        />
+      ) : null}
+
+      <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
+        <Card>
+          <Title order={3}>{t('Partner Information')}</Title>
+          <Stack gap="md" mt="md">
+            {facts.map((fact) => (
+              <Stack key={fact.label} gap={4}>
+                <Text size="xs" fw={700} c="dimmed" tt="uppercase" style={{ letterSpacing: '0.08em' }}>{fact.label}</Text>
+                <div style={{ overflowWrap: 'anywhere' }}>{fact.value}</div>
+              </Stack>
+            ))}
+          </Stack>
+        </Card>
+
+        {/* The card of the design system (`AccessSummary`) with its badge in the language of the admin. */}
+        <Card withBorder radius="lg" padding="lg">
+          <Stack gap="sm">
+            <Group justify="space-between" align="center">
+              <Title order={4}>{t('Your access')}</Title>
+              <Badge color="teal" variant="light">{t('Allowed')}</Badge>
+            </Group>
+            <Group gap="xs">
+              <Badge variant="outline">{t(canManagePartner ? 'You manage every partner' : 'You manage this partner only')}</Badge>
+              <Badge variant="outline">{`${t('Events')}: ${t(eventsRoleLabel)}`}</Badge>
+            </Group>
+            <Text size="sm">{t('What you can do with this partner.')}</Text>
+          </Stack>
+        </Card>
+      </SimpleGrid>
+
+      <details>
+        <summary>{t('Who may do what')}</summary>
+        <div style={{ marginTop: '1rem' }}>
+          <AuthorizationMatrix compact title={t('Who may do what')} description="" />
+        </div>
+      </details>
+
+      {canManagePartner ? (
+        <Card>
+          <Title order={3} mb="md">{t('Delete this partner')}</Title>
+          <DeletePartnerButton partnerId={id} partnerName={partner.name} hasEvents={partnerEventCount > 0} eventCount={partnerEventCount} />
+        </Card>
+      ) : null}
     </Stack>
   );
 }

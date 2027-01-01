@@ -86,7 +86,7 @@ export default function AdminDashboardView({
                 style={{
                   alignItems: 'center',
                   background: 'var(--mantine-color-body)',
-                  border: '1px solid var(--mantine-color-gray-3)',
+                  border: '1px solid var(--mantine-color-default-border)',
                   borderRadius: 12,
                   color: 'inherit',
                   display: 'flex',
@@ -97,7 +97,7 @@ export default function AdminDashboardView({
                 }}
               >
                 <div style={{ display: 'grid', gap: 2, minWidth: 0 }}>
-                  <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{event.name}</strong>
+                  <strong style={{ overflowWrap: 'anywhere' }}>{event.name}</strong>
                   <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-xs)' }}>
                     {event.partnerName}
                   </span>

@@ -5,8 +5,9 @@ import { adminExperienceTemplateText } from './admin-experience-templates';
 import JOURNEY_UI_TRANSLATIONS from './admin-experience-template-translations.json';
 
 const LIVE_JOURNEY_COPY = [
-  'Live guest flow',
-  'Saving edits to this selected journey updates the live guest flow, including children that still follow it.',
+  'Live user flow',
+  'Saving edits to this selected journey updates the live user flow, including children that still follow it.',
+  'Saving edits to this selected journey updates the live user flow for this event.',
 ] as const;
 
 test('live journey impact warning is translated for every admin locale', () => {

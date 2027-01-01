@@ -14,6 +14,7 @@ import {
 } from '@/lib/partners/authorization';
 import { redirect } from 'next/navigation';
 import DeletedItemsPanel from '@/components/admin/DeletedItemsPanel';
+import EventListNumbers from '@/components/admin/EventListNumbers';
 import AdminListPageShell from '@/components/admin/AdminListPageShell';
 import ListPager from '@/components/admin/ListPager';
 import EventsInventoryList, { type SerializedEventRow } from '@/components/gds/EventsInventoryList';
@@ -195,20 +196,6 @@ export default async function EventsPage({
           ? { href: '/admin/events/new', label: 'Add Event Instance', iconKey: 'plus' }
           : undefined
       }
-      stats={
-        !dbError
-          ? [
-              { label: search || partnerFilter || partnerIdFilter ? 'Matching Events' : 'Event Instances', value: matchingEventCount, iconKey: 'calendarEvent' },
-              { label: 'Active Partners', value: partnerCount, iconKey: 'buildingStore' },
-              {
-                label: 'Assigned Frames',
-                value: assignedFrameCount,
-                iconKey: 'photoScan',
-              },
-            ]
-          : undefined
-      }
-      toolbarHint="Create new event instances from a partner workspace whenever possible so the inheritance context stays explicit."
       toolbarTrailing={{ href: '/admin/partners', label: 'Open Partners' }}
       search={{
         defaultValue: search,
@@ -223,6 +210,15 @@ export default async function EventsPage({
       toolbarFilters={toolbarFilters.length ? toolbarFilters : undefined}
       dbError={dbError}
     >
+      {!dbError ? (
+        <EventListNumbers
+          items={[
+            { label: search || partnerFilter || partnerIdFilter ? 'Matching Events' : 'Event Instances', value: matchingEventCount },
+            { label: 'Active Partners', value: partnerCount },
+            { label: 'Assigned Frames', value: assignedFrameCount },
+          ]}
+        />
+      ) : null}
       <EventsInventoryList events={eventRows} canCreate={canCreate} canManageEvents={canCreate} />
       {!dbError ? <ListPager basePath="/admin/events" query={pagerQuery} page={page} pages={pages} total={matchingEventCount} pageSize={EVENTS_PAGE_SIZE} /> : null}
       <DeletedItemsPanel kind="events" items={deletedRows} />

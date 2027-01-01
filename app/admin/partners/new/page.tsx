@@ -1,5 +1,7 @@
 'use client';
 
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 /**
  * Add New Partner Page
@@ -25,6 +27,8 @@ function getErrorMessage(error: unknown): string {
 
 export default function NewPartnerPage() {
   const router = useRouter();
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -67,51 +71,49 @@ export default function NewPartnerPage() {
 
   return (
     <EditorScaffold
-      eyebrow="Camera Core"
-      title="Add New Partner"
-      description="Create a new partner organization"
+      eyebrow={t("Camera Core")}
+      title={t("Add New Partner")}
+      description={t("Create a new partner organization")}
     >
 
-      {error ? (
-        <InlineAlert title="Error" message={error} severity="error" />
-      ) : null}
-
       <form onSubmit={handleSubmit}>
-        <AdminCrudForm title="Partner details" description="Create a new partner organization.">
-          <AdminFormSection title="Basic information">
+        <AdminCrudForm title={t("Partner details")} description={t("Create a new partner organization.")}>
+          <AdminFormSection title={t("Basic information")}>
             <AdminTextInput
               name="name"
-              label="Partner name"
+              label={t("Partner name")}
               value={name}
               onChange={setName}
               required
-              placeholder="e.g., AC Milan, Red Bull, Nike"
-              description="The name of the partner organization or brand."
+              placeholder={t("e.g., AC Milan, Red Bull, Nike")}
+              description={t("The name of the partner organization or brand.")}
             />
-            <AdminTextarea name="description" label="Description" value={description} onChange={setDescription} placeholder="Optional description..." />
+            <AdminTextarea name="description" label={t("Description")} value={description} onChange={setDescription} placeholder={t("Optional description...")} />
           </AdminFormSection>
 
-          <AdminFormSection title="Contact information">
-            <AdminTextInput name="contactName" label="Contact person" value={contactName} onChange={setContactName} placeholder="e.g., John Doe" />
-            <AdminTextInput name="contactEmail" label="Contact email" type="email" value={contactEmail} onChange={setContactEmail} placeholder="e.g., contact@partner.com" />
+          <AdminFormSection title={t("Contact information")}>
+            <AdminTextInput name="contactName" label={t("Contact person")} value={contactName} onChange={setContactName} placeholder={t("e.g., John Doe")} />
+            <AdminTextInput name="contactEmail" label={t("Contact email")} type="email" value={contactEmail} onChange={setContactEmail} placeholder={t("e.g., contact@partner.com")} />
           </AdminFormSection>
 
-          <AdminFormSection title="Status">
+          <AdminFormSection title={t("Status")}>
             <AdminCheckbox
               name="isActive"
-              label="Make partner active (visible and usable)"
-              description="Inactive partners will not be available for event creation"
+              label={t("Make partner active (visible and usable)")}
+              description={t("Inactive partners will not be available for event creation")}
               checked={isActive}
               onChange={setIsActive}
             />
           </AdminFormSection>
+
+          {error ? <InlineAlert title={t("Error")} message={t(error)} severity="error" /> : null}
 
           <div style={{ display: 'grid', gap: '0.75rem' }}>
             <SemanticButton action="partners:create" type="submit" loading={isSubmitting}>
               {isSubmitting ? 'Creating...' : 'Create Partner'}
             </SemanticButton>
             <SemanticButton action="partners:cancel-create" variant="secondary" onClick={() => router.back()}>
-              Cancel
+              {t("Cancel")}
             </SemanticButton>
           </div>
         </AdminCrudForm>

@@ -161,7 +161,7 @@ export default function PartnerImagesPage({ params }: { params: Promise<{ id: st
         <InlineAlert title="An image is missing" message={`${library.missing.length} image${library.missing.length === 1 ? '' : 's'} this partner had no longer exist${library.missing.length === 1 ? 's' : ''} in the library and ${library.missing.length === 1 ? 'is' : 'are'} not listed.`} severity="warning" />
       ) : null}
       {actionError ? <InlineAlert title="That did not work" message={actionError} severity="error" /> : null}
-      {!library.inheritanceEnabled ? <InlineAlert title="Legacy catalog" message="Enable inherited catalogs to use the global → partner → event sharing rules. Existing choices are kept during this transition." severity="info" /> : null}
+      {!library.inheritanceEnabled ? <InlineAlert title="Not connected to the shared library" message="Press the button to also get what is shared with this partner. Everything chosen here stays." severity="info" /> : null}
       {!library.inheritanceEnabled ? <EnablePartnerInheritance partnerId={partnerId} onSaved={reload} /> : null}
 
       <section style={SECTION}>

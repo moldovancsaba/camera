@@ -64,6 +64,8 @@ export interface CTAPageProps {
   pageId: string;
   onNext: (data: CTAPageData) => void;
   onBack?: () => void;
+  /** The photo is sent and this page has no way on of its own (`hasButton: false`): a quiet way to the next photo (finding U-04). */
+  onNextPhoto?: () => void;
   logoUrl?: string | null;
   brandColor?: string;
   brandBorderColor?: string;
@@ -79,6 +81,7 @@ export default function CTAPage({
   config,
   onNext,
   onBack,
+  onNextPhoto,
   logoUrl,
   brandColor = CAMERA_DEFAULT_CTA_BRAND_COLOR,
   buttonSize = DEFAULT_EVENT_BUTTON_SIZE,
@@ -91,6 +94,7 @@ export default function CTAPage({
   const title = own('approval.title', config.title);
   const buttonText = own('flow.next', config.buttonText);
   const hasButton = config.hasButton !== false;
+  const showNextPhoto = !hasButton && onNextPhoto !== undefined;
   // No address, no link: without this a page with no address but a photo id would link to "?submissionId=…".
   const urlToVisit = !config.checkboxText
     ? ''
@@ -179,7 +183,7 @@ export default function CTAPage({
             <h1 style={layout.showTexts ? { margin: 0, maxWidth: '100%', fontSize: 'clamp(1.25rem, 4vw, 3rem)', fontWeight: 800, lineHeight: 1.05, textTransform: 'uppercase' } : VISUALLY_HIDDEN}>{title}</h1>
             {layout.showTexts && config.description ? <p style={{ margin: 0, maxWidth: '48rem', fontSize: 'clamp(1rem, 2vw, 1.5rem)', fontStyle: 'italic', lineHeight: 1.25 }}>{config.description}</p> : null}
           </div>
-          {(layout.showVisitButton || layout.showContinueButton) ? (
+          {(layout.showVisitButton || layout.showContinueButton || showNextPhoto) ? (
             <div
               data-cta-picture-actions
               style={{ gridRow: 3, position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', width: '100%', padding: '0.75rem max(1rem, env(safe-area-inset-right, 0px)) max(0.75rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px))', background: `var(--event-bg, ${CAMERA_STAGE_BLACK})` }}>
@@ -191,6 +195,11 @@ export default function CTAPage({
               {layout.showContinueButton ? (
                 <PillButton variant={urlToVisit ? 'outline' : 'solid'} onClick={handleContinue} disabled={preview} fill={config.buttonColor} label={config.buttonTextColor} ring={config.buttonBorderColor} ariaLabel={buttonText} style={pictureActionButtonStyle}>
                   {buttonText}
+                </PillButton>
+              ) : null}
+              {showNextPhoto ? (
+                <PillButton variant="outline" onClick={onNextPhoto} fill={config.buttonColor} label={config.buttonTextColor} ring={config.buttonBorderColor} style={pictureActionButtonStyle}>
+                  {t('sharePage.takeAnotherPhotoButton')}
                 </PillButton>
               ) : null}
             </div>
@@ -227,7 +236,7 @@ export default function CTAPage({
         </Stack>
       ) : null}
 
-      <Group grow>
+      <Group grow data-stage-actions>
         {onBack && hasButton ? (
           <Button variant="light" size={buttonSize} onClick={onBack} aria-label={t('common.backAria')}>
             {t('common.back')}
@@ -242,6 +251,11 @@ export default function CTAPage({
             aria-label={buttonText}
           >
             {buttonText}
+          </Button>
+        ) : null}
+        {showNextPhoto ? (
+          <Button variant="light" onClick={onNextPhoto} size={buttonSize}>
+            {t('sharePage.takeAnotherPhotoButton')}
           </Button>
         ) : null}
       </Group>

@@ -140,11 +140,11 @@ export default function NewLogoPage() {
           </AdminFormSection>
 
           <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <SemanticButton action="logos:cancel-create" variant="secondary" onClick={() => router.push('/admin/logos')}>
-              Cancel
-            </SemanticButton>
             <SemanticButton action="logos:create" type="submit" loading={isUploading}>
               {isUploading ? 'Uploading…' : 'Upload Logo'}
+            </SemanticButton>
+            <SemanticButton action="logos:cancel-create" variant="secondary" onClick={() => router.push('/admin/logos')}>
+              Cancel
             </SemanticButton>
           </div>
         </AdminCrudForm>

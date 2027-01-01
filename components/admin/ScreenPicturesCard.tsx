@@ -7,6 +7,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/gds/PublicPrimitives';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import type { MessageValues } from '@/lib/i18n';
 import { InlineAlert } from '@sovereignsquad/gds-core/client';
 
 interface Status {
@@ -34,6 +37,8 @@ async function call<T>(init?: RequestInit): Promise<T> {
 }
 
 export default function ScreenPicturesCard() {
+  const language = useUiLanguage();
+  const t = (source: string, values?: MessageValues) => adminPageText(source, language, values);
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -77,23 +82,23 @@ export default function ScreenPicturesCard() {
     <section aria-labelledby="screen-pictures-title" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '0.75rem', marginBottom: '1rem', padding: '1rem 1.5rem' }}>
       <div>
         <h3 id="screen-pictures-title" style={{ margin: 0 }}>
-          Screen-sized pictures
+          {t('Screen-sized pictures')}
         </h3>
         <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', margin: '0.25rem 0 0' }}>
-          The giant screen is sent a lighter picture of each photo (at most 1920 px, WebP). New photos get one when they are approved. This makes them for the photos that already exist on events with a slideshow: it only adds a
-          picture next to each photo and never changes or deletes an original, and it can be repeated safely.
+          {t('The giant screen is sent a lighter picture of each photo (at most 1920 px, WebP). New photos get one when they are approved. This makes them for the photos that already exist on events with a slideshow: it only adds a picture next to each photo and never changes or deletes an original, and it can be repeated safely.')}
         </p>
       </div>
-      {error ? <InlineAlert title="Not done" message={error} severity="error" /> : null}
+      {error ? <InlineAlert title={t('Not done')} message={t(error)} severity="error" /> : null}
       {status ? (
         <span>
-          {status.remaining === 0 ? 'Every photo on the slideshow events has its screen picture.' : `${status.remaining} photo${status.remaining === 1 ? '' : 's'} on ${status.events} slideshow event${status.events === 1 ? '' : 's'} still use the full-size picture.`}
+          {status.remaining === 0 ? t('Every photo on the slideshow events has its screen picture.') : t('Photos that still use the full-size picture: {n}, on {events} with a slideshow.', { n: status.remaining, events: t(status.events === 1 ? '{n} event' : '{n} events', { n: status.events }) })}
         </span>
       ) : null}
       {totals.processed > 0 ? (
         <span style={{ fontSize: '0.875rem' }}>
-          {running ? 'Working: ' : 'Done: '}
-          {totals.processed} looked at, {totals.made} new pictures made, {totals.reused} already small enough, {totals.failed} could not be made. {totals.before > 0 ? `${mb(totals.before)} became ${mb(totals.after)}.` : ''}
+          {t(running ? 'Working' : 'Done')}:{' '}
+          {t('{n} looked at, {made} new pictures made, {small} already small enough, {failed} could not be made.', { n: totals.processed, made: totals.made, small: totals.reused, failed: totals.failed })}{' '}
+          {totals.before > 0 ? t('{before} became {after}.', { before: mb(totals.before), after: mb(totals.after) }) : ''}
         </span>
       ) : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>

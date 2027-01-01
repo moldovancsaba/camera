@@ -10,12 +10,13 @@
  * `/api/annotation-vocabulary`, which checks it again. The page gives the list as the server loaded it (`initial`); the editor never reads the database.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { GdsInline, GdsSegmentedControl, GdsStack, InlineAlert, LabelTag, MetadataText, SectionPanel, VisuallyHidden } from '@sovereignsquad/gds-core/client';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
+import { useLeaveQuestion } from '@/components/admin/useLeaveQuestion';
 import { notifyAdminError, notifyAdminSuccess } from '@/components/admin/notify';
-import { GROUPS, MAX_LABEL_LENGTH, VOCAB_GROUPS, counterKey, resolveOver, type EditableLevel, type GroupInfo, type StoredOption, type VocabGroup, type VocabOption } from '@/lib/photo-vetting/vocabulary';
+import { GROUPS, MAX_LABEL_LENGTH, VOCAB_GROUPS, resolveOver, type EditableLevel, type GroupInfo, type StoredOption, type VocabGroup, type VocabOption } from '@/lib/photo-vetting/vocabulary';
 import { addCustom, deleteCustom, isAddedHere, isDeletedHere, moveOption, overridesAbove, resetOption, setHidden, setLabel, sourceOf, type EditContext, type EditResult } from '@/lib/photo-vetting/vocabulary-edit';
 import type { LevelView } from '@/lib/photo-vetting/vocabulary-level';
 
@@ -61,16 +62,7 @@ export default function AnnotationVocabularyEditor({ level, id, initial }: Annot
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.stored.options);
   const hasErrors = Object.keys(rowErrors).length > 0;
 
-  // An unsaved change is not lost by closing the tab by accident.
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  useLeaveQuestion(dirty);
 
   const apply = (result: EditResult, group: VocabGroup): boolean => {
     setGroupProblems((current) => ({ ...current, [group]: result.ok ? undefined : result.reason }));
@@ -143,8 +135,8 @@ export default function AnnotationVocabularyEditor({ level, id, initial }: Annot
   return (
     <GdsStack gap="lg">
       <MetadataText>
-        {INTRO[level]} Nothing is copied: this level stores only what you change. Each option has a key that never changes (it is what is saved with a photo and what the analytics counters are named from), so a photo
-        already marked with an option keeps its meaning. Delete hides an option you added; it can be restored.
+        {INTRO[level]} Only what you change is stored here. A photo already marked with an option keeps its meaning when you change the words.
+        Delete hides an option you added; it can be restored.
       </MetadataText>
       {actionBar}
 
@@ -180,7 +172,6 @@ export default function AnnotationVocabularyEditor({ level, id, initial }: Annot
                         <GdsInline gap="xs" align="center">
                           <LabelTag tone={source === 'Standard' ? 'neutral' : added ? 'success' : 'info'} label={source} />
                           {option.active ? null : <LabelTag tone="warning" label="Hidden" />}
-                          <MetadataText>{counterKey(option.group, option.key)}</MetadataText>
                         </GdsInline>
                       </div>
                       <GdsInline gap="sm" align="center">
@@ -255,7 +246,6 @@ export default function AnnotationVocabularyEditor({ level, id, initial }: Annot
                             <strong>{option.label}</strong>
                             <GdsInline gap="xs" align="center">
                               <LabelTag tone="warning" label="Deleted" />
-                              <MetadataText>{counterKey(option.group, option.key)}</MetadataText>
                             </GdsInline>
                           </div>
                           <SemanticButton action="annotation-words:restore" variant="secondary" size="xs" aria-label={`Restore ${option.label}`} disabled={busy} onClick={() => apply(setHidden(ctx, draft, group, option.key, false), group)}>

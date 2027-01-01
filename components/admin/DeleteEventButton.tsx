@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SemanticButton, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { notifyAdminError } from '@/components/admin/notify';
 
 interface DeleteEventButtonProps {
@@ -54,6 +55,7 @@ export default function DeleteEventButton({ eventId, eventName }: DeleteEventBut
   return (
     <SemanticButton
       action="delete"
+      variant="danger"
       disabled={isDeleting}
       loading={isDeleting}
       onClick={() => void confirmDelete()}

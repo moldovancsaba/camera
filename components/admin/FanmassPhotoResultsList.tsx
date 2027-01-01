@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { ListingCard, type ListingMetadataRow } from '@sovereignsquad/gds-core/client';
+import EventPicture from '@/components/admin/EventPicture';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import type { FanmassEventPhoto, FanmassQueueStatus } from '@/lib/fanmass/photo-results';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
@@ -110,10 +110,8 @@ export default function FanmassPhotoResultsList({ eventId, items }: { eventId: s
         return (
           <ListingCard
             key={item.id}
-            title={`${t('Photo')} ${item.submissionId}`}
-            image={item.photoUrl
-              ? <Image src={item.photoUrl} alt={t('Original event photo')} width={800} height={600} unoptimized style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />
-              : <div style={{ aspectRatio: '4 / 3', display: 'grid', placeItems: 'center', color: 'var(--mantine-color-dimmed)' }}>{t('Photo unavailable')}</div>}
+            title={`${t('Photo')} · ${formatDateTime(item.createdAt, language)}`}
+            image={<EventPicture src={item.photoUrl} alt={t('Original event photo')} width={800} height={600} style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />}
             metadata={metadata}
             actions={[
               <Link key="review" href={`/admin/events/${eventId}/analysis/fanmass/review?photo=${encodeURIComponent(item.id)}`} style={{ textDecoration: 'none' }}>

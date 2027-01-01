@@ -6,6 +6,7 @@
  * GET and POST /api/admin/activity-log.
  */
 
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/gds/PublicPrimitives';
 import { InlineAlert } from '@sovereignsquad/gds-core/client';
@@ -31,7 +32,7 @@ async function call<T>(init?: RequestInit): Promise<T> {
   return body.data;
 }
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'never');
+const when = (iso: string | null) => (iso ? formatAdminDateTime(iso) : 'never');
 
 export default function ActivityLogCard() {
   const [status, setStatus] = useState<Status | null>(null);

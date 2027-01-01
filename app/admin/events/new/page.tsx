@@ -25,6 +25,7 @@ import PartnerSearchDropdown from '@/components/admin/PartnerSearchDropdown';
 import { defaultGoShortOrigin } from '@/lib/site-hosts';
 import { FormSection } from '@sovereignsquad/gds-admin/client';
 import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import EventFormProblem, { eventProblem, type EventProblem } from '@/components/admin/EventFormProblem';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import MediaCard from '@/components/media/MediaPreviewCard';
 import {
@@ -59,7 +60,8 @@ export default function NewEventPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingPartners, setIsLoadingPartners] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<EventProblem | null>(null);
   const [partners, setPartners] = useState<PartnerOption[]>([]);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string | null>(preselectedPartnerId);
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -94,7 +96,7 @@ export default function NewEventPage() {
         setPartners(all);
         setIsLoadingPartners(false);
       } catch (err: unknown) {
-        setError(getErrorMessage(err));
+        setLoadError(getErrorMessage(err));
         setIsLoadingPartners(false);
       }
     };
@@ -115,8 +117,12 @@ export default function NewEventPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!selectedPartnerId) {
+      setProblem({ message: 'Choose a partner.', field: 'partnerId' });
+      return;
+    }
     setIsSubmitting(true);
-    setError(null);
+    setProblem(null);
 
     const formData = new FormData(e.currentTarget);
 
@@ -150,7 +156,7 @@ export default function NewEventPage() {
           throw new Error('Upload finished without an image URL');
         }
       } catch (err: unknown) {
-        setError(`Failed to upload logo: ${getErrorMessage(err)}`);
+        setProblem(eventProblem(`Failed to upload logo: ${getErrorMessage(err)}`));
         setIsSubmitting(false);
         setIsUploadingLogo(false);
         return;
@@ -197,7 +203,7 @@ export default function NewEventPage() {
       router.push(`/admin/events/${event._id}`);
       router.refresh();
     } catch (err: unknown) {
-      setError(getErrorMessage(err));
+      setProblem(eventProblem(getErrorMessage(err)));
       setIsSubmitting(false);
     }
   };
@@ -209,8 +215,8 @@ export default function NewEventPage() {
   return (
     <EditorScaffold
       eyebrow="Events"
-      title="Create Event App Instance"
-      description="Create a new event runtime for a partner using shared Camera Core resources and partner defaults."
+      title="Create event"
+      description="Create a new event for a partner. It starts with the partner's frames, logos and settings."
       breadcrumbs={
         <Breadcrumbs>
           <Anchor component={Link} href="/admin/events" size="sm">
@@ -221,13 +227,13 @@ export default function NewEventPage() {
       }
     >
 
-      {error ? (
-        <InlineAlert title="Error" message={error} severity="error" />
+      {loadError ? (
+        <InlineAlert title="Error" message={loadError} severity="error" />
       ) : null}
 
       <form onSubmit={handleSubmit}>
         <Stack gap="lg">
-          <FormSection title="Partner" description="The partner workspace this event app instance belongs to.">
+          <FormSection title="Partner" description="The partner this event belongs to.">
             {partners.length === 0 ? (
               <InlineAlert title="No active partners found" message={
                 <>
@@ -239,20 +245,29 @@ export default function NewEventPage() {
                 </>
               } severity="warning" />
             ) : (
-              <PartnerSearchDropdown
-                partners={partners}
-                selectedPartnerId={selectedPartnerId}
-                onSelect={(partnerId) => setSelectedPartnerId(partnerId)}
-                required
-              />
+              <div
+                data-field="partnerId"
+                style={problem?.field === 'partnerId' ? { borderRadius: '0.625rem', outline: '2px solid var(--mantine-color-error)', outlineOffset: 2 } : undefined}
+              >
+                <PartnerSearchDropdown
+                  partners={partners}
+                  selectedPartnerId={selectedPartnerId}
+                  onSelect={(partnerId) => {
+                    setSelectedPartnerId(partnerId);
+                    setProblem((current) => (current?.field === 'partnerId' ? null : current));
+                  }}
+                  required
+                />
+              </div>
             )}
+            {problem?.field === 'partnerId' ? <Text size="sm" c="red">{problem.message}</Text> : null}
           </FormSection>
 
           <FormSection
             title="Event details"
-            description="Configure the base instance. Frames, logos, landing pages, and slideshows can be set up after creation."
+            description="The basic facts of the event. Frames, logos, landing pages, and slideshows can be set up after creation."
           >
-            <TextInput name="name" label="Event name" required placeholder="e.g., Serie A - AC Milan x AS Roma" />
+            <TextInput name="name" label="Event name" required error={problem?.field === 'name' ? problem.message : undefined} placeholder="e.g., Serie A - AC Milan x AS Roma" />
             <Textarea name="description" label="Description" rows={3} placeholder="Optional event description…" />
             <Grid>
               <Grid.Col span={{ base: 12, md: 6 }}>
@@ -265,6 +280,7 @@ export default function NewEventPage() {
             <TextInput
               name="shortUrlSlug"
               label="URL slug (optional)"
+              error={problem?.field === 'shortUrlSlug' ? problem.message : undefined}
               description={`When set, ${defaultGoShortOrigin()}/your-slug redirects to this event’s capture page after save.`}
               styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
               placeholder="e.g. selfie"
@@ -281,7 +297,7 @@ export default function NewEventPage() {
               onChange={(value) => setButtonSize((value as EventButtonSize) || DEFAULT_EVENT_BUTTON_SIZE)}
             />
 
-            <Text size="sm">After creating the event, edit its full-screen loading message under Texts by searching for “capture.loading”.</Text>
+            <Text size="sm">After creating the event, you can change the message people see while the camera page loads on the Texts page of the event.</Text>
 
             {logoPreview ? (
               <MediaCard
@@ -337,6 +353,7 @@ export default function NewEventPage() {
             </Text>
           </FormSection>
 
+          <EventFormProblem problem={problem} />
           <Group>
             <Button
               type="submit"

@@ -9,6 +9,7 @@
  * images, which takes a few seconds, so the actions show that they are busy.
  */
 
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { Button, Text, TextInput } from '@/components/gds/PublicPrimitives';
@@ -382,7 +383,7 @@ export default function GeneratedFramePanel({
           Frame messages and graphics
         </h3>
         <p style={{ ...muted, margin: '0.5rem 0 0' }}>
-          Choose which assigned frame graphics carry each event message. Their compositions can be used in the guest flow and when adding frames to gallery uploads. The generated default is a separate optional fallback.
+          Choose which assigned frame graphics carry each event message. Their compositions can be used in the user journey and when adding frames to gallery uploads. The generated default is a separate optional fallback.
         </p>
       </div>
 
@@ -457,7 +458,7 @@ export default function GeneratedFramePanel({
               <dt>Source</dt>
               <dd style={{ margin: 0 }}>
                 {context.source === 'messmass' ? 'messmass' : 'camera’s own data (no messmass data yet)'}, taken{' '}
-                <time dateTime={context.fetchedAt}>{new Date(context.fetchedAt).toLocaleString()}</time>
+                <time dateTime={context.fetchedAt}>{formatAdminDateTime(context.fetchedAt)}</time>
               </dd>
               <dt>Event</dt>
               <dd style={{ margin: 0 }}>{context.event.name}</dd>
@@ -540,7 +541,7 @@ export default function GeneratedFramePanel({
               {carriers.length > 0
                 ? loaded.generatedFrameEnabled
                 ? 'Select one or more assigned frame graphics for each message. A message without a selected graphic uses the generated default layout.'
-                : 'Select one or more assigned frame graphics for each message. These compositions are available in the guest flow and gallery upload while the generated default stays off.'
+                : 'Select one or more assigned frame graphics for each message. These compositions are available in the user journey and gallery upload while the generated default stays off.'
               : 'To write messages on your own frames, assign or upload a frame below and give it a message area (Message area on its card): a text-free frame that carries the messages of this event.'}
           </p>
           <ol style={{ display: 'grid', gap: '0.75rem', listStyle: 'none', margin: 0, padding: 0 }}>

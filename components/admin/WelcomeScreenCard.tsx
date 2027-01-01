@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { InlineAlert } from '@sovereignsquad/gds-core/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import SampleSelfiePanel from '@/components/admin/SampleSelfiePanel';
+import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
 
 interface PhotoView {
   id: string;
@@ -101,7 +102,7 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
           <strong>Welcome page screen</strong>
           <p style={{ color: 'var(--mantine-color-dimmed)', margin: '0.25rem 0 0.75rem' }}>
             {screen
-              ? `Drawn from the default slideshow on ${new Date(screen.generatedAt).toLocaleDateString()}. It is drawn again every time the default slideshow is saved or you change what shows in the photo window.`
+              ? `Drawn from the default slideshow on ${formatAdminDate(screen.generatedAt)}. It is drawn again every time the default slideshow is saved or you change what shows in the photo window.`
               : 'The picture of the giant screen the welcome page shows, drawn from the default slideshow. Not drawn yet; it is drawn when you save the default slideshow or press Draw it.'}
           </p>
           <SemanticButton action="slideshows:draw-welcome-screen" variant="secondary" size="xs" loading={busy} disabled={busy} onClick={() => void act({})}>

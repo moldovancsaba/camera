@@ -18,6 +18,7 @@ const ALLOWED: Record<string, string> = {
   'app/api/admin/image-safety/route.ts': 'admin API (global admins only): the Image safety card; a comment names the field, the answers carry counts, ids and public addresses, never a delete link or the private file address',
   'app/api/admin/events/[id]/export/images/route.ts': 'manager-only event export: reads provider-copy metadata only to resolve selected originals after authentication, partner-event access, and current gallery eligibility checks; delete links and private copy metadata are never returned',
   'lib/storage/image-safety.ts': 'reads the copies to count and to make the missing ones (admin API only); its answers name the private crop by photo id, never by address',
+  'lib/storage/serving-move.ts': 'server-only job: records the old ImgBB address as the backup copy when the served address moves to our store; returns counts only',
   'lib/photo-vetting/review.ts': 'names the dependency that records the copies after an approval; reads no copy',
   'lib/fanmass/photo-results.ts': 'admin-only, event-manager-authorized Fanmass review page uses the verified photo URL to display the image; no public route or API returns image-copy metadata or delete links',
   'lib/submissions/delete-files.ts': 'reads the addresses and delete links only to delete the files with the submission; returns counts and public ImgBB addresses, never a delete link',

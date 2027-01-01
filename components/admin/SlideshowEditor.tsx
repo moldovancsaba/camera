@@ -326,28 +326,28 @@ export default function SlideshowEditor({
             </SimpleGrid>
 
             <SimpleGrid cols={{ base: 1, xl: 2 }} spacing="lg">
-              <Field label="Slide duration (ms)">
+              <Field label="Seconds per photo">
                 <NumberInput
-                  min={1000}
-                  max={600000}
-                  step={100}
-                  value={transitionDurationMs}
+                  min={1}
+                  max={600}
+                  step={0.5}
+                  value={transitionDurationMs / 1000}
                   onChange={(value) =>
                     setTransitionDurationMs(
-                      Math.max(1000, Math.min(600000, numberValue(value, 5000)))
+                      Math.max(1000, Math.min(600000, Math.round(numberValue(value, 5) * 1000)))
                     )
                   }
                 />
               </Field>
-              <Field label="Fade duration (ms)">
+              <Field label="Seconds of fade between photos">
                 <NumberInput
                   min={0}
-                  max={60000}
-                  step={50}
-                  value={fadeDurationMs}
+                  max={60}
+                  step={0.1}
+                  value={fadeDurationMs / 1000}
                   onChange={(value) =>
                     setFadeDurationMs(
-                      Math.max(0, Math.min(60000, numberValue(value, 0)))
+                      Math.max(0, Math.min(60000, Math.round(numberValue(value, 0) * 1000)))
                     )
                   }
                 />

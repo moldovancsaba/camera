@@ -14,7 +14,7 @@ import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { Radio } from '@/components/gds/PublicPrimitives';
 import { AdminModal } from '@sovereignsquad/gds-admin/client';
 import { frameInBatches, frameOutcome } from '@/lib/gallery/frame-batches';
-import Image from 'next/image';
+import EventPicture from '@/components/admin/EventPicture';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { InlineAlert, ListingCard, StateBlock, type ListingMetadataRow } from '@sovereignsquad/gds-core/client';
@@ -23,6 +23,7 @@ import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminOperationText } from '@/lib/i18n/admin-operations';
 import { imageExportText } from '@/lib/i18n/image-exports';
 import { DRAG_THRESHOLD_PX, boxBetween, dragSelection, extendSelection, idsInBox, toggleId, type Box } from '@/lib/gallery/selection';
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 
 interface SlideshowPlayInfo {
   count: number;
@@ -91,20 +92,6 @@ function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 function isLikelyEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
@@ -124,7 +111,7 @@ function getDisplayName(submission: SubmissionRecord): string {
     return userName;
   }
   if (userInfoName || !userName || isLegacyGuestName(userName)) {
-    return 'Guest';
+    return 'User';
   }
   return userName;
 }
@@ -327,7 +314,7 @@ export default function EventGallery({
       const answer = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(typeof answer.error === 'string' ? answer.error : typeof answer.message === 'string' ? answer.message : `The server answered ${response.status}`);
       handleRemoveSuccess([submissionId]);
-      setReturnNotice(answer.data?.email === 'sent' ? 'The photo is back in vetting. The guest has been emailed.' : answer.data?.email === 'failed' ? 'The photo is back in vetting, but the guest email could not be sent.' : 'The photo is back in vetting. No email was sent.');
+      setReturnNotice(answer.data?.email === 'sent' ? 'The photo is back in vetting. The user has been emailed.' : answer.data?.email === 'failed' ? 'The photo is back in vetting, but the e-mail to the user could not be sent.' : 'The photo is back in vetting. No email was sent.');
     } catch (error) {
       setRemoveState((current) => ({ ...current, busyIds: [], error: error instanceof Error ? error.message : 'The photo could not be returned to vetting.' }));
     }
@@ -469,7 +456,7 @@ export default function EventGallery({
         <StateBlock
           variant="empty"
           title="No photos to show"
-          description="Photos appear here when an image is available and guest consent and event vetting requirements are met. Upload an image above or open the public capture page for guests."
+          description="Photos appear here when an image is available and the user's consent and the vetting of the event allow it. Upload an image above or open the public capture page."
           action={
             <Link href={`/capture/${eventId}`} style={{ textDecoration: 'none' }}>
               <SemanticButton action="event-gallery:start-capturing">Start Capturing</SemanticButton>
@@ -663,7 +650,7 @@ export default function EventGallery({
           const frameActionLabel = `${translate('Choose or change frame')} — ${translate('Photo of')} ${displayName}`;
 
           const metadata: ListingMetadataRow[] = [
-            { id: 'captured', label: 'Captured', value: formatDateTime(submission.createdAt), tone: 'muted' },
+            { id: 'captured', label: 'Captured', value: formatAdminDateTime(submission.createdAt), tone: 'muted' },
           ];
           if (typeof submission.playCount === 'number' && submission.playCount > 0) {
             metadata.push({ id: 'plays', label: 'Played', value: `${submission.playCount} times`, tone: 'muted' });
@@ -783,12 +770,11 @@ export default function EventGallery({
                       }
                     }}
                   >
-                    <Image
-                      src={submission.previewImageUrl || submission.imageUrl || submission.finalImageUrl || 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}
+                    <EventPicture
+                      src={submission.previewImageUrl || submission.imageUrl || submission.finalImageUrl}
                       alt={`Photo of ${displayName}`}
                       width={800}
                       height={800}
-                      unoptimized
                       style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }}
                     />
                   </a>
@@ -817,7 +803,7 @@ export default function EventGallery({
               {frameOptions.map((option) => (
                 <div key={option.key} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.75rem', padding: '0.75rem' }}>
                   <Radio value={option.key} label={frameOptionLabel(option.label)} disabled={frameState.busy} />
-                  <Image src={option.imageUrl} alt={`${frameOptionLabel(option.label)} preview`} width={240} height={160} unoptimized style={{ display: 'block', height: 120, marginTop: '0.5rem', objectFit: 'contain', width: '100%' }} />
+                  <EventPicture src={option.imageUrl} alt={`${frameOptionLabel(option.label)} preview`} width={240} height={160} missingText="No picture" style={{ display: 'block', height: 120, marginTop: '0.5rem', objectFit: 'contain', width: '100%' }} />
                 </div>
               ))}
             </div>

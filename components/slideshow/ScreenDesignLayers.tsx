@@ -104,8 +104,16 @@ export default function ScreenDesignLayers({ design }: { design: ResolvedScreenD
       ) : null}
       {fontFace ? <style>{fontFace}</style> : null}
       {design.overlayImageUrl && design.overlayVisible !== false ? (
+        // A design picture that will not load is not drawn at all, never as a broken picture.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={design.overlayImageUrl} alt="" className="pointer-events-none absolute inset-0 z-[3] h-full w-full" data-screen-overlay />
+        <img
+          key={design.overlayImageUrl}
+          src={design.overlayImageUrl}
+          alt=""
+          className="pointer-events-none absolute inset-0 z-[3] h-full w-full"
+          data-screen-overlay
+          onError={(event) => { event.currentTarget.style.visibility = 'hidden'; }}
+        />
       ) : null}
       {design.qr && design.qr.visible !== false && design.qrSvg ? (
         <div

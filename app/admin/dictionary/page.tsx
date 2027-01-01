@@ -22,10 +22,10 @@ export default function DictionaryPage() {
       <WorkspaceHeader
         eyebrow="Blocks"
         title="Global Dictionary"
-        description="Global fallback guest wording and the QR text library. Partners and events can override inherited wording; text written directly on a journey page takes priority."
+        description="The texts users see everywhere, and the texts beside the QR code. A partner or an event can write its own; a text written on a journey page always wins."
       />
       <p style={{ margin: 0, color: 'var(--mantine-color-dimmed)' }}>
-        Use the journey editor to change page order or custom page content. This dictionary sets shared fallback labels and QR text.
+        To change the order of the pages or a text written on a page, open the journey.
         {' '}<Link href="/admin/settings/experience">Open Global User Journey</Link>
       </p>
       <TextLevelEditor own={data.texts} inherited={[]} busy={saving} error={saveError} saved={saved} onSave={save} />

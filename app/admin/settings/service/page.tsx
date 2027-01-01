@@ -15,7 +15,7 @@ export default async function ServicePage() {
     <AdminListPageShell
       eyebrow="Settings"
       title="Service"
-      description="Maintenance tools, health checks, and controlled backfills. These operations can affect many events or stored images; review each dry run and confirmation before running it."
+      description="Tools that repair or update many events or pictures at once. Count first, read the result, and only then run it."
       dbError={null}
     >
       <ServiceTools />

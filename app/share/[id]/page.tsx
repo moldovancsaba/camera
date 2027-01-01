@@ -8,7 +8,6 @@ import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { ObjectId } from 'mongodb';
 import type { Db } from 'mongodb';
-import Image from 'next/image';
 import { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -19,7 +18,8 @@ import UiLanguageProvider from '@/components/i18n/UiLanguageProvider';
 import { loadEventTheme } from '@/lib/theme/load';
 import type { EventTheme } from '@/lib/theme/event-theme';
 import PublicShell from '@/components/public/PublicPageShell';
-import { Button, SimpleGrid, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
+import { PictureScope, SafePicture, WithPicture } from '@/components/public/SafePicture';
+import { Button, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
 import {
   normalizeEventSharePageSettings,
   sharePageText,
@@ -41,11 +41,6 @@ interface Props {
 interface ShareSubmission {
   id?: string;
   imageUrl?: string;
-  userName?: string;
-  userInfo?: {
-    name?: string | null;
-    email?: string | null;
-  } | null;
   createdAt?: string;
   metadata?: {
     finalWidth?: number;
@@ -151,26 +146,6 @@ function readString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function isLikelyEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
-function isLegacyGuestName(value: string): boolean {
-  return value.trim().toLowerCase() === 'event guest';
-}
-
-function resolveDisplayName(userName: string | null, userInfoName: string | null, language: UiLanguage, texts?: TextOverrides | null): string {
-  const normalizedUserInfoName = userInfoName?.trim();
-  if (normalizedUserInfoName && !isLikelyEmail(normalizedUserInfoName) && !isLegacyGuestName(normalizedUserInfoName)) {
-    return normalizedUserInfoName;
-  }
-  const normalizedUserName = userName?.trim();
-  if (normalizedUserName && !isLikelyEmail(normalizedUserName) && !isLegacyGuestName(normalizedUserName)) {
-    return normalizedUserName;
-  }
-  return translate(language, 'sharePage.guest', undefined, texts);
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const { id } = await params;
@@ -203,25 +178,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
     const event = await resolveEventForSubmission(db, submission);
     const language = event?.language ?? DEFAULT_UI_LANGUAGE;
-    const eventLabel = event?.name ?? translate(language, 'sharePage.sharedPhoto', undefined, event?.texts);
-    const displayName = resolveDisplayName(
-      readString(submission.userName),
-      readString(submission.userInfo?.name),
-      language,
-      event?.texts
-    );
-    const photoOf = translate(language, 'sharePage.meta.photoOf', { name: displayName }, event?.texts);
-    const from = translate(language, 'sharePage.meta.from', { event: eventLabel }, event?.texts);
+    // The title is about the event, never the person: everyone who gets the link sees it (the tab, the link preview).
+    const title = event
+      ? translate(language, 'sharePage.meta.description', { event: event.name }, event.texts)
+      : translate(language, 'sharePage.sharedPhoto');
+    const description = translate(language, 'meta.app.description', undefined, event?.texts);
     const submissionImageUrl = readString(submission.imageUrl);
     const openGraph: NonNullable<Metadata['openGraph']> = {
-      title: photoOf,
-      description: from,
+      title,
+      description,
       type: 'website',
     };
     const twitter: NonNullable<Metadata['twitter']> = {
       card: submissionImageUrl ? 'summary_large_image' : 'summary',
-      title: photoOf,
-      description: from,
+      title,
+      description,
     };
 
     if (submissionImageUrl) {
@@ -230,15 +201,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
           url: submissionImageUrl,
           width: 1200,
           height: 1200,
-          alt: photoOf,
+          alt: title,
         },
       ];
       twitter.images = [submissionImageUrl];
     }
 
     return {
-      title: translate(language, 'sharePage.meta.title', { name: displayName, event: eventLabel }, event?.texts),
-      description: translate(language, 'sharePage.meta.description', { event: eventLabel }, event?.texts),
+      title,
+      description,
       openGraph,
       twitter,
     };
@@ -264,14 +235,6 @@ export default async function SharePage({ params }: Props) {
       submission = {
         id: doc._id.toString(),
         imageUrl: readString(doc.imageUrl) ?? undefined,
-        userName: typeof doc.userName === 'string' ? doc.userName : undefined,
-        userInfo:
-          doc.userInfo && typeof doc.userInfo === 'object'
-            ? {
-                name: readString((doc.userInfo as { name?: unknown }).name),
-                email: readString((doc.userInfo as { email?: unknown }).email),
-              }
-            : undefined,
         createdAt: typeof doc.createdAt === 'string' ? doc.createdAt : undefined,
         metadata:
           doc.metadata && typeof doc.metadata === 'object'
@@ -351,6 +314,9 @@ export default async function SharePage({ params }: Props) {
   const createYourOwnHref = event?.mongoId ? `/capture/${event.mongoId}` : null;
   const showCreateYourOwn = Boolean(sharePageSettings.showCreateYourOwnButton && createYourOwnHref);
 
+  const photoRatio =
+    submission.metadata?.finalWidth && submission.metadata?.finalHeight ? submission.metadata.finalWidth / submission.metadata.finalHeight : 1;
+
   const headline = event?.name ?? translate(language, 'sharePage.sharedPhoto', undefined, texts);
   return (
     <ThemedPage theme={event?.theme ?? null} language={language} texts={texts}>
@@ -362,58 +328,51 @@ export default async function SharePage({ params }: Props) {
           </Title>
         </Stack>
 
-        <div>
-          <div
-            style={{
-              position: 'relative',
-              borderRadius: 12,
-              overflow: 'hidden',
-              marginBottom: 16,
-              marginInline: 'auto',
-              aspectRatio:
-                submission.metadata?.finalWidth && submission.metadata?.finalHeight
-                  ? `${submission.metadata.finalWidth} / ${submission.metadata.finalHeight}`
-                  : '1',
-              maxWidth: '100%',
-            }}
-          >
-            <Image
-              src={photoUrl}
-              alt={photoLabel}
-              fill
-              className="object-contain"
-              unoptimized
-            />
-          </div>
-
-          <Text size="sm" c="dimmed" ta="right" mb="lg">
-            {submission.createdAt ? formatDateTime(submission.createdAt, language) : ''}
-          </Text>
-
-          {/* The two buttons sit one under the other on a phone: side by side, half a phone wide, the themed capitals of "Download" and of a
-              Hungarian label were clipped (camera#352). Side by side again from the small breakpoint up; a single button is always full width. */}
-          <SimpleGrid cols={{ base: 1, xs: showCreateYourOwn ? 2 : 1 }} spacing="md">
-            {downloadableImageHref ? (
-              <Button
-                component="a"
-                href={downloadableImageHref}
-                download
-                size="lg"
+        <PictureScope>
+          <div>
+            <WithPicture fallback={<Text ta="center" mb="lg">{translate(language, 'sharePage.pictureMissing', undefined, texts)}</Text>}>
+              {/* As wide as the page, but never higher than 60 % of the screen, so the buttons under it are in view. */}
+              <div
+                style={{
+                  position: 'relative',
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  marginBottom: 16,
+                  marginInline: 'auto',
+                  aspectRatio: String(photoRatio),
+                  width: `min(100%, calc(60svh * ${photoRatio}))`,
+                }}
               >
-                {sharePageText(sharePageSettings, 'downloadButton', language, texts)}
-              </Button>
-            ) : (
-              <Button size="lg" disabled>
-                {sharePageText(sharePageSettings, 'downloadButton', language, texts)}
-              </Button>
-            )}
-            {showCreateYourOwn && createYourOwnHref ? (
-              <Button component="a" href={createYourOwnHref} variant="default" size="lg">
-                {sharePageText(sharePageSettings, 'createYourOwnButton', language, texts)}
-              </Button>
-            ) : null}
-          </SimpleGrid>
-        </div>
+                <SafePicture src={photoUrl} alt={photoLabel} fill className="object-contain" />
+              </div>
+
+              <Text size="sm" c="dimmed" ta="center" mb="lg">
+                {submission.createdAt ? formatDateTime(submission.createdAt, language) : ''}
+              </Text>
+            </WithPicture>
+
+            {/* One under the other on a phone: side by side, half a phone wide, the themed capitals of "Download" and of a Hungarian label were
+                clipped (camera#352). Side by side where both fit; a single button (also when the photo cannot be shown) is full width. */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+              <WithPicture>
+                {downloadableImageHref ? (
+                  <Button component="a" href={downloadableImageHref} download size="lg" style={{ flex: '1 1 15rem' }}>
+                    {sharePageText(sharePageSettings, 'downloadButton', language, texts)}
+                  </Button>
+                ) : (
+                  <Button size="lg" disabled style={{ flex: '1 1 15rem' }}>
+                    {sharePageText(sharePageSettings, 'downloadButton', language, texts)}
+                  </Button>
+                )}
+              </WithPicture>
+              {showCreateYourOwn && createYourOwnHref ? (
+                <Button component="a" href={createYourOwnHref} variant="default" size="lg" style={{ flex: '1 1 15rem' }}>
+                  {sharePageText(sharePageSettings, 'createYourOwnButton', language, texts)}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </PictureScope>
       </Stack>
     </PublicShell>
     </ThemedPage>

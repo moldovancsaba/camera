@@ -7,9 +7,11 @@ import { getSession } from '@/lib/auth/session';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { isGlobalAdminSession } from '@/lib/partners/authorization';
 import { redirect } from 'next/navigation';
+import { pageNumber } from '@/lib/partners/list';
+import ListPager from '@/components/admin/ListPager';
 import AdminListPageShell from '@/components/admin/AdminListPageShell';
 import SubmissionsInventoryList, { type SerializedSubmissionRow } from '@/components/gds/SubmissionsInventoryList';
-import { mongoIdString } from '@/lib/gds/serialize-admin-rows';
+import { formatAdminDateTime, mongoIdString } from '@/lib/gds/serialize-admin-rows';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 
 export const dynamic = 'force-dynamic';
@@ -42,19 +44,8 @@ interface EventRef {
   name: string;
 }
 
-function formatDateTime(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return '';
-  }
-  return date.toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
+/** A phone shows one photo under the other: 100 of them were a page of 60,000 pixels. */
+const SUBMISSIONS_PAGE_SIZE = 24;
 
 function meaningfulIdentityExpression() {
   return {
@@ -135,7 +126,7 @@ function meaningfulIdentityExpression() {
 export default async function AdminSubmissionsPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ search?: string }>;
+  searchParams?: Promise<{ search?: string; page?: string }>;
 }) {
   const session = await getSession();
   if (!isGlobalAdminSession(session)) {
@@ -152,6 +143,8 @@ export default async function AdminSubmissionsPage({
   let galleryItemCount = 0;
   let namedUserCount = 0;
   let partnerScopedCount = 0;
+  let page = 1;
+  let pages = 1;
   let dbError = null;
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const search = typeof resolvedSearchParams?.search === 'string' ? resolvedSearchParams.search.trim() : '';
@@ -175,13 +168,7 @@ export default async function AdminSubmissionsPage({
       ];
     }
 
-    const [submissionDocs, totalCount, namedUsers, scopedCount] = await Promise.all([
-      db
-        .collection(COLLECTIONS.SUBMISSIONS)
-        .find(query)
-        .sort({ createdAt: -1 })
-        .limit(100)
-        .toArray(),
+    const [totalCount, namedUsers, scopedCount] = await Promise.all([
       db.collection(COLLECTIONS.SUBMISSIONS).countDocuments(query),
       db
         .collection(COLLECTIONS.SUBMISSIONS)
@@ -199,6 +186,15 @@ export default async function AdminSubmissionsPage({
       }),
     ]);
     galleryItemCount = totalCount;
+    pages = Math.max(1, Math.ceil(totalCount / SUBMISSIONS_PAGE_SIZE));
+    page = pageNumber(resolvedSearchParams.page, pages);
+    const submissionDocs = await db
+      .collection(COLLECTIONS.SUBMISSIONS)
+      .find(query)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * SUBMISSIONS_PAGE_SIZE)
+      .limit(SUBMISSIONS_PAGE_SIZE)
+      .toArray();
     namedUserCount = namedUsers[0]?.count ?? 0;
     partnerScopedCount = scopedCount;
     const submissions = submissionDocs as unknown as SubmissionGalleryItem[];
@@ -260,7 +256,7 @@ export default async function AdminSubmissionsPage({
             ? 'NO USER'
             : submission.userEmail ?? '',
         frameName: submission.frameName ?? null,
-        createdAtLabel: formatDateTime(submission.createdAt),
+        createdAtLabel: formatAdminDateTime(submission.createdAt),
         playCount: submission.playCount,
         partnerAdminId: mongoIdString(partner?._id),
         partnerName: partner?.name ?? null,
@@ -304,6 +300,7 @@ export default async function AdminSubmissionsPage({
       dbError={dbError}
     >
       <SubmissionsInventoryList submissions={submissionRows} totalCount={galleryItemCount} />
+      {!dbError ? <ListPager basePath="/admin/submissions" query={search ? { search } : {}} page={page} pages={pages} total={galleryItemCount} pageSize={SUBMISSIONS_PAGE_SIZE} /> : null}
     </AdminListPageShell>
   );
 }

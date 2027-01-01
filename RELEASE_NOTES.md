@@ -1,5 +1,13 @@
 # RELEASE_NOTES.md
 
+## Unreleased — phone and desktop review: all 75 findings (2027-01-01, registers 890 and 891)
+
+- **Photo journey:** a frame that cannot be loaded no longer stops the photo; a frame or message asked after the camera is asked before the photo is sent and is used on it; "your photo was sent" is always shown; the browser's Back keeps photo, name and consent; a missing consent, a failed sign-in and a failed save are explained in plain words; a save that failed once can be sent again (it used to hang). A button label that cannot be read on its own colour becomes black or white.
+- **Public pages:** share links and previews name the event, never the person; a picture that cannot be shown is hidden with a sentence; legal texts show headings, lists and links; My Gallery is reachable from the home page; an own "not found" page; big screens show no technical errors.
+- **Admin:** vetting uses the full phone width with Approve and Reject in view; forms say what is missing beside Save; switching an event off, changing a role and removing access ask first; partner access checks the e-mail address; page editors, lists, menus and message boxes work on a phone.
+- **Older pictures:** photos, frames and page pictures whose address was still on ImgBB (blocked in the browser since 2026-11-02, so not shown) move to our own store by themselves (`lib/storage/serving-move.ts`, `GET /api/internal/serving-move`, every 5 minutes). Nothing is deleted; the old address stays recorded.
+- **Review:** `camera-phone-desktop-2027-01-01.md` in the private planning repository. Not checked on a real phone.
+
 ## Unreleased — Camera answers whether a backup copy still holds a deleted photo (2026-12-31)
 
 - **Added (sso#203, registers 882 and 883):** `POST /api/internal/privacy/backup-inventory` for the SSO deletion service (`lib/privacy/backup-inventory.ts`). It counts, read-only, the records of a case's erased photos in every hand-made copy (`*backup*` collections) in the Camera and Fanmass pipeline databases. SSO closes a deletion request 30 days after the deletion, and only when nothing is left. Nothing changes for users.

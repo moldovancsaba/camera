@@ -16,6 +16,7 @@
  */
 
 import { useState } from 'react';
+import LinkedText from '@/components/capture/LinkedText';
 import CaptureStageShell from '@/components/capture/CaptureStageShell';
 import { Alert, Anchor, Button, Card, Checkbox, Group, Stack } from '@mantine/core';
 import { consentCheckboxes, isRequiredCheckbox, shownCheckboxes, type ConsentCheckbox } from '@/lib/events/consent';
@@ -48,6 +49,8 @@ export interface AcceptPageData {
 export interface AcceptPageProps {
   config: AcceptPageConfig;
   pageId: string;
+  /** Ticked before, when the user comes back to this page with Back: one answer per checkbox, in the order of the shown ones. */
+  initialChecked?: boolean[];
   onNext: (data: AcceptPageData) => void;
   onBack?: () => void;
   logoUrl?: string | null;
@@ -60,6 +63,7 @@ export interface AcceptPageProps {
 export default function AcceptPage({
   config,
   pageId,
+  initialChecked = [],
   onNext,
   onBack,
   logoUrl,
@@ -68,18 +72,24 @@ export default function AcceptPage({
   buttonSize = DEFAULT_EVENT_BUTTON_SIZE,
   preview = false,
 }: AcceptPageProps) {
-  const { t } = useT();
+  const { t, own } = useT();
+  const title = own('consent.titleEditor', config.title);
+  const buttonText = own('tour.next', config.buttonText);
   const listed = consentCheckboxes(config);
   // A checkbox that is switched off is not shown and counts for nothing (issue 558).
   const items = listed.length > 0 ? shownCheckboxes(listed) : listed;
-  const [checked, setChecked] = useState<boolean[]>([]);
+  const [checked, setChecked] = useState<boolean[]>(initialChecked);
   const [error, setError] = useState<string | null>(null);
-  // Every checkbox is required unless its page made it optional: the button works only when every required one is ticked. The older single text is one required checkbox.
+  // Every checkbox is required unless its page made it optional: the page goes on only when every required one is ticked, and a press before that says what is missing. The older single text is one required checkbox.
   const accepted = listed.length > 0 ? items.every((item, index) => !isRequiredCheckbox(item) || checked[index] === true) : checked[0] === true;
 
   const handleNext = () => {
     if (!accepted) {
       setError(t('accept.mustAccept'));
+      const missing = listed.length > 0 ? items.findIndex((item, index) => isRequiredCheckbox(item) && checked[index] !== true) : 0;
+      const box = document.getElementById(`accept-${pageId}-${missing}`);
+      box?.focus({ preventScroll: true });
+      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
 
@@ -109,7 +119,7 @@ export default function AcceptPage({
 
   return (
     <CaptureStageShell
-      title={config.title}
+      title={title}
       description={config.description}
       logoUrl={logoUrl}
       preview={preview}
@@ -124,6 +134,7 @@ export default function AcceptPage({
               padding="md"
               radius="md"
               withBorder
+              data-consent-card
               style={{
                 borderColor: error && !isChecked && !optional
                   ? 'var(--mantine-color-red-5)'
@@ -135,12 +146,13 @@ export default function AcceptPage({
               }}
             >
               <Checkbox
+                size="lg"
                 id={`accept-${pageId}-${index}`}
                 checked={isChecked}
                 onChange={(event) => handleCheckboxChange(index, event.currentTarget.checked)}
                 label={
                   <>
-                    {item.text}
+                    <LinkedText text={item.text} />
                     {optional ? <span style={{ marginLeft: 6, opacity: 0.75 }}>{t('accept.optional')}</span> : null}
                     {item.linkUrl ? (
                       // The link opens the legal page in a new tab, so the user does not lose the flow; it sits beside the text so a tap on the text still ticks the box.
@@ -164,6 +176,7 @@ export default function AcceptPage({
                 aria-describedby={error ? 'accept-error' : undefined}
                 styles={{
                   label: {
+                    fontSize: '1rem',
                     lineHeight: 1.6,
                   },
                 }}
@@ -179,7 +192,7 @@ export default function AcceptPage({
         ) : null}
       </Stack>
 
-      <Group grow>
+      <Group grow data-stage-actions>
         {onBack ? (
           <Button variant="light" size={buttonSize} onClick={onBack} aria-label={t('common.backAria')}>
             {t('common.back')}
@@ -187,13 +200,11 @@ export default function AcceptPage({
         ) : null}
         <Button
           onClick={handleNext}
-          disabled={!accepted}
-          color={accepted ? brandColor : 'gray'}
+          color={brandColor}
           size={buttonSize}
-          aria-label={config.buttonText}
-          aria-disabled={!accepted}
+          aria-label={buttonText}
         >
-          {config.buttonText}
+          {buttonText}
         </Button>
       </Group>
     </CaptureStageShell>

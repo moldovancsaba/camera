@@ -13,6 +13,8 @@ import { redirect } from 'next/navigation';
 import AdminListPageShell from '@/components/admin/AdminListPageShell';
 import LogosInventoryList, { type SerializedLogoRow } from '@/components/gds/LogosInventoryList';
 import { mongoIdString } from '@/lib/gds/serialize-admin-rows';
+import ListPager from '@/components/admin/ListPager';
+import { PARTNERS_PAGE_SIZE as PAGE_SIZE, pageNumber } from '@/lib/partners/list';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 
 export const dynamic = 'force-dynamic';
@@ -56,7 +58,7 @@ interface EventLogoUsage {
 export default async function LogosPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ search?: string; scope?: string }>;
+  searchParams?: Promise<{ search?: string; scope?: string; page?: string }>;
 }) {
   const session = await getSession();
   if (!isGlobalAdminSession(session)) {
@@ -67,6 +69,8 @@ export default async function LogosPage({
   let matchingLogoCount = 0;
   let partnerDefaultTotal = 0;
   let eventAssignmentTotal = 0;
+  let page = 1;
+  let pages = 1;
   let dbError = null;
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const search = typeof resolvedSearchParams?.search === 'string' ? resolvedSearchParams.search.trim() : '';
@@ -85,17 +89,19 @@ export default async function LogosPage({
       : null;
     // The global library by default; `?scope=all` also lists the logos partners and events have for themselves.
     const query = showAll ? (searchFilter ?? {}) : searchFilter ? { $and: [GLOBAL_FILTER, searchFilter] } : GLOBAL_FILTER;
-    const [logos, totalLogos, matchingLogoIds] = await Promise.all([
+    matchingLogoCount = await db.collection(COLLECTIONS.LOGOS).countDocuments(query);
+    pages = Math.max(1, Math.ceil(matchingLogoCount / PAGE_SIZE));
+    page = pageNumber(typeof resolvedSearchParams?.page === 'string' ? resolvedSearchParams.page : undefined, pages);
+    const [logos, matchingLogoIds] = await Promise.all([
       db
         .collection(COLLECTIONS.LOGOS)
         .find(query)
-        .sort({ createdAt: -1 })
-        .limit(100)
+        .sort({ createdAt: -1, _id: 1 })
+        .skip((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
         .toArray() as Promise<unknown[]>,
-      db.collection(COLLECTIONS.LOGOS).countDocuments(query),
       db.collection(COLLECTIONS.LOGOS).distinct('logoId', query),
     ]);
-    matchingLogoCount = totalLogos;
     const logoIds = matchingLogoIds.filter((logoId): logoId is string => typeof logoId === 'string' && logoId.trim().length > 0);
 
     const partnerUsageByLogoId = new Map<string, PartnerLogoUsage[]>();
@@ -218,6 +224,7 @@ export default async function LogosPage({
       dbError={dbError}
     >
       <LogosInventoryList logos={logoRows} />
+      {!dbError ? <ListPager basePath="/admin/logos" query={{ ...(showAll ? { scope: 'all' } : {}), ...(search ? { search } : {}) }} page={page} pages={pages} total={matchingLogoCount} pageSize={PAGE_SIZE} /> : null}
     </AdminListPageShell>
   );
 }

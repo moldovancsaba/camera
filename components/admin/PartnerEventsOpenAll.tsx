@@ -16,7 +16,9 @@ export default function PartnerEventsOpenAll({
 }) {
   const language = useUiLanguage();
   const number = new Intl.NumberFormat(language).format(eventCount);
-  const label = `${adminPageText('Open', language)} ${adminPageText('Events', language)}`;
+  // Word by word this reads "the open events" in Hungarian, so it has a sentence of its own there.
+  const sentence = adminPageText('Open Events', language);
+  const label = sentence !== 'Open Events' ? sentence : `${adminPageText('Open', language)} ${adminPageText('Events', language)}`;
 
   return (
     <Button

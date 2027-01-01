@@ -6,7 +6,9 @@ import SemanticButton from '@/components/gds/CameraSemanticButton';
  */
 
 import { useState } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
 
 interface UserManagementActionsProps {
   user: {
@@ -21,6 +23,9 @@ interface UserManagementActionsProps {
 }
 
 export default function UserManagementActions({ user, currentUserEmail }: UserManagementActionsProps) {
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
+  const { confirm } = useGdsConfirm();
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showMergeDialog, setShowMergeDialog] = useState(false);
@@ -44,9 +49,18 @@ export default function UserManagementActions({ user, currentUserEmail }: UserMa
       return;
     }
 
+    const newRole = user.role === 'admin' ? 'user' : 'admin';
+    const confirmed = await confirm({
+      title: t(newRole === 'admin' ? 'Make this person an admin' : 'Take the admin role away'),
+      targetName: user.email,
+      message: t(newRole === 'admin' ? 'An admin can change every partner, every event and every user.' : 'This person can no longer manage partners, events and users.'),
+      danger: true,
+      confirmAction: 'confirm',
+    });
+    if (!confirmed) return;
+
     setLoading(true);
     try {
-      const newRole = user.role === 'admin' ? 'user' : 'admin';
       const response = await fetch(`/api/admin/users/${encodeURIComponent(user.email)}/role`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -73,9 +87,20 @@ export default function UserManagementActions({ user, currentUserEmail }: UserMa
       return;
     }
 
+    const newStatus = !isActive;
+    if (!newStatus) {
+      const confirmed = await confirm({
+        title: t('Deactivate user'),
+        targetName: user.email,
+        message: t('The photos of this person disappear from the galleries and screens until you activate them again. They can still sign in.'),
+        danger: true,
+        confirmAction: 'confirm',
+      });
+      if (!confirmed) return;
+    }
+
     setLoading(true);
     try {
-      const newStatus = !isActive;
       const response = await fetch(`/api/admin/users/${encodeURIComponent(user.email)}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -101,7 +126,7 @@ export default function UserManagementActions({ user, currentUserEmail }: UserMa
 
   const handleMerge = async () => {
     if (!realUserEmail) {
-      showMessage('error', 'Please enter a real user email');
+      showMessage('error', 'Enter the e-mail of the signed-in user');
       return;
     }
 
@@ -159,15 +184,15 @@ export default function UserManagementActions({ user, currentUserEmail }: UserMa
 
         {user.type === 'pseudo' && !user.mergedWith ? (
           <SemanticButton action="users:merge" size="xs" variant="secondary" onClick={() => setShowMergeDialog(true)} disabled={loading}>
-            Merge with Real User
+            Merge with a signed-in user
           </SemanticButton>
         ) : null}
       </div>
 
       {message ? (
         <InlineAlert
-          title={message.type === 'success' ? 'User update complete' : 'User update failed'}
-          message={message.text}
+          title={t(message.type === 'success' ? 'User update complete' : 'User update failed')}
+          message={t(message.text)}
           severity={message.type === 'success' ? 'success' : 'error'}
         />
       ) : null}
@@ -200,26 +225,26 @@ export default function UserManagementActions({ user, currentUserEmail }: UserMa
               width: '100%',
             }}
           >
-            <h2 id="merge-pseudo-user-title" style={{ margin: 0 }}>Merge Pseudo User with Real User</h2>
+            <h2 id="merge-pseudo-user-title" style={{ margin: 0 }}>{t('Merge with a signed-in user')}</h2>
             <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Pseudo User Email
-              <input value={user.email} disabled style={{ minHeight: 42, padding: '0 0.75rem' }} />
+              {t('E-mail typed with the photos')}
+              <input value={user.email} disabled style={{ minHeight: 44, width: '100%', padding: '0 0.75rem' }} />
             </label>
             <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Real User Email
+              {t('E-mail of the signed-in user')}
               <input
                 type="email"
                 value={realUserEmail}
                 onChange={(e) => setRealUserEmail(e.currentTarget.value)}
                 placeholder="user@example.com"
-                style={{ minHeight: 42, padding: '0 0.75rem' }}
+                style={{ minHeight: 44, width: '100%', padding: '0 0.75rem' }}
               />
             </label>
             <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem', margin: 0 }}>
-              Merge this submission-only identity into the signed-in account. Its photos will appear under that account. Run this from the Pseudo row; merging in the opposite direction is not supported.
+              {t('The photos sent with the first address will appear under the signed-in user. It does not work the other way round.')}
             </p>
             {message?.type === 'error' ? (
-              <InlineAlert title="Could not merge identities" message={message.text} severity="error" />
+              <InlineAlert title={t('Could not merge identities')} message={t(message.text)} severity="error" />
             ) : null}
             <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}>
             <SemanticButton action="users:merge-confirm" onClick={() => void handleMerge()} loading={loading} disabled={!realUserEmail}>

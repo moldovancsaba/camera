@@ -2,12 +2,14 @@
 
 import Link from 'next/link';
 import {
-  AdminResourceEmptyState,
   type AdminResourceAction,
   type AdminResourceRecord,
 } from '@sovereignsquad/gds-admin/client';
 import { ResourceListGrid } from '@/components/gds/ResourceListGrid';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminOperationText } from '@/lib/i18n/admin-operations';
 import { getStatusChipContent } from '@/lib/gds/statusChipContent';
+import InventoryEmptyState from '@/components/gds/InventoryEmptyState';
 
 export interface SerializedSlideshowRow {
   id: string;
@@ -32,31 +34,33 @@ export default function SlideshowsInventoryList({
 }: {
   slideshows: SerializedSlideshowRow[];
 }) {
+  const language = useUiLanguage();
+  const t = (source: string) => adminOperationText(source, language);
+  const seconds = (ms: number) => `${new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(ms / 1000)} s`;
   const records: Array<AdminResourceRecord & SerializedSlideshowRow> = slideshows.map((slideshow) => ({
     ...slideshow,
     id: slideshow.id,
     title: slideshow.name,
-    description: `/slideshow/${slideshow.slideshowId}`,
     status: getStatusChipContent({ tone: slideshow.isActive ? 'active' : 'inactive', visibility: slideshow.isActive }),
     metadata: [
-      { label: 'Event', value: slideshow.eventName },
-      { label: 'Partner', value: slideshow.partnerName || 'Unknown partner' },
+      { label: t('Event'), value: slideshow.eventName },
+      { label: t('Partner'), value: slideshow.partnerName || t('Unknown partner') },
       {
-        label: 'Playback',
-        value: `${slideshow.playMode} · ${slideshow.refreshStrategy} · ${slideshow.orderMode} · buffer ${slideshow.bufferSize}`,
+        label: t('Playback'),
+        value: `${t(slideshow.playMode === 'once' ? 'plays once' : 'plays again and again')} · ${t(slideshow.orderMode === 'random' ? 'random order' : 'fixed order')}`,
       },
       {
-        label: 'Timing',
-        value: `${slideshow.transitionDurationMs}ms transition · ${slideshow.fadeDurationMs}ms fade`,
+        label: t('Timing'),
+        value: `${t('each picture')} ${seconds(slideshow.transitionDurationMs)} · ${t('fade')} ${seconds(slideshow.fadeDurationMs)}`,
       },
-      { label: 'Updated', value: slideshow.updatedAtLabel },
+      { label: t('Updated'), value: slideshow.updatedAtLabel },
     ],
   }));
 
   const actions: Array<AdminResourceAction<AdminResourceRecord & SerializedSlideshowRow>> = [
     {
       id: 'edit',
-      label: 'Edit',
+      label: t('Edit'),
       kind: 'secondary',
       disabled: (slideshow) => !slideshow.eventMongoId,
       onSelect: (slideshow) => {
@@ -65,7 +69,7 @@ export default function SlideshowsInventoryList({
     },
     {
       id: 'event',
-      label: 'Open Event',
+      label: t('Open Event'),
       kind: 'icon',
       disabled: (slideshow) => !slideshow.eventMongoId,
       onSelect: (slideshow) => {
@@ -76,12 +80,12 @@ export default function SlideshowsInventoryList({
 
   if (slideshows.length === 0) {
     return (
-      <AdminResourceEmptyState
+      <InventoryEmptyState
         title="No slideshows yet"
-        description="Create a slideshow from an event workspace, then manage it here from the global inventory."
+        description="Create a slideshow from an event workspace, then manage it here."
         action={
           <Link href="/admin/events">
-            Open Events
+            {t('Open Events')}
           </Link>
         }
       />

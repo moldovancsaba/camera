@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { errorText } from './errors';
 
-test('in English the server\'s own text is shown, whatever it is', () => {
-  assert.equal(errorText('en', 'Image data is required'), 'Image data is required');
-  assert.equal(errorText('en', 'Something nobody planned'), 'Something nobody planned');
-  assert.equal(errorText('en', 'Failed to fetch'), 'Failed to fetch');
+test('English says it in plain words too, never the technical text of the server or the browser', () => {
+  assert.equal(errorText('en', 'userInfo must include both name and email'), 'Please give both your name and your e-mail address.');
+  assert.equal(errorText('en', 'Something nobody planned'), 'An unexpected error occurred');
+  assert.match(errorText('en', 'Failed to fetch'), /internet connection/);
 });
 
 test('in Hungarian a known text is translated, a network failure gets its own text, an unknown text becomes the general one', () => {

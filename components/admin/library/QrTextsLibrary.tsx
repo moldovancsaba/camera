@@ -90,7 +90,7 @@ export default function QrTextsLibrary({ embedded = false }: { embedded?: boolea
     <header id="qr-texts">
       <h2 style={{ margin: 0 }}>QR texts</h2>
       <p style={{ color: 'var(--mantine-color-dimmed)', margin: '0.35rem 0 0' }}>
-        Guest-facing text shown beside the QR code on the default slideshow. These entries share the global guest-facing Dictionary workspace.
+        The texts shown beside the QR code on the default slideshow.
       </p>
     </header>
   ) : (

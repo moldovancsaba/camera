@@ -201,8 +201,8 @@ export default function EventLogosPage({ params }: { params: Promise<{ id: strin
             ? `The logo of this event is the logo of ${panels.partner.name} unless you choose another here. Each place below uses the event's logo unless you choose another there.`
             : 'This event has no partner, so it uses only the logos you choose here.'
         }
-        primaryAction={panels.partner ? { href: `/admin/partners/${panels.partner.adminId}/logos`, label: "The partner's logos" } : undefined}
       />
+      {panels.partner ? <Link href={`/admin/partners/${panels.partner.adminId}/logos`}>The partner&apos;s logos</Link> : null}
       {usageConflict ? <AssetUsageResolution kind="logos" assetId={usageConflict} /> : null}
 
       {panels.onModel ? null : (

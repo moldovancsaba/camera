@@ -6,6 +6,9 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { Button } from '@/components/gds/PublicPrimitives';
+import { gridTileAt } from '@/lib/slideshow/grid-tile';
 import type { SlideshowLayoutArea } from '@/lib/db/schemas';
 import {
   layoutGridCellUnits,
@@ -118,6 +121,8 @@ export default function SlideshowLayoutBuilder({
   );
   const [slideshows, setSlideshows] = useState<SlideshowOpt[]>([]);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ title: string; message: string; severity: 'success' | 'error' } | null>(null);
+  const { confirmDestructive } = useGdsConfirm();
   const [selectedAreaId, setSelectedAreaId] = useState<string | null>(
     initialAreas[0]?.id ?? null
   );
@@ -196,8 +201,12 @@ export default function SlideshowLayoutBuilder({
       setDragAnchor(null);
       setDragHover(null);
     }
-    window.addEventListener('mouseup', onUp);
-    return () => window.removeEventListener('mouseup', onUp);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
   }, [isDragging, dragSet]);
 
   useEffect(() => {
@@ -267,13 +276,15 @@ export default function SlideshowLayoutBuilder({
     setSelectedAreaId((cur) => (cur === id ? null : cur));
   }, []);
 
-  const applyGridReset = useCallback(() => {
+  const applyGridReset = async () => {
     const r = Math.max(1, Math.min(24, rows));
     const c = Math.max(1, Math.min(24, cols));
     if (
-      !confirm(
-        `Set grid to ${r}×${c} and reset all regions to single cells? Unsaved slideshow assignments in merged areas will be lost.`
-      )
+      !(await confirmDestructive({
+        title: `Set the grid to ${r}×${c}`,
+        message: 'All regions become single cells again. The slideshows chosen for them are lost when you save.',
+        targetName: name,
+      }))
     ) {
       return;
     }
@@ -282,7 +293,7 @@ export default function SlideshowLayoutBuilder({
     setAreas(defaultAreas(r, c));
     setSelection(new Set());
     setSelectedAreaId(null);
-  }, [rows, cols]);
+  };
 
   const selectedArea = areas.find((a) => a.id === selectedAreaId) ?? null;
 
@@ -305,6 +316,7 @@ export default function SlideshowLayoutBuilder({
 
   const handleSave = async () => {
     setSaving(true);
+    setNotice(null);
     try {
       const res = await fetch(`/api/slideshow-layouts?id=${layoutMongoId}`, {
         method: 'PATCH',
@@ -325,13 +337,13 @@ export default function SlideshowLayoutBuilder({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'Save failed');
+        setNotice({ title: 'Not saved', message: typeof err.error === 'string' ? err.error : 'The layout could not be saved. Try again.', severity: 'error' });
         return;
       }
-      alert('Saved');
+      setNotice({ title: 'Saved', message: 'The layout is saved.', severity: 'success' });
       router.refresh();
     } catch {
-      alert('Save failed');
+      setNotice({ title: 'Not saved', message: 'The layout could not be saved. Try again.', severity: 'error' });
     } finally {
       setSaving(false);
     }
@@ -340,22 +352,14 @@ export default function SlideshowLayoutBuilder({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3 justify-between">
-        <button
-          type="button"
-          onClick={() => router.push(`/admin/events/${eventMongoId}`)}
-          className="text-sm hover:underline"
-        >
+        <Button type="button" variant="default" onClick={() => router.push(`/admin/events/${eventMongoId}`)}>
           ← Back to event
-        </button>
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={saving}
-          className="px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"
-        >
+        </Button>
+        <Button type="button" onClick={handleSave} disabled={saving}>
           {saving ? 'Saving…' : 'Save layout'}
-        </button>
+        </Button>
       </div>
+      {notice ? <InlineAlert title={notice.title} message={notice.message} severity={notice.severity} /> : null}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
@@ -404,13 +408,9 @@ export default function SlideshowLayoutBuilder({
                 <option value="9:16">9:16 (portrait)</option>
               </select>
             </label>
-            <button
-              type="button"
-              onClick={applyGridReset}
-              className="px-3 py-2 rounded text-sm font-medium"
-            >
+            <Button type="button" variant="default" onClick={() => void applyGridReset()}>
               Apply grid & reset cells
-            </button>
+            </Button>
           </div>
           <p className="text-xs rounded-md px-2 py-1.5 border max-w-3xl">
             <strong className="font-semibold">Cell shape on the public page:</strong> each grid cell matches
@@ -554,6 +554,20 @@ export default function SlideshowLayoutBuilder({
                 gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                 gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
                 gap: 0,
+                // A finger selects tiles here; the page scrolls everywhere around the grid.
+                touchAction: 'none',
+              }}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                const at = gridTileAt({ x: e.clientX, y: e.clientY }, e.currentTarget.getBoundingClientRect(), rows, cols);
+                setIsDragging(true);
+                setDragAnchor(at);
+                setDragHover(at);
+              }}
+              onPointerMove={(e) => {
+                if (!isDragging) return;
+                const at = gridTileAt({ x: e.clientX, y: e.clientY }, e.currentTarget.getBoundingClientRect(), rows, cols);
+                setDragHover((current) => (current && current.r === at.r && current.c === at.c ? current : at));
               }}
             >
               {Array.from({ length: rows * cols }, (_, i) => {
@@ -577,15 +591,6 @@ export default function SlideshowLayoutBuilder({
                       backgroundColor: bg,
                       opacity: inDrag || inSel ? 0.85 : 1,
                     }}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                      setDragAnchor({ r, c });
-                      setDragHover({ r, c });
-                    }}
-                    onMouseEnter={() => {
-                      if (isDragging) setDragHover({ r, c });
-                    }}
                     onClick={() => {
                       if (area) setSelectedAreaId(area.id);
                     }}
@@ -598,25 +603,18 @@ export default function SlideshowLayoutBuilder({
           <div className="flex flex-wrap gap-2 items-end">
             <input
               placeholder="New region label"
+              aria-label="New region label"
               value={newAreaLabel}
               onChange={(e) => setNewAreaLabel(e.target.value)}
-              className="border rounded px-2 py-1 text-sm flex-1 min-w-[160px]"
+              className="border rounded px-2 py-1 text-sm"
+              style={{ flex: '1 1 200px' }}
             />
-            <button
-              type="button"
-              onClick={commitSelectionAsArea}
-              disabled={selection.size === 0}
-              className="px-3 py-2 rounded text-sm disabled:opacity-40"
-            >
+            <Button type="button" onClick={commitSelectionAsArea} disabled={selection.size === 0}>
               Create region from selection
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelection(new Set())}
-              className="px-3 py-2 rounded text-sm"
-            >
+            </Button>
+            <Button type="button" variant="default" onClick={() => setSelection(new Set())}>
               Clear selection
-            </button>
+            </Button>
           </div>
 
           <label className="flex flex-col gap-1 text-sm">
@@ -634,7 +632,7 @@ export default function SlideshowLayoutBuilder({
 
         <div className="space-y-4 border rounded-lg p-4">
           <h3 className="font-semibold">Regions</h3>
-          <ul className="space-y-2 max-h-48 overflow-y-auto text-sm">
+          <ul className="space-y-2 max-h-80 overflow-y-auto text-sm">
             {areas.map((a) => (
               <li key={a.id}>
                 <button
@@ -659,16 +657,18 @@ export default function SlideshowLayoutBuilder({
           {selectedArea ? (
             <div className="space-y-3 pt-2 border-t">
               <div>
-                <label className="text-xs">Label</label>
+                <label className="text-sm" htmlFor="layout-region-label">Label</label>
                 <input
+                  id="layout-region-label"
                   value={selectedArea.label}
                   onChange={(e) => updateSelectedArea({ label: e.target.value })}
                   className="w-full border rounded px-2 py-1 text-sm"
                 />
               </div>
               <div>
-                <label className="text-xs">Slideshow</label>
+                <label className="text-sm" htmlFor="layout-region-slideshow">Slideshow</label>
                 <select
+                  id="layout-region-slideshow"
                   value={selectedArea.slideshowId || ''}
                   onChange={(e) =>
                     updateSelectedArea({
@@ -686,10 +686,11 @@ export default function SlideshowLayoutBuilder({
                 </select>
               </div>
               <div>
-                <label className="text-xs">
+                <label className="text-sm" htmlFor="layout-region-delay">
                   Stagger delay (ms)
                 </label>
                 <input
+                  id="layout-region-delay"
                   type="number"
                   min={0}
                   max={600000}
@@ -704,20 +705,21 @@ export default function SlideshowLayoutBuilder({
                   }}
                   className="w-full border rounded px-2 py-1 text-sm"
                 />
-                <p className="text-[10px] mt-0.5">
+                <p className="text-xs mt-0.5">
                   Extra ms added to <strong className="font-semibold">each</strong> slide&apos;s display
                   time in this cell (hold = transition duration + this value). Use different values per
                   region to keep the same slideshow out of sync across tiles (0–600000 ms).
                 </p>
               </div>
               <div>
-                <label className="text-xs">Photo scaling</label>
-                <p className="text-[10px] mt-0.5 mb-1">
+                <label className="text-sm" htmlFor="layout-region-scaling">Photo scaling</label>
+                <p className="text-xs mt-0.5 mb-1">
                   Controls how the <strong className="font-semibold">slideshow stage</strong> (aspect from
                   slideshow settings) fits <em>this tile</em>: Fit = whole stage visible; Fill = stage
                   scales to cover the tile (edges cropped).
                 </p>
                 <select
+                  id="layout-region-scaling"
                   value={selectedArea.objectFit}
                   onChange={(e) =>
                     updateSelectedArea({
@@ -730,13 +732,9 @@ export default function SlideshowLayoutBuilder({
                   <option value="cover">Fill tile (crop stage)</option>
                 </select>
               </div>
-              <button
-                type="button"
-                onClick={() => removeArea(selectedArea.id)}
-                className="text-sm hover:underline"
-              >
+              <Button type="button" variant="outline" color="red" onClick={() => removeArea(selectedArea.id)}>
                 Remove region
-              </button>
+              </Button>
             </div>
           ) : (
             <p className="text-sm">Select a region to edit.</p>

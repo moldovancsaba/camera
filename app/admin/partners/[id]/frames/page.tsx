@@ -189,7 +189,7 @@ export default function PartnerFramesPage({ params }: { params: Promise<{ id: st
       ) : null}
       {notice ? <InlineAlert title={notice.title} message={notice.message} severity="info" /> : null}
       {actionError ? <InlineAlert title="That did not work" message={actionError} severity="error" /> : null}
-      {!library.inheritanceEnabled ? <InlineAlert title="Legacy catalog" message="Enable inherited catalogs to use the global → partner → event sharing rules. Existing choices are kept during this transition." severity="info" /> : null}
+      {!library.inheritanceEnabled ? <InlineAlert title="Not connected to the shared library" message="Press the button to also get what is shared with this partner. Everything chosen here stays." severity="info" /> : null}
       {!library.inheritanceEnabled ? <EnablePartnerInheritance partnerId={partnerId} onSaved={reload} /> : null}
 
       <section style={SECTION}>

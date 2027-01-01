@@ -37,13 +37,16 @@ export interface LibraryItemCardProps {
 
 const FROM_MESSMASS = { label: 'From messmass', tone: 'info' } as const;
 
+/** A name that is only the code a store gave the file (`76404e32-....jpg`) tells nobody anything. */
+const isFileCode = (name: string) => /^[0-9a-f][0-9a-f_-]{19,}(\.[a-z0-9]+)?$/i.test(name.trim());
+
 export default function LibraryItemCard({ name, imageUrl, thumbnailUrl, noun, scope, source, badges, note, actions, children, wide }: LibraryItemCardProps) {
   const origin = source === 'messmass' ? FROM_MESSMASS : SCOPE_LABEL[scope];
   return (
     <article style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.75rem', padding: '0.75rem', display: 'grid', gap: '0.75rem', alignContent: 'start', ...(wide ? { gridColumn: '1 / -1' } : {}) }}>
       <AssetThumbnail url={imageUrl ?? thumbnailUrl ?? null} name={name} noun={noun} width="100%" />
       <div style={{ display: 'grid', gap: '0.35rem', minWidth: 0 }}>
-        <strong style={{ fontSize: '0.875rem', overflowWrap: 'anywhere' }}>{name}</strong>
+        <strong style={{ fontSize: '0.875rem', overflowWrap: 'anywhere' }}>{isFileCode(name) ? noun.charAt(0).toUpperCase() + noun.slice(1) : name}</strong>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
           <LabelTag tone={origin.tone} label={origin.label} />
           {badges}

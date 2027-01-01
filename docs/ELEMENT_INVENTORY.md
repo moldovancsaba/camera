@@ -243,7 +243,7 @@ Welcome page screen generated from the default slideshow, sample selfie fallback
 - app/error.tsx, app/capture/loading.tsx, download-route JSON errors, sign-in failure body from the OAuth callback, share-page not-found title (txt-062 to 065, 044).
 - Default frame messages 'Go! Go! Go!' etc. (lib/frame/messages.ts:11-17) are English for every event until rewritten (txt-053). Sender name 'The Selfie' (txt-039). PWA fallback name 'Camera'. savetheworld CTA page (txt-052).
 - Social network names, provider labels, glyphs (txt-067). GDS package strings (badge hidden by CSS; PlaybackSurface labels unknown) (txt-066).
-- 'user' wording still in copy: sharePage.guest, flow.email.missingRecipient, seeded restart title, stored userName 'Guest' (owner rule: say user) (txt-068).
+- 'user' wording still in copy: flow.email.missingRecipient, seeded restart title, stored userName 'Guest' (owner rule: say user) (txt-068).
 
 #### Texts with no editor at all (dictionary only)
 reframe.* incl. Continue/Retake/Reset; all camera UI texts and errors; tour texts (only an on/off switch exists); flow step labels, overlays, alts, e-mail delivery notices; err.*; tryon.*; meta.*; consent default page; login errors; accept helper texts; common.*; share.tryOn.*; e-mail buttons, fallbacks, 'not approved' e-mail; public page labels and metadata; date format; welcome page Start text has no default at all.
@@ -452,7 +452,7 @@ Rows are in graphics.json (108, ids gfx-001 to gfx-108). levels_today: "event" =
 | gfx-072 | Slideshow screen design: QR code (address, position, size, colour) | link | Slideshow stage | None; white modules when no colour. | event | none | ScreenDesignFields (lines 97-105) |
 | gfx-073 | Slideshow screen design: texts (up to 8; editor shows 3) | setting | Slideshow stage (single line, % of stage) | None; colour white with soft shadow; alignment always 'center' from the editor (designFromDraft). | event | none | ScreenDesignFields (3 rows) |
 | gfx-074 | Slideshow screen design: font | font | Screen design texts | The event's messmass font. | event | none | ScreenDesignFields 'Font' text field (override); else nowhere |
-| gfx-075 | Slideshow stage composition | composition | /slideshow/[slideshowId] and embedded cells | Gradient + photos only. The empty state is a camera emoji and 'No submissions yet' (hard-coded, SlideshowPlayerCore.tsx:923-927). | event | none | /admin/events/[id]/slideshows/new and /[slideshowId] (SlideshowEditor) |
+| gfx-075 | Slideshow stage composition | composition | /slideshow/[slideshowId] and embedded cells | Gradient + photos only. The empty fullscreen state is a translated invitation to take a photo (before 2027-01-01 'No submissions yet', hard-coded, SlideshowPlayerCore.tsx:923-927). | event | none | /admin/events/[id]/slideshows/new and /[slideshowId] (SlideshowEditor) |
 | gfx-076 | Slideshow stage aspect and fit/fill | setting | Slideshow stage shape | 16:9, fit. | event | none | SlideshowEditor (Select 16:9, 4:3, 1:1, 9:16, custom; radio Fit/Fill) |
 | gfx-077 | Slideshow timing and playback (slide duration, fade, buffer, refresh, play mode, order) | setting | Slideshow player | 5000 ms, fade 1000 ms, buffer 10, continuous, loop, fixed (least played first). | event | none | SlideshowEditor (Playback and Stage section) |
 | gfx-078 | Slideshow photo source (originals / try-on) and pinned photos | setting | Which photos the slideshow plays | originals_only; vetted/rejected photos never play. | event | none | SlideshowEditor 'Submission source'; pins via POST /api/admin/tryon-results/[id… |

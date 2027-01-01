@@ -12,7 +12,9 @@ import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
+import { PictureScope, SafePicture, WithPicture } from '@/components/public/SafePicture';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import {
   AdminCheckbox,
@@ -71,6 +73,7 @@ export default function EditLogoPage({ params }: { params: Promise<{ id: string 
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [usageConflict, setUsageConflict] = useState(false);
   const { confirmDestructive } = useGdsConfirm();
+  const language = useUiLanguage();
 
   useEffect(() => {
     async function fetchLogo() {
@@ -230,17 +233,15 @@ export default function EditLogoPage({ params }: { params: Promise<{ id: string 
       {usageConflict && logo.logoId ? <AssetUsageResolution kind="logos" assetId={logo.logoId} /> : null}
 
       <form onSubmit={handleSubmit}>
-        <AdminCrudForm title="Logo settings" description="Update metadata for this logo resource.">
+        <AdminCrudForm title="Logo settings" description="Change the name and settings of this logo.">
           <FormSection title="Logo preview" description="To change the image, delete this logo and upload a new one.">
-            <div style={{ aspectRatio: '1 / 1', borderRadius: 12, maxWidth: 320, overflow: 'hidden', position: 'relative' }}>
-              <Image
-                src={logo.thumbnailUrl || logo.imageUrl}
-                alt={logo.name}
-                fill
-                style={{ objectFit: 'contain', padding: 24 }}
-                unoptimized
-              />
-            </div>
+            <PictureScope key={logo.thumbnailUrl || logo.imageUrl}>
+              <WithPicture fallback={<p style={{ color: 'var(--mantine-color-dimmed)', margin: 0 }}>The picture of this logo cannot be shown.</p>}>
+                <div style={{ aspectRatio: '1 / 1', borderRadius: 12, maxWidth: 320, overflow: 'hidden', position: 'relative' }}>
+                  <SafePicture src={logo.thumbnailUrl || logo.imageUrl} alt={logo.name} fill style={{ objectFit: 'contain', padding: 24 }} />
+                </div>
+              </WithPicture>
+            </PictureScope>
           </FormSection>
 
           <AdminFormSection title="Logo details">
@@ -254,23 +255,20 @@ export default function EditLogoPage({ params }: { params: Promise<{ id: string 
             />
           </AdminFormSection>
 
-          <AdminFormSection title="Technical information">
+          <AdminFormSection title="About the file">
             <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))' }}>
-              <div><span>Logo ID</span><code style={{ display: 'block' }}>{logo.logoId || 'Not assigned'}</code></div>
-              <div><span>MongoDB ID</span><code style={{ display: 'block' }}>{logo._id}</code></div>
-              <div>Dimensions: {logo.width || 'N/A'} × {logo.height || 'N/A'} px</div>
-              <div>File size: {logo.fileSize ? `${(logo.fileSize / 1024).toFixed(2)} KB` : 'N/A'}</div>
-              <div>MIME type: {logo.mimeType || 'N/A'}</div>
-              <div>Usage count: {logo.usageCount || 0}</div>
-              <div>Created: {logo.createdAt ? new Date(logo.createdAt).toLocaleString() : 'N/A'}</div>
-              <div>Updated: {logo.updatedAt ? new Date(logo.updatedAt).toLocaleString() : 'N/A'}</div>
+              <div>Size in pixels: {logo.width || 'unknown'} × {logo.height || 'unknown'} px</div>
+              <div>File size: {logo.fileSize ? `${(logo.fileSize / 1024).toFixed(2)} KB` : 'unknown'}</div>
+              <div>Used: {logo.usageCount || 0}</div>
+              <div>Created: {logo.createdAt ? formatAdminDateTime(logo.createdAt, language) : 'unknown'}</div>
+              <div>Updated: {logo.updatedAt ? formatAdminDateTime(logo.updatedAt, language) : 'unknown'}</div>
             </div>
             <a href={logo.imageUrl} target="_blank" rel="noopener noreferrer">
-              Open image URL
+              Open the picture
             </a>
             {logo.thumbnailUrl ? (
               <a href={logo.thumbnailUrl} target="_blank" rel="noopener noreferrer">
-                Open thumbnail URL
+                Open the small picture
               </a>
             ) : null}
           </AdminFormSection>

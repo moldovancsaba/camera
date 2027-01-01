@@ -75,7 +75,7 @@ test('dimmed text, the edge of an input and its placeholder come from the theme,
   assert.match(EVENT_THEME_CSS, /--mantine-color-dimmed: var\(--event-muted\)/);
   assert.match(EVENT_THEME_CSS, /--mantine-color-dimmed: var\(--event-card-muted\)/);
   assert.match(EVENT_THEME_CSS, /border-color: var\(--event-input-border\)/);
-  assert.match(EVENT_THEME_CSS, /::placeholder[^}]*color: var\(--event-card-muted\)/);
+  assert.match(EVENT_THEME_CSS, /::placeholder[^}]*color: color-mix\(in srgb, var\(--event-card-text\) 62%, var\(--event-card-bg\)\)/, 'quieter than typed text (finding U-07)');
 });
 
 test('the chosen segment is drawn in the configured selection colors, and the photo screen buttons wrap instead of clipping', () => {

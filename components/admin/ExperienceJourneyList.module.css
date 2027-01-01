@@ -37,7 +37,7 @@
 }
 
 .choice input {
-  accent-color: var(--gds-brand-primary, var(--mantine-primary-color-filled));
+  accent-color: var(--mantine-primary-color-filled);
   flex: 0 0 auto;
   height: 1.2rem;
   margin: 0;
@@ -49,7 +49,7 @@
 }
 
 .copy {
-  background: var(--gds-surface-subtle, var(--mantine-color-gray-0));
+  background: var(--mantine-color-default-hover);
   border: 1px solid var(--mantine-color-default-border);
   border-radius: 0.55rem;
   display: grid;

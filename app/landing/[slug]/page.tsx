@@ -1,8 +1,9 @@
 import { notFound, redirect } from 'next/navigation';
 import { Bebas_Neue } from 'next/font/google';
-import Image from 'next/image';
+import type { Metadata } from 'next';
 import LandingPageCookieConsent from '@/components/landing/LandingPageCookieConsent';
 import LandingPageMediaFrame from '@/components/landing/LandingPageMediaFrame';
+import { PictureScope, SafePicture, WithPicture } from '@/components/public/SafePicture';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS, type SlideshowLayoutArea } from '@/lib/db/schemas';
 import { LANDING_PAGE_BASE_CSS } from '@/lib/gds/tokens/landing-page-base-css';
@@ -19,6 +20,43 @@ const landingDisplayFont = Bebas_Neue({
   subsets: ['latin'],
   display: 'swap',
 });
+
+/** Buttons and links of a page with no styling of its own; a page with its own CSS keeps exactly what its editor made. */
+const LANDING_PAGE_PLAIN_BUTTONS_CSS = `
+.landing-page-cookie-button,
+.landing-page-url-button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+.landing-page-cookie-button {
+  cursor: pointer;
+}
+
+.landing-page-cookie-consent + .landing-page-url-button {
+  margin-top: 0.75rem;
+}
+
+.landing-page-cookie-button:disabled,
+.landing-page-url-button--disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.landing-page-legal-link {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: inherit;
+  text-decoration: underline;
+}
+`.trim();
 
 function resolveCommittedSlideshowStageAspect(
   slideshow: { stageAspect?: number | null }
@@ -74,6 +112,12 @@ async function resolveTargetAspectRatio(
   return resolveCommittedSlideshowStageAspect(
     slideshow as { stageAspect?: number | null }
   );
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const landingPage = await getActiveLandingPageBySlug((await params).slug);
+  const title = String(landingPage?.title || landingPage?.eventName || '').trim();
+  return title ? { title } : {};
 }
 
 export default async function PublicLandingPage({
@@ -274,6 +318,11 @@ export default async function PublicLandingPage({
   gap: 0.5rem;
 }
 
+/* Nothing left in the column (its only picture cannot be shown): the screen takes the whole width. */
+.landing-page-sidebar:empty {
+  display: none;
+}
+
 .landing-page-sidebar-qr,
 .landing-page-sidebar-cta,
 .landing-page-sidebar-logo,
@@ -357,6 +406,10 @@ export default async function PublicLandingPage({
     grid-template-columns: minmax(0, 1fr) minmax(220px, 260px);
   }
 
+  .landing-page-main--with-sidebar:has(> .landing-page-sidebar:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .landing-page-cta-container--portrait-placement {
     display: none;
   }
@@ -400,6 +453,8 @@ export default async function PublicLandingPage({
   `.trim();
   const landingPageCustomCss =
     typeof landingPage.customCss === 'string' ? landingPage.customCss.trim() : '';
+  // A page's own CSS may place the parts of the column by their number: the place of a picture that cannot be shown stays, unseen.
+  const emptyPlace = (className: string) => (landingPageCustomCss ? <section className={className} style={{ visibility: 'hidden' }} aria-hidden /> : null);
   const landingPageFontCss = `.landing-page-root { --landing-display-font: ${landingDisplayFont.style.fontFamily}, Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif; --landing-target-aspect-ratio: ${targetAspectRatio}; }`;
 
   return (
@@ -407,7 +462,7 @@ export default async function PublicLandingPage({
       <style>{landingPageFontCss}</style>
       <style>{landingPageBaseCss}</style>
       {/* Creator-authored landing CSS remains an explicit exception surface and must render after the base stylesheet so page themes can override default layout styling. */}
-      {landingPageCustomCss ? <style>{landingPageCustomCss}</style> : null}
+      <style>{landingPageCustomCss || LANDING_PAGE_PLAIN_BUTTONS_CSS}</style>
       <div className="landing-page-shell">
         <header className="landing-page-header">
           <section className="landing-page-copy">
@@ -447,18 +502,21 @@ export default async function PublicLandingPage({
           {hasUtility ? (
             <aside className="landing-page-sidebar">
               {hasQr ? (
-                <section className="landing-page-sidebar-qr">
-                  <div className="landing-page-sidebar-qr-frame">
-                    <Image
-                      src={String(landingPage.qrCodeImageUrl)}
-                      alt="Landing page QR code"
-                      width={240}
-                      height={240}
-                      unoptimized
-                      className="landing-page-sidebar-qr-image"
-                    />
-                  </div>
-                </section>
+                <PictureScope>
+                  <WithPicture fallback={emptyPlace('landing-page-sidebar-qr')}>
+                    <section className="landing-page-sidebar-qr">
+                      <div className="landing-page-sidebar-qr-frame">
+                        <SafePicture
+                          src={String(landingPage.qrCodeImageUrl)}
+                          alt="Landing page QR code"
+                          width={240}
+                          height={240}
+                          className="landing-page-sidebar-qr-image"
+                        />
+                      </div>
+                    </section>
+                  </WithPicture>
+                </PictureScope>
               ) : null}
 
               {hasCallToAction ? (
@@ -474,16 +532,19 @@ export default async function PublicLandingPage({
               ) : null}
 
               {hasLogo ? (
-                <section className="landing-page-sidebar-logo">
-                  <Image
-                    src={String(landingPage.logoUrl)}
-                    alt={landingPage.title ? `${landingPage.title} logo` : `${landingPage.eventName} logo`}
-                    width={320}
-                    height={160}
-                    unoptimized
-                    className="landing-page-logo"
-                  />
-                </section>
+                <PictureScope>
+                  <WithPicture fallback={emptyPlace('landing-page-sidebar-logo')}>
+                    <section className="landing-page-sidebar-logo">
+                      <SafePicture
+                        src={String(landingPage.logoUrl)}
+                        alt={landingPage.title ? `${landingPage.title} logo` : `${landingPage.eventName} logo`}
+                        width={320}
+                        height={160}
+                        className="landing-page-logo"
+                      />
+                    </section>
+                  </WithPicture>
+                </PictureScope>
               ) : null}
 
               {hasLegal ? (

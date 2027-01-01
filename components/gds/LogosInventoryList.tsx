@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  AdminResourceEmptyState,
   AdminResourceManager,
   type AdminResourceAction,
   type AdminResourceRecord,
@@ -12,6 +11,7 @@ import { useState } from 'react';
 import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminOperationText } from '@/lib/i18n/admin-operations';
+import InventoryEmptyState from '@/components/gds/InventoryEmptyState';
 
 export interface SerializedLogoRow {
   id: string;
@@ -39,30 +39,31 @@ const OWNER_LABEL = { global: 'Global', partner: 'Partner', event: 'Event' } as 
 
 export default function LogosInventoryList({ logos }: { logos: SerializedLogoRow[] }) {
   const language = useUiLanguage();
+  const t = (source: string) => adminOperationText(source, language);
   const { confirm } = useGdsConfirm();
   const [actionError, setActionError] = useState<string | null>(null);
   const records: Array<AdminResourceRecord & SerializedLogoRow> = logos.map((logo) => ({
     ...logo,
     id: logo.id,
     title: logo.name,
-    description: logo.description || 'Shared logo',
+    description: logo.description || t('Shared logo'),
     mediaSrc: logo.imageUrl,
     mediaAlt: logo.name,
     status:
       logo.scope && logo.scope !== 'global'
         ? getStatusChipContent(
-            { tone: logo.scope === 'event' ? 'active' : 'info', label: logo.source === 'messmass' ? 'Partner, from messmass' : OWNER_LABEL[logo.scope] },
+            { tone: logo.scope === 'event' ? 'active' : 'info', label: logo.source === 'messmass' ? t('Partner, from messmass') : t(OWNER_LABEL[logo.scope]) },
             { tone: logo.isActive ? 'active' : 'inactive', visibility: logo.isActive }
           )
         : getStatusChipContent({ tone: logo.isActive ? 'active' : 'inactive', visibility: logo.isActive }),
     metadata: [
-      logo.scope && logo.scope !== 'global' ? { label: OWNER_LABEL[logo.scope], value: logo.ownerName || 'Unknown' } : null,
-      { label: 'Partner defaults', value: String(logo.partnerDefaultCount) },
-      { label: 'Event assignments', value: String(logo.eventAssignmentCount) },
-      { label: 'Usage', value: String(logo.usageCount) },
-      logo.primaryPartnerName ? { label: 'Partner', value: logo.primaryPartnerName } : null,
-      !logo.primaryPartnerName && logo.primaryEventName ? { label: 'Event', value: logo.primaryEventName } : null,
-      !logo.primaryPartnerName && !logo.primaryEventName && (!logo.scope || logo.scope === 'global') ? { label: 'Scope', value: 'Unassigned shared logo' } : null,
+      logo.scope && logo.scope !== 'global' ? { label: t(OWNER_LABEL[logo.scope]), value: logo.ownerName || t('Unknown') } : null,
+      { label: t('Partner Defaults'), value: String(logo.partnerDefaultCount) },
+      { label: t('Event Assignments'), value: String(logo.eventAssignmentCount) },
+      { label: t('Usage'), value: String(logo.usageCount) },
+      logo.primaryPartnerName ? { label: t('Partner'), value: logo.primaryPartnerName } : null,
+      !logo.primaryPartnerName && logo.primaryEventName ? { label: t('Event'), value: logo.primaryEventName } : null,
+      !logo.primaryPartnerName && !logo.primaryEventName && (!logo.scope || logo.scope === 'global') ? { label: t('Used by'), value: t('Nobody yet') } : null,
     ].filter((item): item is { label: string; value: string } => Boolean(item)),
   }));
   const actions: Array<AdminResourceAction<AdminResourceRecord & SerializedLogoRow>> = [
@@ -79,7 +80,7 @@ export default function LogosInventoryList({ logos }: { logos: SerializedLogoRow
     },
     {
       id: 'edit',
-      label: 'Edit',
+      label: t('Edit'),
       kind: 'primary',
       onSelect: (logo) => {
         window.location.href = `/admin/logos/${logo.id}/edit`;
@@ -112,12 +113,12 @@ export default function LogosInventoryList({ logos }: { logos: SerializedLogoRow
 
   if (logos.length === 0) {
     return (
-      <AdminResourceEmptyState
+      <InventoryEmptyState
           title="No logos yet"
           description="Upload your first shared logo to start assigning it across partners and apps."
           action={
             <Link href="/admin/logos/new">
-              Upload Shared Logo
+              {t('Upload Shared Logo')}
             </Link>
           }
         />
@@ -126,6 +127,6 @@ export default function LogosInventoryList({ logos }: { logos: SerializedLogoRow
 
   return <>
     {actionError ? <InlineAlert title={adminOperationText('Asset sharing was not changed', language)} message={actionError} severity="error" /> : null}
-    <AdminResourceManager records={records} state="ready" actions={actions} />
+    <div data-whole-picture><AdminResourceManager records={records} state="ready" actions={actions} /></div>
   </>;
 }

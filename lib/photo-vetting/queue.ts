@@ -110,7 +110,7 @@ export function toPhotoQueueItem(doc: Document): PhotoQueueItem {
       }
     : null;
   const contact = guestContactOf(doc);
-  const name = contact.name ?? text(doc.userInfoDraft?.name) ?? text(doc.userName) ?? 'Guest';
+  const name = contact.name ?? text(doc.userInfoDraft?.name) ?? text(doc.userName) ?? 'User';
   const email = contact.email;
   const registered = typeof doc.userId === 'string' && Boolean(doc.userId) && doc.userId !== 'anonymous';
   return {

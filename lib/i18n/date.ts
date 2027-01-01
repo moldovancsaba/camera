@@ -1,6 +1,6 @@
 /**
- * The date and time under a photo, in the language of the event (camera#352). English keeps the server's own locale and time zone, exactly as before the
- * language existed; a Hungarian event shows Hungarian date words and **Budapest time**, whatever time zone the server runs in.
+ * The date and time under a photo, in the language of the event (camera#352) and in the events' time zone, **Budapest time** (the one the e-mails use,
+ * lib/email/variables.ts), whatever time zone the server runs in.
  */
 
 import type { UiLanguage } from './index';
@@ -15,6 +15,6 @@ export function formatDateTime(value: string, language: UiLanguage): string {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    ...(language === 'hu' ? { timeZone: 'Europe/Budapest' } : {}),
+    timeZone: 'Europe/Budapest',
   });
 }

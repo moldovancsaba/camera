@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS, type PartnerAccessRole, type PartnerAppKey } from '@/lib/db/schemas';
 import { apiBadRequest, apiNotFound, apiSuccess, withErrorHandler, requireAdmin, apiCreated } from '@/lib/api';
+import { isValidEmail } from '@/lib/photo-vetting/pending';
 import { getPartnerAccessSummary, upsertPartnerUserAccess } from '@/lib/partners/access';
 
 function parseAppKey(value: unknown): PartnerAppKey | null {
@@ -55,8 +56,8 @@ export const POST = withErrorHandler(async (
   const userName = typeof body.userName === 'string' ? body.userName.trim() : '';
   const isActive = body.isActive !== false;
 
-  if (!userEmail) {
-    throw apiBadRequest('userEmail is required.');
+  if (!isValidEmail(userEmail)) {
+    throw apiBadRequest('Enter a full e-mail address, such as name@example.com.');
   }
   if (!appKey) {
     throw apiBadRequest('appKey must be "events".');

@@ -19,6 +19,7 @@ const ALLOWED: Record<string, string> = {
   'app/api/e2e/bootstrap/route.ts': 'dev-only test fixtures, blocked in production',
   'app/api/internal/savetheworld/pledges/route.ts': 'only documents that the original is never shown on the public wall',
   'app/api/submissions/route.ts': 'writes the submission; the response goes to the fan who made it',
+  'lib/storage/serving-move.ts': 'server-only job: gives the field the new address when it is the same file as the framed picture; returns counts only',
   'lib/db/schemas.ts': 'type definition',
   'lib/events/event-export.ts': 'admin event export',
   'lib/savetheworld/publishSelfies.ts': 'query that decides which submissions to publish; reads no URL out',

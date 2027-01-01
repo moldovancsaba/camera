@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GdsIcons } from '@sovereignsquad/gds-core/client';
+import { GdsIcons, useGdsConfirm } from '@sovereignsquad/gds-core/client';
 import { notifyAdminError } from '@/components/admin/notify';
 import { Button } from '@/components/gds/PublicPrimitives';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminPageText } from '@/lib/i18n/admin-pages';
 
-/** A manager-only control for the event's public active/inactive state. */
+/** A manager-only control for the event's public active/inactive state: the state in words, and a question before a live event is switched off. */
 export default function EventStatusToggle({
   eventId,
   eventName,
@@ -20,6 +20,7 @@ export default function EventStatusToggle({
 }) {
   const router = useRouter();
   const language = useUiLanguage();
+  const { confirm } = useGdsConfirm();
   const [isActive, setIsActive] = useState(initialIsActive);
   const [isSaving, setIsSaving] = useState(false);
   const requestInFlight = useRef(false);
@@ -30,6 +31,19 @@ export default function EventStatusToggle({
   const toggleStatus = async () => {
     if (requestInFlight.current) return;
     requestInFlight.current = true;
+    if (isActive) {
+      const confirmed = await confirm({
+        title: adminPageText('Deactivate event', language),
+        targetName: eventName,
+        message: adminPageText('Users can no longer open this event until it is switched on again.', language),
+        danger: true,
+        confirmAction: 'confirm',
+      });
+      if (!confirmed) {
+        requestInFlight.current = false;
+        return;
+      }
+    }
     setIsSaving(true);
 
     try {
@@ -55,7 +69,7 @@ export default function EventStatusToggle({
   };
 
   const Icon = isActive ? GdsIcons.Eye : GdsIcons.EyeOff;
-  const tone = isActive ? 'var(--mantine-color-green-7)' : 'var(--mantine-color-red-7)';
+  const tone = isActive ? 'var(--admin-success)' : 'var(--admin-danger)';
 
   return (
     <Button
@@ -77,11 +91,12 @@ export default function EventStatusToggle({
           minHeight: 44,
           minWidth: 44,
           paddingInline: 10,
+          flexShrink: 0,
         },
-        section: { marginInlineEnd: 0 },
+        section: { marginInlineEnd: 4 },
       }}
     >
-      <span className="sr-only">{accessibleName}</span>
+      {adminPageText(isActive ? 'Active' : 'Inactive', language)}
     </Button>
   );
 }

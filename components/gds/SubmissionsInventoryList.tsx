@@ -2,10 +2,11 @@
 
 import {
   AdminResourceEmptyState,
-  AdminResourceManager,
   type AdminResourceAction,
   type AdminResourceRecord,
 } from '@sovereignsquad/gds-admin/client';
+import EventPicture from '@/components/admin/EventPicture';
+import { ResourceListGrid } from '@/components/gds/ResourceListGrid';
 
 export interface SerializedSubmissionRow {
   id: string;
@@ -33,7 +34,7 @@ function resolveDisplayName(userName: string | null | undefined): string {
   // have no userName, so guard before calling string methods to avoid an RSC
   // render crash on the admin submissions page.
   const normalized = (userName ?? '').trim();
-  return normalized && !isLegacyGuestName(normalized) ? normalized : 'Guest';
+  return normalized && !isLegacyGuestName(normalized) ? normalized : 'User';
 }
 
 export default function SubmissionsInventoryList({
@@ -49,8 +50,6 @@ export default function SubmissionsInventoryList({
       id: submission.id,
       title: displayName,
       description: submission.eventName || submission.partnerName || submission.frameName || 'Gallery item',
-      mediaSrc: submission.previewImageUrl || submission.imageUrl,
-      mediaAlt: `Photo by ${displayName}`,
       metadata: [
         { label: 'Email', value: submission.userEmail },
         { label: 'Frame', value: submission.frameName || 'frameless' },
@@ -64,15 +63,7 @@ export default function SubmissionsInventoryList({
       ].filter((item): item is { label: string; value: string } => Boolean(item)),
     };
   });
-  // WHAT: 'view' isn't a primary/secondary action, and 'download' is an icon
-  //     action, not a second secondary.
-  // WHY: GDS AdminResourceCard forces every non-danger primary/secondary
-  //     action to the "edit" semantic (fixed id, ignores our custom label) --
-  //     with both as text actions, "View" and "Download" rendered as two
-  //     identical "Edit" buttons, neither of which actually edits anything.
-  //     Viewing goes through onPreview below (its own "Preview" affordance);
-  //     download becomes an icon action so it isn't mislabelled "Edit"
-  //     either. Same pattern as EventsInventoryList.tsx.
+  // The photo opens with Preview below; Download stays a quiet button beside it.
   const actions: Array<AdminResourceAction<AdminResourceRecord & SerializedSubmissionRow>> = [
     {
       id: 'download',
@@ -96,10 +87,18 @@ export default function SubmissionsInventoryList({
   }
 
   return (
-    <AdminResourceManager
+    <ResourceListGrid
       records={records}
-      state="ready"
       actions={actions}
+      renderMedia={(submission) => (
+        <EventPicture
+          src={submission.previewImageUrl || submission.imageUrl}
+          alt={`Photo by ${submission.title}`}
+          width={600}
+          height={400}
+          style={{ aspectRatio: '3 / 2', height: 'auto', objectFit: 'contain', width: '100%' }}
+        />
+      )}
       onPreview={(submission) => {
         window.location.href = `/share/${submission.id}`;
       }}

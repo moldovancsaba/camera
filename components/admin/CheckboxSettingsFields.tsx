@@ -7,6 +7,8 @@
  * "Required" here is a choice an editor made, so it is also checked by the server: a photo saved without it is refused. The wording of the checkboxes themselves is the Dictionary's.
  */
 
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import type { CheckboxKind, CheckboxMode, EffectiveCheckbox, EffectiveCheckboxes } from '@/lib/events/checkbox-settings';
 
 export type CheckboxModes = Record<CheckboxKind, CheckboxMode>;
@@ -68,6 +70,8 @@ export interface CheckboxSettingsFieldsProps {
 }
 
 export default function CheckboxSettingsFields({ modes, onChange, level, followed, kinds = ROW_KINDS }: CheckboxSettingsFieldsProps) {
+  const language = useUiLanguage();
+  const t = (source: string, values?: { what: string }) => adminPageText(source, language, values);
   return (
     <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'minmax(0, 1fr)' }} data-checkbox-settings>
       {ROW_KINDS.filter((kind) => kinds.includes(kind)).map((kind) => {
@@ -77,22 +81,22 @@ export default function CheckboxSettingsFields({ modes, onChange, level, followe
         const value = noChoiceIsStandard && modes[kind] === '' ? 'off' : modes[kind];
         const first =
           level === 'event'
-            ? `Same as the partner (${followed ? describeEffective(kind, followed[kind]) : info.standard})`
-            : `Standard (${info.standard}, as before)`;
+            ? t('Same as the partner ({what})', { what: t(followed ? describeEffective(kind, followed[kind]) : info.standard) })
+            : t('Standard ({what}, as before)', { what: t(info.standard) });
         return (
           <label key={kind} style={{ display: 'grid', gap: '0.35rem', fontWeight: 700, gridTemplateColumns: 'minmax(0, 1fr)' }} data-checkbox-setting={kind} {...(kind === 'gallery' ? { 'data-gallery-consent-setting': true } : {})}>
-            {info.label}
+            {t(info.label)}
             <select value={value} onChange={(event) => onChange(kind, event.currentTarget.value as CheckboxMode)} style={{ minHeight: 44, padding: '0 0.75rem', width: '100%', minWidth: 0, maxWidth: '100%' }}>
               {noChoiceIsStandard ? null : <option value="">{first}</option>}
-              {kind === 'marketing' ? null : <option value="required">{info.required}</option>}
-              <option value="optional">{info.optional}</option>
-              <option value="off">{noChoiceIsStandard ? `${info.off} (standard)` : info.off}</option>
+              {kind === 'marketing' ? null : <option value="required">{t(info.required)}</option>}
+              <option value="optional">{t(info.optional)}</option>
+              <option value="off">{noChoiceIsStandard ? `${t(info.off)} (${t('standard')})` : t(info.off)}</option>
             </select>
-            <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', fontWeight: 400 }}>{info.help}</span>
+            <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', fontWeight: 400 }}>{t(info.help)}</span>
           </label>
         );
       })}
-      <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', margin: 0 }}>“Required” is checked by the server too: a photo saved without it is refused. Standard, where it is offered, is what the journey did before: required on the page only.</p>
+      <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', margin: 0 }}>{t('“Required” is checked by the server too: a photo saved without it is refused. Standard, where it is offered, is what the journey did before: required on the page only.')}</p>
     </div>
   );
 }

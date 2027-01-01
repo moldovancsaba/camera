@@ -481,7 +481,7 @@ export default function EventGalleryUpload({
             </strong>
             <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
               Drag and drop images, upload multiple files at once, or import a folder. Large files
-              are resized/compressed in the browser to fit the current Vercel upload path.
+              are made smaller in the browser before they are sent.
             </p>
             <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
               Supported: {ACCEPT_COPY}. Target upload size per file: under {formatBytes(MAX_DIRECT_UPLOAD_BYTES)}.
@@ -613,7 +613,7 @@ export default function EventGalleryUpload({
                 <div key={item.id} style={{ padding: '0.75rem' }}>
                   <div style={{ alignItems: 'flex-start', display: 'flex', gap: '1rem', justifyContent: 'space-between' }}>
                     <div style={{ display: 'grid', gap: '0.25rem', minWidth: 0 }}>
-                      <strong style={{ fontSize: '0.875rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <strong style={{ fontSize: '0.875rem', overflowWrap: 'anywhere' }}>
                         {item.sourceLabel}
                       </strong>
                       <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem' }}>

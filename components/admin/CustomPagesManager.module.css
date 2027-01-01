@@ -153,9 +153,18 @@
   }
 
   .editorColumns {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(320px, auto) minmax(460px, auto);
+    /* One column in normal flow: grid rows that may shrink put the preview on top of the fields. */
+    display: block;
     overflow: auto;
+  }
+
+  .previewPanel {
+    margin-top: 0.75rem;
+  }
+
+  /* The welcome page's own editor already has a live preview. */
+  .editorColumns[data-own-preview] .previewPanel {
+    display: none;
   }
 
   .formFields,
@@ -179,11 +188,6 @@
     height: calc(100dvh - 1rem);
     max-height: calc(100dvh - 1rem);
     padding: 0.75rem;
-  }
-
-  .editorColumns {
-    grid-template-rows: minmax(320px, auto) minmax(420px, auto);
-    gap: 0.75rem;
   }
 
   .previewPanel {

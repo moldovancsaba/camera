@@ -23,7 +23,7 @@ export default function TourReplayButton({
         clearTourSeen(tourId);
         controller.start();
       }}
-      style={{ alignItems: 'center', color: 'inherit', display: 'inline-flex', gap: 6 }}
+      style={{ alignItems: 'center', color: 'inherit', display: 'inline-flex', gap: 6, minHeight: 44 }}
     >
       <IconHelpCircle size={16} />
       {label ?? t('tour.show')}

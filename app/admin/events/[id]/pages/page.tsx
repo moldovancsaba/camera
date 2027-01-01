@@ -100,7 +100,7 @@ export default function EventJourneyPagesPage({ params }: { params: Promise<{ id
     <EditorScaffold
       eyebrow="Events"
       title={`${event.name} — ${journeyTitle}`}
-      description="Choose, edit and order the pages guests see for this event."
+      description="Choose, edit and order the pages users see for this event."
       maxWidth="100%"
       breadcrumbs={(
         <Breadcrumbs>

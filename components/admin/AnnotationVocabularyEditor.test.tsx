@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MantineProvider } from '@mantine/core';
+import { GdsConfirmProvider, OverlayManagerProvider } from '@sovereignsquad/gds-core/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GROUPS, resolveOver, resolveVocabulary, type EditableLevel, type StoredOption } from '@/lib/photo-vetting/vocabulary';
 import type { LevelView } from '@/lib/photo-vetting/vocabulary-level';
@@ -14,9 +15,9 @@ function viewOf(level: EditableLevel, stored: StoredOption[], upper: { general?:
 
 const render = (level: EditableLevel, stored: StoredOption[] = [], upper: { general?: unknown; partner?: unknown } = {}) =>
   renderToStaticMarkup(
-    <MantineProvider>
+    <MantineProvider><OverlayManagerProvider><GdsConfirmProvider>
       <AnnotationVocabularyEditor level={level} id={level === 'general' ? null : 'abc'} initial={viewOf(level, stored, upper)} />
-    </MantineProvider>
+    </GdsConfirmProvider></OverlayManagerProvider></MantineProvider>
   );
 
 const count = (html: string, pattern: RegExp) => (html.match(pattern) ?? []).length;
@@ -33,7 +34,7 @@ test('only current rejection reasons are editable; retired person-annotation gro
   assert.equal(count(html, /data-vocabulary-option=/g), 12, 'only standard rejection reasons are editable');
   lacks(html, /value="Female"/);
   lacks(html, /camera_gender_female/);
-  has(html, /camera_rejected_nudity/);
+  lacks(html, /camera_rejected_nudity/); // the stored key is not shown to people
   assert.equal(count(html, />Standard</g), 12);
 });
 

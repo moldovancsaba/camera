@@ -110,14 +110,14 @@ export default function FollowUpEmailsCard() {
       </div>
       {status ? (
         <span style={muted}>
-          {status.cronConfigured ? 'The daily job runs by itself.' : 'The daily job cannot run by itself yet: CRON_SECRET is not set on the Vercel project (issue 529). Until then it only runs when you press a button here.'} It sends from day {status.minAgeDays} after
+          {status.cronConfigured ? 'The daily job runs by itself.' : 'The daily job is not switched on yet, so it only runs when you press a button here.'} It sends from day {status.minAgeDays} after
           the event until day {status.maxAgeDays}, and at most {status.maxSendsPerRun} e-mails per run.
         </span>
       ) : null}
       {error ? <InlineAlert title="Not done" message={error} severity="error" /> : null}
       <Group gap="xs" wrap="wrap">
         <Button type="button" variant="light" loading={busy === 'count'} disabled={busy !== null} onClick={() => void run(true)}>
-          Count what would be sent (dry run)
+          Count what would be sent
         </Button>
         <Button type="button" disabled={busy !== null || counted === null || counted === 0 || confirming} onClick={() => setConfirming(true)}>
           Send now

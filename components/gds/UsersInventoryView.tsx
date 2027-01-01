@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import type { MongoConnectionDiagnosis } from '@/lib/db/mongo-errors';
 import AuthorizationMatrix from '@/components/admin/AuthorizationMatrix';
 import UserManagementActions from '@/components/admin/UserManagementActions';
@@ -33,6 +35,9 @@ export interface SerializedAdminUserRow {
   }>;
 }
 
+/** The names the page gives to people who gave none. */
+const NAMELESS = new Set(['', 'Anonymous User', 'Unknown']);
+
 type UserTableRow = SerializedAdminUserRow & Record<string, unknown>;
 
 export default function UsersInventoryView({
@@ -53,6 +58,8 @@ export default function UsersInventoryView({
   };
   dbError?: MongoConnectionDiagnosis | null;
 }) {
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
   const rows: UserTableRow[] = users.map((user, index) => ({
     ...user,
     id: `${user.email}-${index}`,
@@ -61,14 +68,14 @@ export default function UsersInventoryView({
   return (
     <AdminListPageShell
       eyebrow="Camera Core"
-      title="Global Users"
-      description="Global access management plus participation records derived from Camera submissions."
+      title="Users"
+      description="Who may work in Camera, and everybody who has sent a photo. Access to one partner is given on the page of that partner."
       status="Global Admin"
       stats={[
-        { label: 'Access-managed accounts', value: stats.accessManaged, iconKey: 'userShield' },
-        { label: 'Guest identities', value: stats.guests, iconKey: 'users' },
-        { label: 'Anonymous participants', value: stats.anonymous, iconKey: 'user' },
-        { label: 'Represented submissions', value: stats.representedSubmissions, iconKey: 'photoScan' },
+        { label: 'People who can sign in', value: stats.accessManaged, iconKey: 'userShield' },
+        { label: 'Known only from photos', value: stats.guests, iconKey: 'users' },
+        { label: 'Without a name', value: stats.anonymous, iconKey: 'user' },
+        { label: 'Photos', value: stats.representedSubmissions, iconKey: 'photoScan' },
       ]}
       search={{
         defaultValue: search,
@@ -80,23 +87,16 @@ export default function UsersInventoryView({
     >
       {users.length === 0 ? (
         <section style={{ padding: 'var(--mantine-spacing-xl)' }}>
-          <StateBlock variant="empty" title="No users yet" description="Waiting for first submissions" />
+          <StateBlock variant="empty" title={t('No users yet')} description={t('People appear here after their first photo or sign-in.')} />
         </section>
       ) : (
         <div style={{ display: 'grid', gap: 'var(--mantine-spacing-lg)' }}>
-          <AuthorizationMatrix description="Use this matrix when deciding whether a user belongs in global SSO admin management or in partner-scoped Camera assignments." />
-
-          <section
-            style={{
-              border: '1px solid var(--mantine-color-gray-3)',
-              borderRadius: 'var(--mantine-radius-md)',
-              padding: 'var(--mantine-spacing-md)',
-            }}
-          >
-            <p style={{ margin: 0 }}>
-              This page manages global Camera access today. Partner-level permissions are not modeled separately yet, so guest and participation records below are derived from submissions rather than a dedicated partner access table.
-            </p>
-          </section>
+          <details>
+            <summary>{t('Who may do what')}</summary>
+            <div style={{ marginTop: '1rem' }}>
+              <AuthorizationMatrix />
+            </div>
+          </details>
 
           <AdminDataTable<UserTableRow>
             rows={rows}
@@ -105,41 +105,41 @@ export default function UsersInventoryView({
             columns={[
               {
                 key: 'identity',
-                header: 'Identity',
+                header: t('Identity'),
                 rowHeader: true,
                 accessor: (row) => (
                   <div>
                     <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 'var(--mantine-spacing-xs)' }}>
                       <Link href={row.profileHref} style={{ fontWeight: 600, textDecoration: 'none' }}>
-                        {row.name || 'Anonymous'}
+                        {NAMELESS.has(row.name) ? t(row.name || 'Anonymous') : row.name}
                       </Link>
-                      {row.isAnonymous ? <StatusBadge {...getStatusBadgeProps('info', 'Anonymous')} /> : null}
-                      {row.type === 'administrator' ? <StatusBadge {...getStatusBadgeProps('info', 'Admin')} /> : null}
-                      {row.type === 'pseudo' && !row.mergedWith ? <StatusBadge {...getStatusBadgeProps('info', 'Pseudo')} /> : null}
-                      {!row.isActive ? <StatusBadge {...getStatusBadgeProps('inactive')} /> : null}
-                      {row.mergedWith ? <StatusBadge {...getStatusBadgeProps('active', 'Merged')} /> : null}
+                      {row.isAnonymous ? <StatusBadge {...getStatusBadgeProps('info', t('Anonymous'))} /> : null}
+                      {row.type === 'administrator' ? <StatusBadge {...getStatusBadgeProps('info', t('Admin'))} /> : null}
+                      {row.type === 'pseudo' && !row.mergedWith ? <StatusBadge {...getStatusBadgeProps('info', t('From photos'))} /> : null}
+                      {!row.isActive ? <StatusBadge {...getStatusBadgeProps('inactive', t('Inactive'))} /> : null}
+                      {row.mergedWith ? <StatusBadge {...getStatusBadgeProps('active', t('Merged'))} /> : null}
                     </div>
-                    <p style={{ color: 'var(--mantine-color-dimmed)', margin: '4px 0 0' }}>{row.accessLabel}</p>
+                    <p style={{ color: 'var(--mantine-color-dimmed)', margin: '4px 0 0' }}>{t(row.accessLabel)}</p>
                     <p style={{ color: 'var(--mantine-color-dimmed)', margin: 0 }}>{row.emailDisplay}</p>
                   </div>
                 ),
               },
               {
                 key: 'participation',
-                header: 'Participation',
+                header: t('Participation'),
                 accessor: (row) => (
                   <div style={{ display: 'grid', gap: 2 }}>
-                    <span>{row.photosCount} photos</span>
+                    <span>{adminPageText(row.photosCount === 1 ? '{n} photo' : '{n} photos', language, { n: row.photosCount })}</span>
                     <span style={{ color: 'var(--mantine-color-dimmed)' }}>
-                      Last event: {row.eventName || 'Unknown Event'}
+                      {t('Last event')}: {row.eventName && row.eventName !== 'Unknown Event' ? row.eventName : t('Unknown Event')}
                     </span>
-                    <span style={{ color: 'var(--mantine-color-dimmed)' }}>Registered: {row.collectedAtLabel}</span>
+                    <span style={{ color: 'var(--mantine-color-dimmed)' }}>{t('Registered')}: {row.collectedAtLabel}</span>
                   </div>
                 ),
               },
               {
                 key: 'actions',
-                header: 'Actions',
+                header: t('Actions'),
                 accessor: (row) => (
                   <UserManagementActions
                     user={{
@@ -158,7 +158,7 @@ export default function UsersInventoryView({
             renderMobileCard={(row) => (
               <div style={{ display: 'grid', gap: 'var(--mantine-spacing-sm)' }}>
                 <Link href={row.profileHref} style={{ fontWeight: 700, textDecoration: 'none' }}>
-                  {row.name || 'Anonymous'}
+                  {NAMELESS.has(row.name) ? t(row.name || 'Anonymous') : row.name}
                 </Link>
                 <p style={{ color: 'var(--mantine-color-dimmed)', margin: 0 }}>{row.emailDisplay}</p>
                 <UserManagementActions

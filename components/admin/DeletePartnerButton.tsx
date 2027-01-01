@@ -1,5 +1,7 @@
 'use client';
 
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -24,6 +26,8 @@ export default function DeletePartnerButton({
   eventCount = 0,
 }: DeletePartnerButtonProps) {
   const router = useRouter();
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { confirmDestructive } = useGdsConfirm();
@@ -53,16 +57,16 @@ export default function DeletePartnerButton({
     return (
       <InlineAlert
         severity="warning"
-        title="Cannot delete"
-        message={`This partner has ${eventCount} event${eventCount !== 1 ? 's' : ''}. Delete all events first before deleting the partner.`}
+        title={t("Cannot delete")}
+        message={`${t('This partner still has events. Delete them first.')} (${eventCount})`}
       />
     );
   }
 
   const confirmDelete = async () => {
     const confirmed = await confirmDestructive({
-      title: 'Delete partner',
-      message: 'The partner disappears from every list. A global admin can restore it at the bottom of the Partners page.',
+      title: t('Delete partner'),
+      message: t('The partner disappears from every list. A global admin can restore it at the bottom of the Partners page.'),
       targetName: partnerName,
     });
     if (confirmed) {
@@ -73,15 +77,16 @@ export default function DeletePartnerButton({
   return (
     <>
       {error ? (
-        <InlineAlert severity="error" title="Error" message={error} />
+        <InlineAlert severity="error" title={t("Error")} message={t(error)} />
       ) : null}
       <SemanticButton
-        action="delete"
+        action="partners:delete"
+        variant="danger"
         loading={isDeleting}
         disabled={isDeleting}
         onClick={() => void confirmDelete()}
       >
-        Delete Partner
+        {t("Delete Partner")}
       </SemanticButton>
     </>
   );

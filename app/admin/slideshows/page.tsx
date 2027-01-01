@@ -8,6 +8,9 @@ import SlideshowsInventoryList, {
   type SerializedSlideshowRow,
 } from '@/components/gds/SlideshowsInventoryList';
 import { formatAdminDate, mongoIdString } from '@/lib/gds/serialize-admin-rows';
+import ListPager from '@/components/admin/ListPager';
+import { PARTNERS_PAGE_SIZE as PAGE_SIZE, pageNumber } from '@/lib/partners/list';
+import { initialUiLanguages } from '@/lib/i18n/server-language';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 import PartnerContentDefaultsEditor from '@/components/admin/PartnerContentDefaultsEditor';
 import type { PartnerDefaultSlideshow } from '@/lib/db/schemas';
@@ -42,7 +45,7 @@ interface EventLookup {
 export default async function SlideshowsInventoryPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ search?: string }>;
+  searchParams?: Promise<{ search?: string; page?: string }>;
 }) {
   const session = await getSession();
   if (!isGlobalAdminSession(session)) {
@@ -57,6 +60,9 @@ export default async function SlideshowsInventoryPage({
   let globalSlideshowTemplates: ReturnType<typeof normalizeParentSlideshowTemplates>['slideshowTemplates'] = [];
   let globalDefaultSlideshowTemplateId: string | null = null;
   let globalSlideshowRevision = 0;
+  let total = 0;
+  let page = 1;
+  let pages = 1;
   let dbError = null;
 
   try {
@@ -76,6 +82,11 @@ export default async function SlideshowsInventoryPage({
         { slideshowId: { $regex: search, $options: 'i' } },
       ];
     }
+
+    total = await db.collection(COLLECTIONS.SLIDESHOWS).countDocuments(query);
+    pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    page = pageNumber(typeof resolvedSearchParams?.page === 'string' ? resolvedSearchParams.page : undefined, pages);
+    const { interfaceLanguage } = await initialUiLanguages();
 
     const slideshows = (await db
       .collection(COLLECTIONS.SLIDESHOWS)
@@ -98,8 +109,9 @@ export default async function SlideshowsInventoryPage({
           updatedAt: 1,
         },
       })
-      .sort({ updatedAt: -1, createdAt: -1 })
-      .limit(200)
+      .sort({ updatedAt: -1, createdAt: -1, _id: 1 })
+      .skip((page - 1) * PAGE_SIZE)
+      .limit(PAGE_SIZE)
       .toArray()) as unknown as SlideshowInventoryItem[];
 
     const eventIds = [...new Set(slideshows.map((slideshow) => slideshow.eventId).filter(Boolean))];
@@ -146,7 +158,7 @@ export default async function SlideshowsInventoryPage({
         refreshStrategy: slideshow.refreshStrategy ?? 'continuous',
         playMode: slideshow.playMode ?? 'loop',
         orderMode: slideshow.orderMode ?? 'fixed',
-        updatedAtLabel: formatAdminDate(slideshow.updatedAt || slideshow.createdAt),
+        updatedAtLabel: formatAdminDate(slideshow.updatedAt || slideshow.createdAt, interfaceLanguage),
       });
     }
 
@@ -160,7 +172,7 @@ export default async function SlideshowsInventoryPage({
       eyebrow="Resource Inventory"
       title="Slideshows"
       description="Manage event slideshow definitions, open the public player, or jump back to the owning event."
-      status={!dbError ? `${slideshowRows.length} found` : undefined}
+      stats={!dbError ? [{ label: 'Slideshows', value: total }] : undefined}
       search={{
         defaultValue: search,
         label: 'Search',
@@ -180,6 +192,7 @@ export default async function SlideshowsInventoryPage({
         slideshowRevision={globalSlideshowRevision}
       />
       <SlideshowsInventoryList slideshows={slideshowRows} />
+      {!dbError ? <ListPager basePath="/admin/slideshows" query={search ? { search } : {}} page={page} pages={pages} total={total} pageSize={PAGE_SIZE} /> : null}
     </AdminListPageShell>
   );
 }

@@ -402,11 +402,45 @@ html[data-app-lock] body {
 }
 
 /*
- * Admin control boundaries. The GDS theme owns the control colors, focus ring,
- * disabled states and sizing. This admin-only layer makes the edge of every
- * action and field visible, including the unstyled native buttons used by rich
- * text toolbars. It uses GDS semantic tokens and is limited to the admin shell;
- * guest-facing preview renderers can opt out to keep their output faithful.
+ * Admin-only colours (the user pages never read these). `html[...] body:has(...)` also covers windows drawn outside the admin shell (questions, menus).
+ * Explanation text: the library's grey is 3.3:1 on white and 4:1 on the dark page; one step stronger passes 4.5:1 in both themes.
+ */
+html body:has([data-camera-admin]) {
+  --mantine-color-dimmed: var(--mantine-color-gray-7);
+  --admin-edge: color-mix(in srgb, var(--mantine-color-text) 55%, var(--mantine-color-body));
+  --admin-link: var(--mantine-color-violet-8);
+  --admin-danger: var(--mantine-color-red-9);
+  --admin-success: var(--mantine-color-green-9);
+  --admin-warning: var(--mantine-color-orange-9);
+  --admin-info: var(--mantine-color-blue-9);
+}
+
+html[data-mantine-color-scheme='dark'] body:has([data-camera-admin]) {
+  --mantine-color-dimmed: var(--mantine-color-dark-1);
+  --admin-link: var(--mantine-color-violet-3);
+  --admin-danger: var(--mantine-color-red-4);
+  --admin-success: var(--mantine-color-green-4);
+  --admin-warning: var(--mantine-color-yellow-4);
+  --admin-info: var(--mantine-color-blue-3);
+}
+
+/* The top bar is fixed: a field the browser jumps to must stop below it, and above a Save bar that stays on screen. */
+html:has([data-camera-admin]) {
+  overflow-x: clip;
+  scroll-padding-top: 88px;
+}
+
+html:has([data-admin-save-bar]) {
+  scroll-padding-bottom: 88px;
+}
+
+[data-camera-admin] .mantine-AppShell-root {
+  overflow-x: clip;
+}
+
+/*
+ * Admin control boundaries: the edge of every action and field is visible in both themes, including the unstyled native buttons used by
+ * rich text toolbars. Limited to the admin shell; previews of user pages opt out to keep their output faithful.
  */
 [data-camera-admin] :is(
   button,
@@ -417,18 +451,10 @@ html[data-app-lock] body {
   .mantine-ActionIcon-root,
   .mantine-Tabs-tab,
   .mantine-SegmentedControl-control
-):not([data-admin-guest-preview] *) {
+):not([data-admin-guest-preview] *, .mantine-Burger-root) {
   border-style: solid;
   border-width: 1.5px;
-  border-color: color-mix(in srgb, var(--gds-vibe-text) 62%, var(--gds-vibe-border));
-}
-
-[data-camera-admin] .mantine-AppShell-root {
-  overflow-x: clip;
-}
-
-html:has([data-camera-admin]) {
-  overflow-x: clip;
+  border-color: var(--admin-edge);
 }
 
 [data-camera-admin] :is(
@@ -441,7 +467,7 @@ html:has([data-camera-admin]) {
   .mantine-NativeSelect-input,
   .mantine-Textarea-input
 ):not([data-admin-guest-preview] *) {
-  border: 2px solid color-mix(in srgb, var(--gds-vibe-text) 48%, var(--gds-vibe-border));
+  border: 2px solid var(--admin-edge);
 }
 
 [data-camera-admin] :is(
@@ -451,12 +477,220 @@ html:has([data-camera-admin]) {
   .mantine-Radio-radio,
   .mantine-Switch-track
 ):not([data-admin-guest-preview] *) {
-  border-color: color-mix(in srgb, var(--gds-vibe-text) 58%, var(--gds-vibe-border));
+  border-color: var(--admin-edge);
 }
 
 [data-camera-admin] :is(input[type='checkbox'], input[type='radio']):not([data-admin-guest-preview] *) {
   width: 1.5rem;
   height: 1.5rem;
-  accent-color: var(--gds-vibe-primary);
+  accent-color: var(--mantine-primary-color-filled);
   cursor: pointer;
+}
+
+/* The library's box around a checkbox is as wide as the checkbox, so it stays square and its tick in the middle. */
+[data-camera-admin] .mantine-Checkbox-inner {
+  --checkbox-size: 1.5rem;
+}
+
+[data-camera-admin] a.mantine-Breadcrumbs-breadcrumb {
+  color: var(--mantine-color-anchor);
+  text-decoration: underline;
+}
+
+/* A fold-out line reads as a control, not as a raw box around text. */
+[data-camera-admin] summary:not([data-admin-guest-preview] *) {
+  border-radius: 0.5rem;
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+}
+
+[data-tour-id='admin-account-panel'] button.mantine-UnstyledButton-root {
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+/* The Active / Inactive sign keeps its whole word inside the library's badge. */
+[data-camera-admin] .mantine-Badge-root:has([data-visibility]) {
+  flex-shrink: 0;
+  height: auto;
+  max-width: 100%;
+  min-height: 1.5rem;
+  overflow: visible;
+}
+
+[data-camera-admin] .mantine-Badge-root:has([data-visibility]) .mantine-Badge-label {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* Frames and logos are recognised by their whole picture; one that does not load leaves an empty place, never the browser's broken sign. */
+[data-camera-admin] [data-whole-picture] .mantine-Image-root {
+  object-fit: contain;
+}
+
+[data-camera-admin] [data-whole-picture] img:not([src]) {
+  visibility: hidden;
+}
+
+/* `danger` buttons (lib/gds/button-variant.ts): red words and edge, never the same as the main button. */
+body:has([data-camera-admin]) .mantine-Button-root[data-tone='danger']:not([data-disabled], :disabled, [data-admin-guest-preview] *) {
+  border-color: var(--admin-danger);
+  color: var(--admin-danger);
+}
+
+/* A link without its own style reads as a link. Buttons, cards and menu lines carry a class or their own colour. */
+[data-camera-admin] main a:not([class], [style*='color'], [data-admin-guest-preview] *) {
+  color: var(--admin-link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/*
+ * Message boxes: each kind has its own colour. The library mixes its colours from `--gds-bg-card`, a `light-dark()` token that the production
+ * build makes invalid, so all kinds came out the same grey there.
+ */
+[data-camera-admin] .mantine-Alert-root {
+  --admin-tone: var(--admin-info);
+  background-color: color-mix(in srgb, var(--admin-tone) 10%, var(--mantine-color-body));
+  border: 1px solid var(--admin-tone);
+  color: var(--mantine-color-text);
+}
+
+[data-camera-admin] .mantine-Alert-root[style*='color-red-'] {
+  --admin-tone: var(--admin-danger);
+}
+
+[data-camera-admin] .mantine-Alert-root:is([style*='color-teal-'], [style*='color-green-']) {
+  --admin-tone: var(--admin-success);
+}
+
+[data-camera-admin] .mantine-Alert-root:is([style*='color-yellow-'], [style*='color-orange-']) {
+  --admin-tone: var(--admin-warning);
+}
+
+[data-camera-admin] .mantine-Alert-root[style*='color-gray-'] {
+  --admin-tone: var(--admin-edge);
+}
+
+[data-camera-admin] .mantine-Alert-root :is(.mantine-Alert-icon, .mantine-Alert-title) {
+  color: var(--admin-tone);
+}
+
+/* A long option or a wide field never pushes the page off the screen. */
+[data-camera-admin] :is(input, select, textarea, fieldset):not([data-admin-guest-preview] *) {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* The library prints its own word "idle" over every upload box. */
+[data-camera-admin] input[type='file'][hidden] + .mantine-Stack-root > svg + .mantine-Badge-root[style*='gray'] {
+  display: none;
+}
+
+/* A choice of two or three: readable words on both the chosen and the other ones, in both themes (the library fixes a light track). */
+[data-camera-admin] .mantine-SegmentedControl-root {
+  background: var(--mantine-color-default-hover) !important;
+}
+
+[data-camera-admin] .mantine-SegmentedControl-indicator {
+  background: var(--mantine-primary-color-filled) !important;
+}
+
+[data-camera-admin] .mantine-SegmentedControl-label {
+  color: var(--mantine-color-text);
+}
+
+[data-camera-admin] .mantine-SegmentedControl-label[data-active] {
+  color: var(--mantine-color-white);
+}
+
+/* The Save bar of a long editor stays on screen. */
+[data-camera-admin] [data-admin-save-bar] {
+  background: var(--mantine-color-body);
+  border-top: 1px solid var(--admin-edge);
+  bottom: 0;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  position: sticky;
+  z-index: 2;
+}
+
+/* Name and language stand in the top bar on a wide screen only; hidden here too, because the script that leaves them out runs after the first picture of the page. */
+@media (max-width: 48em) {
+  [data-camera-admin] [data-desktop-header] {
+    display: none !important;
+  }
+}
+
+/* Number boxes stand two in a row on a phone, so the work starts on the first screen. */
+@media (max-width: 47.99em) {
+  [data-camera-admin] [data-compact-stats] > .mantine-SimpleGrid-root {
+    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-camera-admin] [data-admin-save-bar] .mantine-Button-root {
+    padding-inline: 0.5rem;
+  }
+
+  /* A long button text goes on two lines inside its button. */
+  [data-camera-admin] .mantine-Button-root:not([data-admin-guest-preview] *, [data-small-target] *) {
+    align-items: center;
+    display: inline-flex;
+    height: auto;
+    justify-content: center;
+    max-width: 100%;
+    padding-block: 0.375rem;
+  }
+
+  [data-camera-admin] .mantine-Button-root:not([data-admin-guest-preview] *, [data-small-target] *) .mantine-Button-label {
+    overflow: visible;
+    white-space: normal;
+  }
+
+  /* The page title takes the whole line; its button goes under it (a long button squeezed the title to one word a line). */
+  [data-camera-admin] .mantine-Group-root > div:has(> h1) {
+    min-width: 100%;
+  }
+
+  [data-camera-admin] [data-compact-stats] .mantine-Paper-root {
+    padding: 0.75rem;
+  }
+}
+
+/*
+ * A finger needs 44 px. Small marks inside a field (clear, open) and parts that opt out with `data-small-target` (a drawn grid) keep their size.
+ */
+@media (max-width: 47.99em) {
+  body:has([data-camera-admin]) :is(
+    button,
+    [role='button'],
+    .mantine-Button-root,
+    [role='tab'],
+    summary,
+    nav a,
+    input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+    select,
+    .mantine-Input-input
+  ):not([data-admin-guest-preview] *, [data-small-target], [data-small-target] *, .mantine-Input-section *, .mantine-Pill-remove, .mantine-PillsInput-root *) {
+    min-height: 44px;
+  }
+
+  /* Some drop-down lists carry a lower height of their own in the page. */
+  body:has([data-camera-admin]) select:not([data-admin-guest-preview] *, [data-small-target], [data-small-target] *) {
+    min-height: 44px !important;
+  }
+
+  body:has([data-camera-admin]) :is(.mantine-Burger-root, .mantine-ActionIcon-root, .mantine-CloseButton-root):not(
+    [data-admin-guest-preview] *, [data-small-target], [data-small-target] *, .mantine-Input-section *
+  ) {
+    min-width: 44px;
+  }
+
+  /* Under 16 px an iPhone zooms into the field. */
+  body:has([data-camera-admin]) :is(input, select, textarea):not([data-admin-guest-preview] *) {
+    font-size: max(1rem, 16px);
+  }
 }

@@ -10,6 +10,8 @@ import SemanticButton from '@/components/gds/CameraSemanticButton';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import { AdminCheckbox, FormSection } from '@sovereignsquad/gds-admin/client';
 import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 import { notifyAdminError, notifyAdminSuccess } from '@/components/admin/notify';
 
 interface Rollout {
@@ -21,6 +23,7 @@ interface Rollout {
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'The request failed');
 
 export default function JourneyDefaultsSettingsPage() {
+  const language = useUiLanguage();
   const [rollout, setRollout] = useState<Rollout | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -88,13 +91,13 @@ export default function JourneyDefaultsSettingsPage() {
               onChange={(checked) => setRollout((current) => (current ? { ...current, applyToExistingEvents: checked } : current))}
             />
           </FormSection>
-          <div style={{ alignItems: 'center', display: 'flex', gap: '1rem', justifyContent: 'space-between' }}>
+          <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between' }}>
             <SemanticButton action="defaults-rollout:save" type="submit" loading={isSaving}>
               Save
             </SemanticButton>
             {rollout.updatedAt ? (
               <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem' }} suppressHydrationWarning>
-                Last saved {new Date(rollout.updatedAt).toLocaleString()}
+                Last saved {formatAdminDateTime(rollout.updatedAt, language)}
                 {rollout.updatedBy ? ` by ${rollout.updatedBy}` : ''}
               </span>
             ) : null}

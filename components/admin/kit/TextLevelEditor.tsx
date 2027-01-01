@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react';
 import { GdsInline, GdsStack, InlineAlert, LabelTag, MetadataText, SectionPanel } from '@sovereignsquad/gds-core/client';
 import { AdminSelect, AdminTextInput } from '@sovereignsquad/gds-admin/client';
+import { useLeaveQuestion } from '@/components/admin/useLeaveQuestion';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { groupedCatalog } from '@/lib/i18n/catalog';
 import { isUiLanguage, UI_LANGUAGES, UI_LANGUAGE_LABELS, uiLanguageOptionLabel, type UiLanguage } from '@/lib/i18n';
@@ -38,6 +39,12 @@ const clean = (texts: TextsByLanguage): TextsByLanguage =>
     UI_LANGUAGES.map((language) => [language, Object.fromEntries(Object.entries(texts[language] ?? {}).map(([key, text]) => [key, text.trim() ? text : '']))] as const).filter(([, map]) => Object.keys(map).length > 0)
   );
 
+/** A plain name for a text from its key, without the part the heading above it already says: `welcome.screenAlt` is "Screen picture description". */
+export function textName(key: string): string {
+  const words = key.split('.').slice(1).join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/\balt\b/g, 'picture description').replace(/\baria\b/g, 'for screen readers').replace(/\bcta\b/g, 'button');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default function TextLevelEditor({ own, inherited, initialLanguage = 'en', busy, error, saved, onSave }: TextLevelEditorProps) {
   const [language, setLanguage] = useState<UiLanguage>(initialLanguage);
   const [draft, setDraft] = useState<TextsByLanguage>(() => clean(own));
@@ -45,6 +52,7 @@ export default function TextLevelEditor({ own, inherited, initialLanguage = 'en'
   const groups = useMemo(() => groupedCatalog(), []);
 
   const dirty = JSON.stringify(clean(draft)) !== JSON.stringify(clean(own));
+  useLeaveQuestion(dirty);
   const written = Object.keys(draft[language] ?? {}).length;
   const query = search.trim().toLowerCase();
 
@@ -79,9 +87,6 @@ export default function TextLevelEditor({ own, inherited, initialLanguage = 'en'
 
   return (
     <GdsStack gap="lg">
-      {error ? <InlineAlert title="That did not work" message={error} severity="error" /> : null}
-      {saved && !dirty ? <InlineAlert title="Saved" message="The texts are saved. Pages show them the next time they load." severity="info" /> : null}
-
       <GdsInline gap="md" align="end">
         <AdminSelect
           name="text-language"
@@ -90,19 +95,8 @@ export default function TextLevelEditor({ own, inherited, initialLanguage = 'en'
           onChange={(next) => { if (isUiLanguage(next)) setLanguage(next); }}
           data={UI_LANGUAGES.map((code) => ({ value: code, label: uiLanguageOptionLabel(code) }))}
         />
-        <AdminTextInput name="text-search" label="Find a text" value={search} onChange={setSearch} placeholder="Part of a text or its name" />
-        <SemanticButton action="texts:save" loading={busy} disabled={busy || !dirty || anyProblem} onClick={() => void onSave(clean(draft))}>
-          Save the texts
-        </SemanticButton>
-        <SemanticButton action="texts:discard" variant="secondary" disabled={busy || !dirty} onClick={() => setDraft(clean(own))}>
-          Discard the changes
-        </SemanticButton>
+        <AdminTextInput name="text-search" label="Find a text" value={search} onChange={setSearch} placeholder="Part of a text" />
       </GdsInline>
-      {query && ['loading', 'töltőd', 'capture', 'upload'].some((term) => query.includes(term)) ? (
-        <MetadataText>
-          These are separate messages: capture.loading is the full-screen page-loading text, event.loading is event-specific, and reframe.uploading is photo-upload progress. Edit capture.loading in “Full-screen capture loading”.
-        </MetadataText>
-      ) : null}
       <MetadataText>
         {written} text{written === 1 ? '' : 's'} written at this level in {UI_LANGUAGE_LABELS[language]}. Missing text follows the level above; use “Hide this text” to save an empty value. Nothing is copied down.
       </MetadataText>
@@ -122,7 +116,7 @@ export default function TextLevelEditor({ own, inherited, initialLanguage = 'en'
                 return (
                   <GdsStack key={entry.key} gap="xs">
                     <GdsInline gap="sm" align="center">
-                      <strong>{entry.key}</strong>
+                      <strong>{textName(entry.key)}</strong>
                       {hasOwn ? <LabelTag tone={value ? 'success' : 'neutral'} label={value ? 'Own' : 'Hidden'} /> : <LabelTag tone="neutral" label={`From ${above.source}`} />}
                     </GdsInline>
                     <AdminTextInput
@@ -153,6 +147,19 @@ export default function TextLevelEditor({ own, inherited, initialLanguage = 'en'
           </SectionPanel>
         );
       })}
+
+      <div data-admin-save-bar>
+        {error ? <InlineAlert title="That did not work" message={error} severity="error" /> : null}
+        <GdsInline gap="xs" align="center">
+          <SemanticButton action="texts:save" loading={busy} disabled={busy || !dirty || anyProblem} onClick={() => void onSave(clean(draft))}>
+            Save the texts
+          </SemanticButton>
+          <SemanticButton action="texts:discard" variant="secondary" disabled={busy || !dirty} onClick={() => setDraft(clean(own))}>
+            Discard the changes
+          </SemanticButton>
+          {dirty && !anyProblem ? null : <MetadataText>{anyProblem ? 'Fix the marked texts before saving.' : saved ? 'Saved. Pages show the new texts the next time they load.' : 'Everything is saved.'}</MetadataText>}
+        </GdsInline>
+      </div>
     </GdsStack>
   );
 }

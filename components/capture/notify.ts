@@ -13,11 +13,12 @@ export function clearCaptureNotices(): void {
   notifications.clean();
 }
 
-export function notifyCapture(tone: 'success' | 'warning' | 'error', message: string): void {
+/** `sticky` keeps the notice until the user closes it or the next one replaces it: something they must act on, or must not miss. */
+export function notifyCapture(tone: 'success' | 'warning' | 'error', message: string, options: { sticky?: boolean } = {}): void {
   clearCaptureNotices();
   showGdsNotification({
     message: message.replace(/\s*\n+\s*/g, ' ').trim(),
     tone,
-    autoClose: tone === 'error' ? 10_000 : 5_000,
+    autoClose: options.sticky ? false : tone === 'error' ? 10_000 : 5_000,
   });
 }

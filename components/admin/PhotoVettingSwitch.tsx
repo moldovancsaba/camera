@@ -76,7 +76,7 @@ export default function PhotoVettingSwitch({ eventId, required, moderationEnable
           </strong>
           <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
             {required
-              ? 'New photos wait here until an event manager approves them. The guest sees the shapes of the frame, and gets the link by email after approval.'
+              ? 'New photos wait here until an event manager approves them. The user sees the shapes of the frame, and gets the link by email after approval.'
               : 'New photos are published at once, with the frame, as before.'}
           </p>
         </div>
@@ -114,11 +114,11 @@ export default function PhotoVettingSwitch({ eventId, required, moderationEnable
             </strong>
             <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
               {moderationEnabled
-                ? 'New consent-eligible photos enter the shared AI screening queue while vetting is on. It only highlights possible concerns; a human still reviews and decides every photo.'
+                ? 'While vetting is on, an AI looks at new photos that have consent. It only highlights possible concerns; a human still reviews and decides every photo.'
                 : 'Optional screening of new photos for possible nudity, sexual content, hate symbols or words, alcohol, drugs, violence, weapons and middle-finger gestures. Turn photo vetting on first; human review remains in control.'}
               {moderationConfigured
-                ? ' The server connection is configured; no service failure can approve or reject a photo.'
-                : ' The server connection is not configured. Add CAMERA_MODERATION_API_KEY to the approved server secret store before enabling this option.'}
+                ? ' The precheck can never approve or reject a photo by itself.'
+                : ' It is not set up on this site yet, so it cannot be turned on. Ask the technical team to set it up.'}
             </p>
           </div>
           {canChange ? (

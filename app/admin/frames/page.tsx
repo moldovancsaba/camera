@@ -12,6 +12,8 @@ import { redirect } from 'next/navigation';
 import AdminListPageShell from '@/components/admin/AdminListPageShell';
 import FramesInventoryList, { type SerializedFrameRow } from '@/components/gds/FramesInventoryList';
 import { mongoIdString } from '@/lib/gds/serialize-admin-rows';
+import ListPager from '@/components/admin/ListPager';
+import { PARTNERS_PAGE_SIZE as PAGE_SIZE, pageNumber } from '@/lib/partners/list';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 import AdvancedFrameLayout from '@/components/admin/AdvancedFrameLayout';
 
@@ -57,7 +59,7 @@ function inferFrameScope(frame: FrameListItem): 'global' | 'partner' | 'event' {
 export default async function FramesPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ search?: string; scope?: string }>;
+  searchParams?: Promise<{ search?: string; scope?: string; page?: string }>;
 }) {
   const session = await getSession();
   if (!isGlobalAdminSession(session)) {
@@ -68,6 +70,8 @@ export default async function FramesPage({
   let matchingFrameCount = 0;
   let activeFrameCount = 0;
   let assignmentCount = 0;
+  let page = 1;
+  let pages = 1;
   let dbError = null;
   const resolvedSearchParams = searchParams ? await searchParams : {};
   const search = typeof resolvedSearchParams?.search === 'string' ? resolvedSearchParams.search.trim() : '';
@@ -86,14 +90,17 @@ export default async function FramesPage({
         }
       : null;
     const query = (showAll ? (searchFilter ?? {}) : searchFilter ? { $and: [GLOBAL_FILTER, searchFilter] } : GLOBAL_FILTER) as unknown as Filter<Frame>;
-    const [frameDocs, totalFrames, activeFrames, matchingFrameIdDocs, eventAssignments] = await Promise.all([
+    matchingFrameCount = await db.collection<Frame>(COLLECTIONS.FRAMES).countDocuments(query);
+    pages = Math.max(1, Math.ceil(matchingFrameCount / PAGE_SIZE));
+    page = pageNumber(typeof resolvedSearchParams?.page === 'string' ? resolvedSearchParams.page : undefined, pages);
+    const [frameDocs, activeFrames, matchingFrameIdDocs, eventAssignments] = await Promise.all([
       db
         .collection<Frame>(COLLECTIONS.FRAMES)
         .find(query)
-        .sort({ createdAt: -1 })
-        .limit(20)
+        .sort({ createdAt: -1, _id: 1 })
+        .skip((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
         .toArray(),
-      db.collection<Frame>(COLLECTIONS.FRAMES).countDocuments(query),
       db.collection<Frame>(COLLECTIONS.FRAMES).countDocuments({ ...query, isActive: true }),
       db
         .collection<Frame>(COLLECTIONS.FRAMES)
@@ -112,7 +119,6 @@ export default async function FramesPage({
         .toArray(),
     ]);
     const assignmentsByFrameId = new Map(eventAssignments.map((entry) => [entry._id, entry.count]));
-    matchingFrameCount = totalFrames;
     activeFrameCount = activeFrames;
     assignmentCount = matchingFrameIdDocs.reduce(
       (sum, frame) => sum + (assignmentsByFrameId.get(frame.frameId) ?? 0),
@@ -214,6 +220,7 @@ export default async function FramesPage({
       dbError={dbError}
     >
       <FramesInventoryList frames={frameRows} />
+      {!dbError ? <ListPager basePath="/admin/frames" query={{ ...(showAll ? { scope: 'all' } : {}), ...(search ? { search } : {}) }} page={page} pages={pages} total={matchingFrameCount} pageSize={PAGE_SIZE} /> : null}
       {!showAll ? <AdvancedFrameLayout level={{ scope: 'global' }} /> : null}
     </AdminListPageShell>
   );

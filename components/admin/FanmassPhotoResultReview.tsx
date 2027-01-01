@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useId, useRef, useState } from 'react';
-import Image from 'next/image';
+import EventPicture from '@/components/admin/EventPicture';
 import { useRouter } from 'next/navigation';
 import { Button, Card, Stack, Text } from '@/components/gds/PublicPrimitives';
 import type { FanmassEventPhoto, FanmassQueueStatus } from '@/lib/fanmass/photo-results';
@@ -493,9 +493,8 @@ export default function FanmassPhotoResultReview({
       <Card>
         <Stack gap="sm">
           <Text fw={700}>{t('Fanmass status:')} {t(STATUS_LABEL[item.queueStatus])}</Text>
-          <Text size="sm" c="dimmed">{t('Photo reference:')} {item.submissionId}</Text>
+          <Text size="sm" c="dimmed">{t('Photo taken')}: {formatDateTime(item.createdAt, language)}</Text>
           <Text size="sm" c="dimmed">{t('Queue updated:')} {formatDateTime(item.queueUpdatedAt, language)}</Text>
-          {result ? <Text size="sm" c="dimmed">{t('Result revision')} {result.sourceRevision.slice(0, 12)} · {t('generation')} {result.analysisGeneration}</Text> : null}
           {item.errorCode ? <Text c="red" size="sm">{t('Processing issue:')} {item.errorCode}</Text> : null}
           {item.confirmed ? (
             <Text c="teal" fw={700} size="sm">{t('Confirmed by')} {item.confirmedBy ?? t('an event reviewer')} · {formatDateTime(item.confirmedAt, language)}</Text>
@@ -532,7 +531,7 @@ export default function FanmassPhotoResultReview({
               onPointerCancel={cancelPhotoPointer}
               dir="ltr" style={{ display: 'inline-block', lineHeight: 0, maxWidth: '100%', position: 'relative', touchAction: editing && !rawJsonMode ? 'none' : 'auto', userSelect: 'none', cursor: editing && !rawJsonMode && drawMode ? 'crosshair' : 'default' }}
             >
-              <Image draggable={false} src={item.photoUrl} alt={t('Original photo analysed by Fanmass')} width={1600} height={1200} unoptimized priority style={{ display: 'block', height: 'auto', maxHeight: 'calc(100vh - 13rem)', maxWidth: '100%', width: 'auto' }} />
+              <EventPicture draggable={false} src={item.photoUrl} alt={t('Original photo analysed by Fanmass')} width={1600} height={1200} priority style={{ display: 'block', height: 'auto', maxHeight: 'calc(100vh - 13rem)', maxWidth: '100%', width: 'auto' }} />
               {displayResult ? (
                 <div aria-label={editing && !rawJsonMode ? t('Editable detection boxes') : t('Fanmass result boxes')} style={{ inset: 0, position: 'absolute' }}>
                   {photoPeople.map((person, index) => <PercentBox key={`person-${person.id}`} {...person.box} label={`${t('Person')} ${index + 1}`} language={language} colour="var(--mantine-color-yellow-5)" interactive={editing && !rawJsonMode && !drawMode} onPointerDown={(event) => beginBoxInteraction(event, 'people', index)} onResizePointerDown={(event) => beginBoxInteraction(event, 'people', index, true)} />)}

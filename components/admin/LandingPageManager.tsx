@@ -9,6 +9,7 @@ import { IconCopy, IconExternalLink, IconPencil, IconPlus, IconTrash } from '@ta
 import { EmptyState, InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
 import { notifyAdminError, notifyAdminSuccess } from '@/components/admin/notify';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
+import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
 
 export interface LandingPageListItem {
   _id: string;
@@ -138,7 +139,7 @@ export default function LandingPageManager({
             <article key={page._id} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.875rem', display: 'grid', gap: '1rem', padding: '1rem' }}>
               <div style={{ alignItems: 'flex-start', display: 'flex', gap: '0.75rem', justifyContent: 'space-between' }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
                     {page.title?.trim() || page.slug}
                   </strong>
                   <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: '0.25rem 0 0', wordBreak: 'break-all' }}>
@@ -166,7 +167,7 @@ export default function LandingPageManager({
                   Embedded experience: {page.targetType === 'layout' ? 'Layout' : 'Slideshow'} · {page.targetName}
                 </p>
                 <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-                  Created {new Date(page.createdAt).toLocaleDateString()}
+                  Created {formatAdminDate(page.createdAt)}
                 </p>
               </div>
 

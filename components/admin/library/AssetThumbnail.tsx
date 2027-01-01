@@ -6,7 +6,9 @@
  * (owner, 2026-10-08: visual elements have to be visible). One component for every list of every library (camera#361).
  */
 
+import { useState } from 'react';
 import Image from 'next/image';
+import { isMissingImagePlaceholder } from '@/lib/media/placeholder';
 
 interface AssetThumbnailProps {
   url: string | null | undefined;
@@ -23,16 +25,21 @@ const BOX = { aspectRatio: '16 / 9', background: 'var(--mantine-color-gray-3)', 
 
 export default function AssetThumbnail({ url, name, noun = 'item', width = 160, onError }: AssetThumbnailProps) {
   const size = typeof width === 'number' ? `${width}px` : width;
-  if (!url) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const fail = () => {
+    setBroken(url ?? null);
+    onError?.();
+  };
+  if (!url || broken === url) {
     return (
-      <div role="img" aria-label={`This ${noun} has no picture`} style={{ ...BOX, width: size, display: 'grid', placeItems: 'center', color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', textAlign: 'center' }}>
+      <div role="img" aria-label={`This ${noun} has no picture`} style={{ ...BOX, background: 'var(--mantine-color-default-hover)', width: size, display: 'grid', placeItems: 'center', color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', textAlign: 'center' }}>
         No picture
       </div>
     );
   }
   return (
     <div style={{ ...BOX, width: size }}>
-      <Image src={url} alt={name || noun} width={320} height={180} unoptimized onError={onError} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} />
+      <Image src={url} alt={name || noun} width={320} height={180} unoptimized onError={fail} onLoad={(event) => isMissingImagePlaceholder(url, event.currentTarget.naturalWidth, event.currentTarget.naturalHeight) && fail()} style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }} />
     </div>
   );
 }

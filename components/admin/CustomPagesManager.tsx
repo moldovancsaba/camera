@@ -246,7 +246,7 @@ export default function CustomPagesManager({ eventId, pickerLevel, journeyTitle:
   const rows = journeyContext
     ? effectiveJourney(pagesWithPlaceholder, { ...journeyContext, defaultOrders, acceptanceOnWhoAreYou: acceptanceEnabled, includeFrameMessageSelectionPage: true })
     : sortedPages.map((page) => ({ kind: 'own' as const, page }));
-  // When the acceptance is attached to the Who-are-you page, the Accept page is intentionally absent from the journey list. Keep its editor reachable as configuration, without presenting it as another guest step.
+  // When the acceptance is attached to the Who-are-you page, the Accept page is intentionally absent from the journey list. Keep its editor reachable as configuration, without presenting it as another step.
   const consentSettingsRow = journeyContext && acceptanceEnabled
     ? effectiveJourney(pagesWithPlaceholder, { ...journeyContext, defaultOrders, acceptanceOnWhoAreYou: false, includeFrameMessageSelectionPage: true }).find((row) => row.kind !== 'step' && row.page.pageType === CustomPageType.ACCEPT)
     : undefined;
@@ -301,7 +301,7 @@ export default function CustomPagesManager({ eventId, pickerLevel, journeyTitle:
         : type === CustomPageType.ACCEPT
           ? 'Please accept'
           : type === CustomPageType.RESTART
-            ? 'Ready for the next guest?'
+            ? 'Ready for the next photo?'
             : type === CustomPageType.WELCOME
               ? 'Welcome'
               : 'Next step';
@@ -478,7 +478,7 @@ export default function CustomPagesManager({ eventId, pickerLevel, journeyTitle:
 
   return (
     <section style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', padding: '1.5rem' }}>
-      <div style={{ display: 'grid', gap: '1.5rem' }}>
+      <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {saveError ? <InlineAlert title="Could not save pages" message={saveError} severity="error" /> : null}
         <div style={{ alignItems: 'flex-start', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between' }}>
           <div style={{ display: 'grid', gap: '0.25rem' }}>
@@ -507,7 +507,7 @@ export default function CustomPagesManager({ eventId, pickerLevel, journeyTitle:
         </div>
 
       {/* Page List */}
-        <div style={{ display: 'grid', gap: '0.75rem' }}>
+        <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {pageRows.map(({ row }, index) => {
           if (row.kind === 'default') {
             if (row.page.pageId === DEFAULT_FRAME_MESSAGE_SELECTION_PAGE_ID) {
@@ -523,14 +523,14 @@ export default function CustomPagesManager({ eventId, pickerLevel, journeyTitle:
                       </div>
                       <strong style={{ fontSize: '0.875rem' }}>Frame and message selection</strong>
                       <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>
-                        Move this page anywhere in the guest journey. Before Take Photo it sets the photo about to be taken. TOVÁBB uploads immediately, so a selector after that point sets the next photo. Message-only mode lists every available message and automatically uses a frame that carries it.
+                        Move this page anywhere in the user journey. Before or after Take Photo, the choice is for this photo: after Take Photo it is asked before the photo is sent. Message-only mode lists every available message and automatically uses a frame that carries it.
                       </span>
                     </div>
-                    <label style={{ display: 'grid', flex: '1 1 16rem', gap: '0.35rem', maxWidth: '24rem' }}>
+                    <label style={{ display: 'grid', flex: '1 1 16rem', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', maxWidth: '24rem', minWidth: 0 }}>
                       <span>Frame and message choices on this page</span>
-                      <select value={selectionDisplay} onChange={(event) => setSelectionDisplay(event.currentTarget.value as FrameMessageSelectionDisplay)}>
+                      <select style={{ maxWidth: '100%', width: '100%' }} value={selectionDisplay} onChange={(event) => setSelectionDisplay(event.currentTarget.value as FrameMessageSelectionDisplay)}>
                         <option value="automatic">Follow the Frames page settings</option>
-                        <option value="show">Let guests choose frame and message when available</option>
+                        <option value="show">Let users choose frame and message when available</option>
                         <option value="hide">Hide frame choices; follow the Frames page for messages</option>
                         <option value="messages-only">Hide frame choices; show all available messages</option>
                       </select>
@@ -586,11 +586,11 @@ export default function CustomPagesManager({ eventId, pickerLevel, journeyTitle:
                 style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.875rem', padding: '1rem' }}
             >
               {/* Order indicators */}
-                <div style={{ alignItems: 'center', display: 'flex', gap: '1rem' }}>
+                <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
                   <MoveButtons canUp={canMove(page.pageId, -1)} canDown={canMove(page.pageId, 1)} onUp={() => handleMove(page.pageId, -1)} onDown={() => handleMove(page.pageId, 1)} />
 
               {/* Page info */}
-                  <div style={{ display: 'grid', flex: 1, gap: '0.25rem' }}>
+                  <div style={{ display: 'grid', flex: '1 1 10rem', gap: '0.25rem', minWidth: 0, overflowWrap: 'anywhere' }}>
                     <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                       <code style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem' }}>
                     #{index + 1}
@@ -935,7 +935,7 @@ function PageEditModal({
 
   return (
     <form className={styles.editorForm} onSubmit={handleSubmit}>
-      <div className={styles.editorColumns} data-journey-editor-columns>
+      <div className={styles.editorColumns} data-journey-editor-columns data-own-preview={page.pageType === CustomPageType.WELCOME ? '' : undefined}>
         <div className={styles.formFields}>
         <div style={{ display: 'grid', gap: '1rem' }}>
         <Field
@@ -971,7 +971,7 @@ function PageEditModal({
                 checked={pictureLink}
                 onChange={setPictureLink}
                 label="The whole picture is a link to the URL"
-                helper="A tap on the picture opens the URL above. Keep Continue on if guests should also be able to move to the next page."
+                helper="A tap on the picture opens the URL above. Keep Continue on if users should also be able to move to the next page."
               />
               <Check
                 checked={hideVisitButton}
@@ -1288,15 +1288,15 @@ function PageEditModal({
               helper="If checked, frame overlay is visible during live camera view."
             />
 
-            <DividerLabel>Photo framing for guests</DividerLabel>
+            <DividerLabel>Photo framing for users</DividerLabel>
             <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem', margin: 0 }}>
-              Choose which adjustments guests can make after taking a photo. Unset options keep the current behavior for existing events.
+              Choose which adjustments users can make after taking a photo. Unset options keep the current behavior for existing events.
             </p>
             <Check
               checked={allowZoomOut}
               onChange={setAllowZoomOut}
               label="Allow zooming out to show more of the selfie"
-              helper="When off, guests cannot zoom out beyond the default crop."
+              helper="When off, users cannot zoom out beyond the default crop."
             />
             <Check
               checked={allowZoomIn}

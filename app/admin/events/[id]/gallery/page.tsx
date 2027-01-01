@@ -88,7 +88,7 @@ export default async function EventGalleryPage({ params }: { params: Promise<{ i
         <div style={{ padding: '1.5rem', borderBottom: '1px solid var(--mantine-color-default-border)' }}>
           <Title order={2}>Event Gallery</Title>
           <Text c="dimmed" mt="xs">
-            Photos of this event. Guest photos need verified consent; photos that went through vetting also need approval.
+            Photos of this event. Photos taken by users need verified consent; photos that went through vetting also need approval.
           </Text>
         </div>
         <EventGallery

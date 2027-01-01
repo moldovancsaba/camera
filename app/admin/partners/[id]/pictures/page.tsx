@@ -5,6 +5,8 @@
  * the partner shows unless its own page or setting has a picture. Nothing is copied into an event; a picture an event set is its own and wins.
  */
 
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { GdsStack, InlineAlert, SectionPanel, StateBlock } from '@sovereignsquad/gds-core/client';
@@ -20,6 +22,8 @@ interface Payload<T> {
 
 export default function PartnerPicturesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
   const [name, setName] = useState('');
   const [saved, setSaved] = useState<PartnerPictures>({});
   const [draft, setDraft] = useState<PartnerPictures>({});
@@ -77,35 +81,35 @@ export default function PartnerPicturesPage({ params }: { params: Promise<{ id: 
 
   return (
     <GdsStack gap="lg">
-      <nav aria-label="Breadcrumb">
-        <Link href="/admin/partners">Partners</Link>
+      <nav aria-label={t("Breadcrumb")}>
+        <Link href="/admin/partners">{t('Partners')}</Link>
         <span aria-hidden> / </span>
         <Link href={`/admin/partners/${id}`}>{name}</Link>
         <span aria-hidden> / </span>
-        <span>Pictures</span>
+        <span>{t('Pictures')}</span>
       </nav>
       <WorkspaceHeader
-        eyebrow="Partners"
-        title={`Pictures: ${name}`}
-        description={`The default pictures of the events of ${name}. An event whose page or setting has no picture in a field shows the one chosen here; a picture an event set itself always wins, and nothing is copied into an event.`}
+        eyebrow={t("Partners")}
+        title={`${t('Pictures')}: ${name}`}
+        description={t('The pictures of all events of this partner. An event shows them until it has its own; its own picture always wins.')}
       />
-      {saveError ? <InlineAlert title="That did not work" message={saveError} severity="error" /> : null}
-      {done && !dirty ? <InlineAlert title="Saved" message="The pictures are saved. Pages show them the next time they load." severity="info" /> : null}
-      <SectionPanel title="Default pictures" description="Choose from the partner's images, upload one, or clear the field to use none.">
+      <SectionPanel title={t("Default pictures")} description={t("Choose from the partner's images, upload one, or clear the field to use none.")}>
         <GdsStack gap="lg">
           {PARTNER_PICTURE_FIELDS.map((field) => (
             <ImagePicker
               key={field.key}
-              label={field.label}
-              helper={field.helper}
+              label={t(field.label)}
+              helper={t(field.helper)}
               value={draft[field.key] ?? ''}
               onChange={(value) => setDraft((current) => (value.trim() ? { ...current, [field.key]: value } : Object.fromEntries(Object.entries(current).filter(([key]) => key !== field.key))))}
               level={{ scope: 'partner', partnerId: id }}
             />
           ))}
+          {saveError ? <InlineAlert title={t("That did not work")} message={saveError} severity="error" /> : null}
+          {done && !dirty ? <InlineAlert title={t("Saved")} message={t("The pictures are saved. Pages show them the next time they load.")} severity="success" /> : null}
           <div>
             <SemanticButton action="partner-pictures:save" loading={saving} disabled={saving || !dirty} onClick={() => void save()}>
-              Save the pictures
+              {t("Save the pictures")}
             </SemanticButton>
           </div>
         </GdsStack>

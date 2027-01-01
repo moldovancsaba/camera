@@ -27,6 +27,7 @@ import type {
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminOperationText } from '@/lib/i18n/admin-operations';
 import { uiLanguageDirection } from '@/lib/i18n/locale-negotiation';
+import { resolveButtonVariant } from '@/lib/gds/button-variant';
 
 export {
   // Button is wrapped below while retaining Mantine's polymorphic props.
@@ -111,7 +112,7 @@ const LocalizedButton = (<C = 'button'>(props: PolymorphicComponentProps<C, Butt
   const PolymorphicMantineButton = MantineButton as unknown as React.ComponentType<Record<string, unknown>>;
   const translated = nodeHasTranslation(props.children, language);
   const buttonProps = {
-    ...(localizedInputProps(props, language) as Record<string, unknown>),
+    ...resolveButtonVariant(localizedInputProps(props, language) as Record<string, unknown>),
     children: localizedNode(props.children, language),
     dir: uiLanguageDirection(language),
     lang: translated ? language : undefined,

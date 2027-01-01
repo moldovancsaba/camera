@@ -177,7 +177,7 @@ export default function PartnerLogosPage({ params }: { params: Promise<{ id: str
 
   return (
     <GdsStack gap="lg">
-      {!library.inheritanceEnabled ? <InlineAlert title="Legacy catalog" message="Enable inherited catalogs to use the global → partner → event sharing rules. Existing choices are kept during this transition." severity="info" /> : null}
+      {!library.inheritanceEnabled ? <InlineAlert title="Not connected to the shared library" message="Press the button to also get what is shared with this partner. Everything chosen here stays." severity="info" /> : null}
       {!library.inheritanceEnabled ? <EnablePartnerInheritance partnerId={partnerId} onSaved={reload} /> : null}
       <nav aria-label="Breadcrumb">
         <Link href="/admin/partners">Partners</Link>

@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MantineProvider } from '@mantine/core';
+import { GdsConfirmProvider, OverlayManagerProvider } from '@sovereignsquad/gds-core/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import TextLevelEditor from './TextLevelEditor';
+import TextLevelEditor, { textName } from './TextLevelEditor';
 
 const render = (props: Partial<React.ComponentProps<typeof TextLevelEditor>> = {}) =>
   renderToStaticMarkup(
-    <MantineProvider>
+    <MantineProvider><OverlayManagerProvider><GdsConfirmProvider>
       <TextLevelEditor own={{}} inherited={[]} onSave={() => undefined} {...props} />
-    </MantineProvider>
+    </GdsConfirmProvider></OverlayManagerProvider></MantineProvider>
   );
 
 test('every default text is listed in its group with what is used now; with nothing written everything comes from the dictionary', () => {
@@ -45,4 +46,10 @@ test('the language chosen decides which wording and which dictionary text are sh
   assert.match(html, /value="Indulás"/);
   assert.doesNotMatch(html, /English own/);
   assert.match(html, /Used now: Indítás/);
+});
+
+test('a text has a plain name, not its code', () => {
+  assert.equal(textName('welcome.screenAlt'), 'Screen picture description');
+  assert.equal(textName('errorPage.notFound.title'), 'Not found title');
+  assert.doesNotMatch(render(), />welcome\.button</);
 });

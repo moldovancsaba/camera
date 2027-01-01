@@ -9,6 +9,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SemanticButton, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import { notifyAdminError } from '@/components/admin/notify';
 import CameraSemanticButton from '@/components/gds/CameraSemanticButton';
 
@@ -31,6 +33,8 @@ export default function StyleInheritanceIndicator({
   followsMessmass = false,
 }: StyleInheritanceIndicatorProps) {
   const router = useRouter();
+  const language = useUiLanguage();
+  const t = (source: string, values?: { partner: string; field?: string }) => adminPageText(source, language, values);
   const [isResetting, setIsResetting] = useState(false);
   const { confirm } = useGdsConfirm();
 
@@ -46,11 +50,11 @@ export default function StyleInheritanceIndicator({
 
   const handleReset = async () => {
     const confirmed = await confirm({
-      title: styleField === 'brandColors' ? 'Use the default colours' : 'Reset style inheritance',
+      title: t(styleField === 'brandColors' ? 'Use the default colours' : 'Reset style inheritance'),
       message:
         styleField === 'brandColors'
-          ? `Remove the colours of this event? It will use the default colours of ${partnerName}, or the colours of its messmass style when ${partnerName} has none.`
-          : `Reset ${fieldNames[styleField]} to ${partnerName}'s default?`,
+          ? t('Remove the colours of this event? It will use the default colours of {partner}, or the colours of its messmass style when {partner} has none.', { partner: partnerName })
+          : t("Reset {field} to {partner}'s default?", { field: t(fieldNames[styleField]), partner: partnerName }),
       confirmAction: 'reset',
     });
     if (!confirmed) {
@@ -72,13 +76,13 @@ export default function StyleInheritanceIndicator({
 
       router.refresh();
     } catch (error: unknown) {
-      notifyAdminError({ title: 'Reset failed', message: getErrorMessage(error) });
+      notifyAdminError({ title: t('Reset failed'), message: t(getErrorMessage(error)) });
     } finally {
       setIsResetting(false);
     }
   };
 
-  const source = isOverridden ? 'Custom' : followsMessmass && styleField === 'brandColors' ? 'From messmass' : `From ${partnerName}`;
+  const source = isOverridden ? t('Custom') : followsMessmass && styleField === 'brandColors' ? t('From messmass') : t('From {partner}', { partner: partnerName });
   return (
     <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 'var(--mantine-spacing-xs)' }}>
       <span title={source}>{isOverridden ? '🔴' : '🟢'}</span>
@@ -90,7 +94,7 @@ export default function StyleInheritanceIndicator({
       ) : null}
       {isOverridden && styleField !== 'brandColors' ? (
         <SemanticButton action="reset" size="xs" onClick={() => void handleReset()} loading={isResetting}>
-          {isResetting ? 'Resetting...' : 'Reset to Partner Default'}
+          {t(isResetting ? 'Resetting...' : 'Reset to Partner Default')}
         </SemanticButton>
       ) : null}
     </div>

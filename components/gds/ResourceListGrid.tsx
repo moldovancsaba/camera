@@ -3,6 +3,8 @@
 import type { AdminResourceAction, AdminResourceRecord } from '@sovereignsquad/gds-admin/client';
 import { GdsIcons } from '@sovereignsquad/gds-core/client';
 import type { ReactNode } from 'react';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminOperationText } from '@/lib/i18n/admin-operations';
 import { Badge, Button, Card, Group, SimpleGrid, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
 
 /**
@@ -22,17 +24,20 @@ export function ResourceListGrid<T extends AdminResourceRecord>({
   actions,
   onPreview,
   renderStatus,
+  renderMedia,
 }: {
   records: T[];
   actions: Array<AdminResourceAction<T>>;
   onPreview?: (record: T) => void;
   /** Replace the default status badge with a caller-provided action or read-only indicator. */
   renderStatus?: (record: T) => ReactNode;
+  /** The picture above the text, for records that have one. */
+  renderMedia?: (record: T) => ReactNode;
 }) {
   return (
     <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
       {records.map((record) => (
-        <ResourceListCard key={record.id} record={record} actions={actions} onPreview={onPreview} renderStatus={renderStatus} />
+        <ResourceListCard key={record.id} record={record} actions={actions} onPreview={onPreview} renderStatus={renderStatus} renderMedia={renderMedia} />
       ))}
     </SimpleGrid>
   );
@@ -49,12 +54,16 @@ function ResourceListCard<T extends AdminResourceRecord>({
   actions,
   onPreview,
   renderStatus,
+  renderMedia,
 }: {
   record: T;
   actions: Array<AdminResourceAction<T>>;
   onPreview?: (record: T) => void;
   renderStatus?: (record: T) => ReactNode;
+  renderMedia?: (record: T) => ReactNode;
 }) {
+  const language = useUiLanguage();
+  const t = (source: string) => adminOperationText(source, language);
   const primary = actions.find((action) => action.kind === 'primary');
   const secondary = actions.filter((action) => action.kind === 'secondary' || action.kind === 'danger');
   const iconOnly = actions.filter((action) => action.kind === 'icon');
@@ -62,6 +71,7 @@ function ResourceListCard<T extends AdminResourceRecord>({
   return (
     <Card withBorder radius="lg" padding="md">
       <Stack gap="md">
+        {renderMedia?.(record)}
         <Group justify="space-between" align="flex-start" gap="md" wrap="nowrap">
           <Stack gap={4} style={{ minWidth: 0 }}>
             {typeof record.title === 'string' ? <Title order={4}>{record.title}</Title> : record.title}
@@ -130,7 +140,7 @@ function ResourceListCard<T extends AdminResourceRecord>({
               </Button>
             ) : onPreview ? (
               <Button variant="filled" leftSection={<GdsIcons.Preview size="1rem" stroke={1.75} />} onClick={() => onPreview(record)}>
-                Preview
+                {t('Preview')}
               </Button>
             ) : null}
           </Group>

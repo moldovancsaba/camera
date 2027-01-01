@@ -49,9 +49,9 @@ export interface SlotsAdapter {
 
 type Notice = { severity: 'success' | 'warning' | 'error' | 'info'; title: string; lines: string[] };
 
-const card = { border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.75rem', display: 'grid', gap: '0.5rem', margin: 0, padding: '0.75rem 1rem' } as const;
+const card = { border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.75rem', display: 'grid', gap: '0.5rem', gridTemplateColumns: 'minmax(0, 1fr)', margin: 0, minWidth: 0, padding: '0.75rem 1rem' } as const;
 const muted = { color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' } as const;
-const selectStyle = { minHeight: 36, maxWidth: '100%' } as const;
+const selectStyle = { minHeight: 36, maxWidth: '100%', minWidth: 0 } as const;
 const FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
 export function errorText(body: unknown, fallback: string): string {
@@ -145,7 +145,7 @@ export default function FrameSlotsEditor({ adapter }: { adapter: SlotsAdapter })
   if (!state) return <StateBlock variant="loading" title="Loading the frame slots…" />;
 
   return (
-    <section aria-labelledby="frame-slots-title" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '1rem', padding: '1.5rem' }}>
+    <section aria-labelledby="frame-slots-title" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '1rem', gridTemplateColumns: 'minmax(0, 1fr)', padding: 'clamp(1rem, 4vw, 1.5rem)' }}>
       <div>
         <h3 id="frame-slots-title" style={{ margin: 0 }}>
           {adapter.texts.title}
@@ -159,7 +159,7 @@ export default function FrameSlotsEditor({ adapter }: { adapter: SlotsAdapter })
       {notice ? <InlineAlert title={notice.title} message={notice.lines.join(' ')} severity={notice.severity} /> : null}
 
       <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 24rem), 1fr))', alignItems: 'start' }}>
-        <div style={{ display: 'grid', gap: '0.75rem' }}>
+        <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
           {SLOT_POSITIONS.map((position) => {
             const row = rows.find((candidate) => candidate.position === position)!;
             const centre = isCentre(position);
@@ -280,7 +280,7 @@ export default function FrameSlotsEditor({ adapter }: { adapter: SlotsAdapter })
           })}
         </div>
 
-        <div style={{ display: 'grid', gap: '0.75rem', alignContent: 'start', position: 'sticky', top: '1rem' }}>
+        <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'minmax(0, 1fr)', alignContent: 'start', position: 'sticky', top: '1rem' }}>
           <h4 style={{ margin: 0 }}>Preview {previewing ? <span style={muted}>(drawing…)</span> : null}</h4>
           {messages.length > 0 ? (
             <label style={{ display: 'grid', gap: '0.25rem' }}>

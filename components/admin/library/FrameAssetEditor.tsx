@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
 import { InlineAlert, UploadDropzone } from '@sovereignsquad/gds-core/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
+import EventPicture from '@/components/admin/EventPicture';
 import MediaCard from '@/components/media/MediaPreviewCard';
 import type { LibraryScopeName } from '@/components/admin/library/LibraryItemCard';
 
@@ -97,7 +98,7 @@ export default function FrameAssetEditor({ endpoint, scope, name: initialName, i
         {preview ? (
           <MediaCard src={preview} alt={`Replacement image preview for ${name}`} caption={name.trim() || 'Frame preview'} />
         ) : (
-          <MediaCard src={thumbnailUrl ?? imageUrl ?? ''} alt={`Current image for ${name}`} caption={name} />
+          <EventPicture src={thumbnailUrl ?? imageUrl} alt={`Current image for ${name}`} width={600} height={600} style={{ height: 'auto', maxHeight: '18rem', maxWidth: '100%', objectFit: 'contain', width: 'auto' }} />
         )}
         <div style={{ marginTop: '0.5rem' }}>
           <UploadDropzone

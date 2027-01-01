@@ -10,11 +10,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { InlineAlert, ListingCard, StateBlock, type ListingMetadataRow } from '@sovereignsquad/gds-core/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
+import EventPicture from '@/components/admin/EventPicture';
+import ListPager from '@/components/admin/ListPager';
 import { RejectReasonPicker } from '@/components/admin/ReviewChoices';
 import { WAITING_REFRESH_MS, shouldRefreshWaiting } from '@/lib/photo-vetting/auto-refresh';
 import type { PhotoQueueItem, QueueStatus } from '@/lib/photo-vetting/queue';
@@ -219,7 +220,7 @@ export default function PhotoReviewQueue({ status, initialItems, canReview, voca
     try {
       const answer = await review(id, 'return_to_vetting');
       removeFromList([id]);
-      setNotice({ severity: answer.email === 'failed' ? 'warning' : 'success', title: 'Back in vetting', message: answer.email === 'sent' ? 'The photo is hidden while it is reviewed. The guest has been emailed.' : answer.email === 'failed' ? 'The photo is hidden while it is reviewed, but the guest email could not be sent.' : 'The photo is hidden while it is reviewed. No email was sent.' });
+      setNotice({ severity: answer.email === 'failed' ? 'warning' : 'success', title: 'Back in vetting', message: answer.email === 'sent' ? 'The photo is hidden while it is reviewed. The user has been emailed.' : answer.email === 'failed' ? 'The photo is hidden while it is reviewed, but the e-mail to the user could not be sent.' : 'The photo is hidden while it is reviewed. No email was sent.' });
     } catch (error) {
       setNotice({ severity: 'error', title: 'Could not return photo', message: error instanceof Error ? error.message : 'The photo could not be returned to vetting' });
     } finally {
@@ -237,10 +238,10 @@ export default function PhotoReviewQueue({ status, initialItems, canReview, voca
         severity: answer.email === 'sent' ? 'success' : 'warning',
         title: answer.email === 'sent' ? 'Approval email sent' : 'Approval email not sent',
         message: answer.email === 'sent'
-          ? 'The guest has been sent the link to the approved photo.'
+          ? 'The user has been sent the link to the approved photo.'
           : answer.email === 'failed'
             ? 'The email provider could not send the link. You can try again.'
-            : 'No email was sent. Check that the guest has an email address and approval emails are enabled for this event.',
+            : 'No email was sent. Check that the user has an email address and approval emails are enabled for this event.',
       });
     } catch (error) {
       setNotice({ severity: 'error', title: 'Approval email retry failed', message: error instanceof Error ? error.message : 'The email could not be retried.' });
@@ -250,13 +251,15 @@ export default function PhotoReviewQueue({ status, initialItems, canReview, voca
     }
   };
 
-  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const pagination = (
-    <nav lang={language} dir={uiLanguageDirection(language)} aria-label={t('Photo pages')} style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-      {page > 1 ? <Link href={`${eventUrl}?photos=${status}${status === 'pending_review' && listView ? '&view=list' : ''}&page=${page - 1}`}>{t('Previous photos')}</Link> : null}
-      <span aria-live="polite" style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>{t('Page')} {page} {t('of')} {pageCount} · {t('showing')} {total === 0 ? 0 : (page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} {t('of')} {total}</span>
-      {page < pageCount ? <Link href={`${eventUrl}?photos=${status}${status === 'pending_review' && listView ? '&view=list' : ''}&page=${page + 1}`}>{t('Next photos')}</Link> : null}
-    </nav>
+    <ListPager
+      basePath={eventUrl}
+      query={{ photos: status, ...(status === 'pending_review' && listView ? { view: 'list' } : {}) }}
+      page={page}
+      pages={Math.max(1, Math.ceil(total / pageSize))}
+      total={total}
+      pageSize={pageSize}
+    />
   );
 
   if (items.length === 0) {
@@ -384,11 +387,7 @@ export default function PhotoReviewQueue({ status, initialItems, canReview, voca
                       style={{ position: 'absolute', zIndex: 1, insetBlockStart: 8, insetInlineStart: 8 }}
                     />
                   ) : null}
-                  {item.photoUrl ? (
-                    <Image src={item.photoUrl} alt={`${t('Photo of')} ${item.name}`} width={800} height={450} unoptimized style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />
-                  ) : (
-                    <div style={{ aspectRatio: '16 / 9', display: 'grid', placeItems: 'center', color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem' }}>{t('No photo available')}</div>
-                  )}
+                  <EventPicture src={item.photoUrl} alt={`${t('Photo of')} ${item.name}`} width={800} height={450} style={{ width: '100%', height: 'auto', display: 'block', objectFit: 'contain' }} />
                 </div>
               }
               description={

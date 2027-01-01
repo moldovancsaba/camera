@@ -1,10 +1,10 @@
 /**
  * The error texts the server sends in English (the answers of POST /api/submissions and the helpers behind it) in the language of the event (camera#352).
- * English stays exactly as it was: the server's own text. In another language a text we know is translated, a network failure of the browser gets its
+ * Every language, English too, says it in plain words (review finding U-06): a text we know has its own wording, a network failure of the browser gets its
  * own text, and anything unknown becomes the general "unexpected error" text (the real text is still in the console).
  */
 
-import { translate, DEFAULT_UI_LANGUAGE, type MessageKey, type UiLanguage } from '@/lib/i18n';
+import { translate, type MessageKey, type UiLanguage } from '@/lib/i18n';
 
 const KNOWN: ReadonlyArray<readonly [needle: string, key: MessageKey]> = [
   ['Image data is required', 'err.imageRequired'],
@@ -27,7 +27,6 @@ const KNOWN: ReadonlyArray<readonly [needle: string, key: MessageKey]> = [
 const NETWORK = /^(failed to fetch|load failed|networkerror|network request failed)/i;
 
 export function errorText(language: UiLanguage, message: string): string {
-  if (language === DEFAULT_UI_LANGUAGE) return message;
   if (NETWORK.test(message.trim())) return translate(language, 'err.network');
   const known = KNOWN.find(([needle]) => message.includes(needle));
   return translate(language, known ? known[1] : 'flow.unexpectedError');

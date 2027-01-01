@@ -5,11 +5,15 @@ import type { MongoConnectionDiagnosis } from '@/lib/db/mongo-errors';
 import DatabaseConnectionAlert from '@/components/admin/DatabaseConnectionAlert';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import {
-  AdminResourceEmptyState,
   type AdminResourceAction,
   type AdminResourceRecord,
 } from '@sovereignsquad/gds-admin/client';
 import { ResourceListGrid } from '@/components/gds/ResourceListGrid';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminOperationText } from '@/lib/i18n/admin-operations';
+import InventoryEmptyState from '@/components/gds/InventoryEmptyState';
+import ListPager from '@/components/admin/ListPager';
+import { Button } from '@/components/gds/PublicPrimitives';
 import { getStatusChipContent } from '@/lib/gds/statusChipContent';
 
 export interface SerializedLandingPageRow {
@@ -30,12 +34,16 @@ export default function LandingPagesPageView({
   search,
   partnerFilter,
   dbError,
+  pager,
 }: {
   landingPages: SerializedLandingPageRow[];
   search: string;
   partnerFilter: string;
   dbError?: MongoConnectionDiagnosis | null;
+  pager: { page: number; pages: number; total: number; pageSize: number };
 }) {
+  const language = useUiLanguage();
+  const t = (source: string) => adminOperationText(source, language);
   const records: Array<AdminResourceRecord & SerializedLandingPageRow> = landingPages.map((page) => ({
     ...page,
     id: page.id,
@@ -43,10 +51,10 @@ export default function LandingPagesPageView({
     description: `/landing/${page.slug}`,
     status: getStatusChipContent({ tone: page.isActive ? 'active' : 'inactive', visibility: page.isActive }),
     metadata: [
-      { label: 'Partner', value: page.partnerName || 'Unknown partner' },
-      { label: 'Event', value: page.eventName },
-      { label: 'Target', value: `${page.targetType === 'layout' ? 'Layout' : 'Slideshow'}: ${page.targetName}` },
-      { label: 'Updated', value: page.updatedAtLabel },
+      { label: t('Partner'), value: page.partnerName || t('Unknown partner') },
+      { label: t('Event'), value: page.eventName },
+      { label: t('Shows'), value: `${t(page.targetType === 'layout' ? 'Layout' : 'Slideshow')}: ${page.targetName}` },
+      { label: t('Updated'), value: page.updatedAtLabel },
     ],
   }));
   // Viewing the public landing page goes through onPreview below rather than
@@ -54,7 +62,7 @@ export default function LandingPagesPageView({
   const actions: Array<AdminResourceAction<AdminResourceRecord & SerializedLandingPageRow>> = [
     {
       id: 'edit',
-      label: 'Edit',
+      label: t('Edit'),
       kind: 'secondary',
       onSelect: (page) => {
         window.location.href = `/admin/events/${page.eventMongoId}/landing-pages/${page.id}`;
@@ -62,7 +70,7 @@ export default function LandingPagesPageView({
     },
     {
       id: 'event',
-      label: 'Open Event',
+      label: t('Open Event'),
       kind: 'icon',
       onSelect: (page) => {
         window.location.href = `/admin/events/${page.eventMongoId}`;
@@ -73,13 +81,13 @@ export default function LandingPagesPageView({
   return (
     <div style={{ display: 'grid', gap: 'var(--mantine-spacing-xl)' }}>
       <WorkspaceHeader
-        eyebrow="Resource Inventory"
-        title="Landing Pages"
+        eyebrow={t('Resource Inventory')}
+        title={t('Landing Pages')}
       />
 
       <section
         style={{
-          border: '1px solid var(--mantine-color-gray-3)',
+          border: '1px solid var(--mantine-color-default-border)',
           borderRadius: 'var(--mantine-radius-md)',
           padding: 'var(--mantine-spacing-md)',
         }}
@@ -87,27 +95,27 @@ export default function LandingPagesPageView({
         <form>
           <div style={{ alignItems: 'end', display: 'flex', flexWrap: 'wrap', gap: 'var(--mantine-spacing-sm)' }}>
             <label style={{ display: 'grid', flex: '1 1 280px', gap: 6, fontWeight: 600 }}>
-              Search
+              {t('Search')}
               <input
               name="search"
               defaultValue={search}
-              placeholder="Search slug, title, event, or embedded target"
-                style={{ border: '1px solid var(--mantine-color-gray-4)', borderRadius: 8, padding: '10px 12px' }}
+              placeholder={t('Address, title, event, or slideshow name')}
+                style={{ borderRadius: 8, minWidth: 0, padding: '10px 12px', width: '100%' }}
               />
             </label>
             <label style={{ display: 'grid', flex: '0 1 260px', gap: 6, fontWeight: 600 }}>
-              Partner
+              {t('Partner')}
               <input
               name="partner"
               defaultValue={partnerFilter}
-              placeholder="Exact partner name filter"
-                style={{ border: '1px solid var(--mantine-color-gray-4)', borderRadius: 8, padding: '10px 12px' }}
+              placeholder={t('The full partner name')}
+                style={{ borderRadius: 8, minWidth: 0, padding: '10px 12px', width: '100%' }}
               />
             </label>
-            <button type="submit">Search</button>
+            <Button type="submit" mih={44}>{t('Search')}</Button>
             {search || partnerFilter ? (
               <Link href="/admin/landing-pages">
-                Clear
+                {t('Clear')}
               </Link>
             ) : null}
           </div>
@@ -117,9 +125,9 @@ export default function LandingPagesPageView({
       {dbError ? <DatabaseConnectionAlert diagnosis={dbError} /> : null}
 
       {!dbError && landingPages.length === 0 ? (
-        <AdminResourceEmptyState
+        <InventoryEmptyState
             title="No landing pages found"
-            description="Create a landing page from an event workspace, then manage and audit it here."
+            description="Create a landing page from an event workspace, then manage it here."
           />
       ) : null}
 
@@ -132,6 +140,7 @@ export default function LandingPagesPageView({
           }}
         />
       ) : null}
+      {!dbError ? <ListPager basePath="/admin/landing-pages" query={{ ...(search ? { search } : {}), ...(partnerFilter ? { partner: partnerFilter } : {}) }} {...pager} /> : null}
     </div>
   );
 }

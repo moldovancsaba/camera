@@ -6,6 +6,7 @@ import type { MongoConnectionDiagnosis } from '@/lib/db/mongo-errors';
 import DatabaseConnectionAlert from '@/components/admin/DatabaseConnectionAlert';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import { DataToolbar as GdsDataToolbar } from '@sovereignsquad/gds-core/client';
+import { Button } from '@/components/gds/PublicPrimitives';
 import { AdminIcon } from '@/lib/gds/admin-icon-key';
 import type { AdminIconKey } from '@/lib/gds/admin-icon-key';
 import type { CameraStatItem } from '@/lib/gds/presentation';
@@ -69,7 +70,7 @@ export default function AdminListPageShell({
       </div>
 
       {!dbError && stats && stats.length > 0 ? (
-        <div lang={language} dir={uiLanguageDirection(language)}>
+        <div data-compact-stats lang={language} dir={uiLanguageDirection(language)}>
           <StatsStrip stats={stats.map(({ label, value }) => ({ label: adminPageText(label, language), value }))} />
         </div>
       ) : null}
@@ -90,7 +91,7 @@ export default function AdminListPageShell({
             searchSlot={
               <div style={{ display: 'grid', flex: 1, gap: 'var(--mantine-spacing-md)' }}>
                 <div style={{ alignItems: 'end', display: 'flex', flex: 1, flexWrap: 'wrap', gap: 'var(--mantine-spacing-md)' }}>
-                  <form style={{ flex: 1, minWidth: 240 }}>
+                  <form style={{ flex: 1, minWidth: 'min(100%, 240px)' }}>
                     <div style={{ alignItems: 'end', display: 'flex', flexWrap: 'wrap', gap: 'var(--mantine-spacing-sm)' }}>
                       <label style={{ display: 'grid', flex: '1 1 220px', gap: 6, fontWeight: 600 }}>
                         {adminPageText(search.label, language)}
@@ -101,7 +102,6 @@ export default function AdminListPageShell({
                             defaultValue={search.defaultValue}
                             placeholder={adminPageText(search.placeholder, language)}
                             style={{
-                              border: '1px solid var(--mantine-color-gray-4)',
                               borderRadius: 8,
                               flex: 1,
                               minWidth: 0,
@@ -115,9 +115,7 @@ export default function AdminListPageShell({
                             <input key={name} type="hidden" name={name} value={value} />
                           ))
                         : null}
-                      <button type="submit">
-                        {adminPageText('Search', language)}
-                      </button>
+                      <Button type="submit" mih={44}>{adminPageText('Search', language)}</Button>
                       {search.defaultValue || toolbarFilters?.length ? (
                         <Link href={search.clearHref}>
                           {adminPageText('Clear', language)}

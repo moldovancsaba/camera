@@ -6,7 +6,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
@@ -20,6 +19,8 @@ import type { ResolvedVocabulary } from '@/lib/photo-vetting/vocabulary';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { uiLanguageDirection } from '@/lib/i18n/locale-negotiation';
 import { adminOperationText } from '@/lib/i18n/admin-operations';
+import EventPicture from '@/components/admin/EventPicture';
+import styles from '@/components/admin/PhotoReviewStage.module.css';
 
 interface Props {
   eventId: string;
@@ -36,6 +37,12 @@ interface DecisionNotice {
 }
 
 const ANSWER_TIMEOUT_MS = 120_000;
+
+/** On a phone the reasons open below the photo: bring them on screen, or pressing Reject looks as if nothing happened. */
+function showRejectBlock(block: HTMLDivElement | null) {
+  block?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
 async function decide(id: string, body: { action: 'approve' } | { action: 'reject'; reasons: string[]; reason?: string }) {
   let response: Response;
   try {
@@ -159,27 +166,36 @@ export default function PhotoReviewStage({ eventId, items, vocabulary, embedded 
       {error ? <InlineAlert title={t('That did not work')} message={error} severity="error" /> : null}
       {newPhotosCount > 0 ? <InlineAlert title="More photos are waiting" message={`${newPhotosCount} new photos will follow this one.`} severity="success" /> : null}
       {moderationNotice ? <InlineAlert title={moderationNotice.title} message={moderationNotice.message} severity={moderationNotice.severity} /> : null}
-      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'minmax(0, 2fr) minmax(18rem, 1fr)', alignItems: 'start' }}>
-        <div style={{ background: 'var(--mantine-color-gray-1)', lineHeight: 0, position: 'relative', width: '100%' }}>
-          {item.photoUrl ? <Image src={item.photoUrl} alt={`${t('Photo')} ${decided.length + 1}`} width={1600} height={1200} unoptimized priority draggable={false} style={{ display: 'block', height: 'auto', maxHeight: 'calc(100vh - 14rem)', maxWidth: '100%', objectFit: 'contain', width: '100%' }} /> : <div style={{ display: 'grid', minHeight: 320, placeItems: 'center' }}>{t('No photo available')}</div>}
+      <div className={styles.layout}>
+        <div className={styles.photoColumn} data-review-photo>
+          <EventPicture key={item.id} src={item.photoUrl} alt={`${t('Photo')} ${decided.length + 1}`} width={1600} height={1200} priority draggable={false} className={styles.photo} fallbackClassName={styles.noPhoto} />
         </div>
-        <aside style={{ display: 'grid', gap: '0.75rem', border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', padding: '1rem' }}>
-          <strong>{item.name}</strong>
-          {item.email ? <span>{item.email}</span> : <span style={{ color: 'var(--mantine-color-dimmed)' }}>{item.identityLabel}</span>}
-          {rejecting ? (
-            <div style={{ display: 'grid', gap: '0.75rem' }} data-reject-block>
-              <RejectReasonPicker vocabulary={vocabulary} reasons={reasons} onToggleReason={(key) => setReasons((current) => toggleReason(current, key))} note={note} onNote={setNote} disabled={busy} />
-              <SemanticButton action="photo-review:confirm-reject" type="button" variant="danger" disabled={busy || chosenReasons(reasons, vocabulary).length === 0} loading={busy} onClick={() => void finishDecision('reject')}>{t('Reject photo')}</SemanticButton>
-              <SemanticButton action="photo-review:cancel-reject" type="button" variant="secondary" disabled={busy} onClick={() => setRejecting(false)}>{t('Cancel')}</SemanticButton>
-            </div>
-          ) : (
-            <div style={{ display: 'grid', gap: '0.5rem' }}>
-              <SemanticButton action="photo-review:approve" type="button" disabled={busy} loading={busy} onClick={() => void finishDecision('approve')}>{t('Approve')}</SemanticButton>
-              <SemanticButton action="photo-review:reject" type="button" variant="secondary" disabled={busy} onClick={() => { setRejecting(true); setReasons([]); setNote(''); }}>{t('Reject…')}</SemanticButton>
-              <SemanticButton action="photo-review:skip" type="button" variant="outline" disabled={busy || queue.length < 2} onClick={() => { setNotice(null); setSkipped((current) => [...current.filter((id) => id !== item.id), item.id]); }}>{t('Skip for now')}</SemanticButton>
-            </div>
-          )}
-          {item.status === 'rejected' && item.rejectReasons.length > 0 ? <p style={{ color: 'var(--mantine-color-orange-text)', margin: 0 }}>Previous rejection: {item.rejectReasons.join(', ')}</p> : null}
+        <aside className={styles.panel}>
+          <div className={styles.details}>
+            <strong>{item.name}</strong>
+            {item.email ? <span>{item.email}</span> : <span style={{ color: 'var(--mantine-color-dimmed)' }}>{item.identityLabel}</span>}
+            {item.status === 'rejected' && item.rejectReasons.length > 0 ? <p style={{ color: 'var(--mantine-color-orange-text)', margin: 0 }}>Previous rejection: {item.rejectReasons.join(', ')}</p> : null}
+            {rejecting ? (
+              <div ref={showRejectBlock} className={styles.rejectBlock} data-reject-block>
+                <RejectReasonPicker vocabulary={vocabulary} reasons={reasons} onToggleReason={(key) => setReasons((current) => toggleReason(current, key))} note={note} onNote={setNote} disabled={busy} />
+              </div>
+            ) : null}
+          </div>
+          {/* The decision is always on the screen: on a phone this bar sticks to the bottom of the window. */}
+          <div className={styles.decision} data-decision>
+            {rejecting ? (
+              <>
+                <SemanticButton action="photo-review:confirm-reject" type="button" variant="danger" disabled={busy || chosenReasons(reasons, vocabulary).length === 0} loading={busy} onClick={() => void finishDecision('reject')}>{t('Reject photo')}</SemanticButton>
+                <SemanticButton action="photo-review:cancel-reject" type="button" variant="secondary" disabled={busy} onClick={() => setRejecting(false)}>{t('Cancel')}</SemanticButton>
+              </>
+            ) : (
+              <>
+                <SemanticButton action="photo-review:approve" type="button" disabled={busy} loading={busy} onClick={() => void finishDecision('approve')}>{t('Approve')}</SemanticButton>
+                <SemanticButton action="photo-review:reject" type="button" variant="secondary" disabled={busy} onClick={() => { setRejecting(true); setReasons([]); setNote(''); }}>{t('Reject…')}</SemanticButton>
+                <SemanticButton action="photo-review:skip" type="button" variant="outline" disabled={busy || queue.length < 2} onClick={() => { setNotice(null); setSkipped((current) => [...current.filter((id) => id !== item.id), item.id]); }}>{t('Skip for now')}</SemanticButton>
+              </>
+            )}
+          </div>
         </aside>
       </div>
     </section>

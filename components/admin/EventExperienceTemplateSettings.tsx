@@ -175,7 +175,7 @@ export default function EventExperienceTemplateSettings({ eventMongoId, sourceEv
           <MetadataText>{ui('Event User Journey')} · {editingTemplate.name}</MetadataText>
           <SemanticButton action="event-journey:close-editor" onClick={() => setEditingId(null)} />
         </GdsInline>
-        {choice === editingTemplate.templateId ? <InlineAlert title={ui('Live guest flow')} message={ui('Saving edits to this selected journey updates the live guest flow for this event.')} severity="warning" /> : null}
+        {choice === editingTemplate.templateId ? <InlineAlert title={ui('Live user flow')} message={ui('Saving edits to this selected journey updates the live user flow for this event.')} severity="warning" /> : null}
         <ExperienceTemplatePageEditor
           template={editingTemplate}
           pickerLevel={{ scope: 'event', eventId: eventMongoId }}
@@ -202,8 +202,8 @@ export default function EventExperienceTemplateSettings({ eventMongoId, sourceEv
         <MetadataText>{ui('Currently live')}: {liveJourneyName}</MetadataText>
         {state?.publicLinks.captureUrl || state?.publicLinks.shortUrl ? <GdsStack gap="xs">
           <MetadataText>{ui('Public event links')}</MetadataText>
-          {state.publicLinks.captureUrl ? <Anchor href={state.publicLinks.captureUrl} target="_blank" rel="noreferrer">{ui('Open capture journey')} · {state.publicLinks.captureUrl}</Anchor> : null}
-          {state.publicLinks.shortUrl ? <Anchor href={state.publicLinks.shortUrl} target="_blank" rel="noreferrer">{ui('Short link')} · {state.publicLinks.shortUrl}</Anchor> : null}
+          {state.publicLinks.captureUrl ? <Anchor style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }} href={state.publicLinks.captureUrl} target="_blank" rel="noreferrer">{ui('Open capture journey')} · {state.publicLinks.captureUrl}</Anchor> : null}
+          {state.publicLinks.shortUrl ? <Anchor style={{ overflowWrap: 'anywhere', whiteSpace: 'normal' }} href={state.publicLinks.shortUrl} target="_blank" rel="noreferrer">{ui('Short link')} · {state.publicLinks.shortUrl}</Anchor> : null}
         </GdsStack> : null}
       </GdsStack>
       {state?.legacyJourney ? <InlineAlert title={ui('Existing event setup')} message={ui('These saved pages remain live until you save them as a named Event Journey or choose another journey.')} severity="warning" /> : null}

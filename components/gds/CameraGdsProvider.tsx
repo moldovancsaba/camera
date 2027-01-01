@@ -15,12 +15,14 @@ import { GdsProvider } from '@sovereignsquad/gds-theme/client';
  */
 export default function CameraGdsProvider({
   children,
+  theme = 'light',
 }: {
   children: React.ReactNode;
+  theme?: 'light' | 'dark';
 }) {
   return (
     <GdsProvider
-      defaultColorScheme="light"
+      defaultColorScheme={theme}
       cssVariablesSelector=":root"
       applyDocumentColorScheme
     >

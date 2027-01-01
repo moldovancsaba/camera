@@ -15,6 +15,7 @@ import { EmptyState, LabelTag } from '@sovereignsquad/gds-core/client';
 import WelcomeScreenCard from '@/components/admin/WelcomeScreenCard';
 import DefaultStageCard from '@/components/admin/DefaultStageCard';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
+import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
 
 interface Slideshow {
   _id: string;
@@ -173,7 +174,7 @@ export default function SlideshowManager({ eventId, initialSlideshows, inherited
               </div>
 
               <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-                Created {new Date(slideshow.createdAt).toLocaleDateString()}
+                Created {formatAdminDate(slideshow.createdAt)}
               </p>
 
               <div style={{ display: 'grid', gap: '0.5rem' }}>

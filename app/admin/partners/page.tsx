@@ -15,6 +15,7 @@ import PartnersInventoryList, { type SerializedPartnerRow } from '@/components/g
 import ListPager from '@/components/admin/ListPager';
 import { PARTNERS_PAGE_SIZE, PARTNER_COLLATION, PARTNER_ORDER, pageNumber, partnerCounts } from '@/lib/partners/list';
 import { formatAdminDate, mongoIdString } from '@/lib/gds/serialize-admin-rows';
+import { initialUiLanguages } from '@/lib/i18n/server-language';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 
 export const dynamic = 'force-dynamic';
@@ -121,6 +122,7 @@ export default async function PartnersPage({
     partnerFramesCount = frameTotal;
 
     partnerRows = [];
+    const { interfaceLanguage } = await initialUiLanguages();
     // The counts of the whole page in three grouped queries (before: three for every row).
     const counts = await partnerCounts(db, (partners as PartnerListItem[]).map((partner) => partner.partnerId || '').filter(Boolean));
     for (const partner of partners as PartnerListItem[]) {
@@ -137,7 +139,7 @@ export default async function PartnersPage({
         eventCount: own?.events ?? 0,
         frameCount: own?.frames ?? 0,
         userAccessCount: own?.users ?? 0,
-        createdAtLabel: formatAdminDate(partner.createdAt),
+        createdAtLabel: formatAdminDate(partner.createdAt, interfaceLanguage),
         isActive: Boolean(partner.isActive),
       });
     }

@@ -1,39 +1,30 @@
 'use client';
 
+import { GdsIcons } from '@sovereignsquad/gds-core/client';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminPageText } from '@/lib/i18n/admin-pages';
 
-/**
- * A compact, accessible visibility status for admin inventory and detail views.
- * Material Icons are already loaded by the application root layout.
- */
+/** The Active / Inactive sign of a list card or a detail page: a drawn eye with the word (the icon font broke inside the library's capitals-only badge). */
 export default function VisibilityStatusIcon({ isVisible }: { isVisible: boolean }) {
   const language = useUiLanguage();
   const label = adminPageText(isVisible ? 'Active' : 'Inactive', language);
+  const Icon = isVisible ? GdsIcons.Eye : GdsIcons.EyeOff;
 
   return (
     <span
-      role="img"
-      aria-label={label}
-      title={label}
       data-visibility={isVisible ? 'visible' : 'hidden'}
       style={{
         alignItems: 'center',
-        color: isVisible ? 'var(--mantine-color-green-7)' : 'var(--mantine-color-red-7)',
+        color: isVisible ? 'var(--admin-success)' : 'var(--admin-danger)',
         display: 'inline-flex',
-        fontFamily: '"Material Icons"',
-        fontFeatureSettings: '"liga"',
-        fontSize: '1.35rem',
-        fontStyle: 'normal',
-        fontWeight: 'normal',
-        height: '1.5rem',
-        justifyContent: 'center',
-        lineHeight: 1,
+        fontWeight: 700,
+        gap: 4,
+        textTransform: 'none',
         whiteSpace: 'nowrap',
-        width: '1.5rem',
       }}
     >
-      <span aria-hidden="true">{isVisible ? 'visibility' : 'visibility_off'}</span>
+      <Icon size="1rem" aria-hidden="true" />
+      {label}
     </span>
   );
 }

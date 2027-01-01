@@ -58,14 +58,14 @@ export default function EventExportControls({ eventId }: { eventId: string }) {
                   {t('ZIP')}
                 </Button>
               </Group>
-              <Group grow>
+              <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}>
                 <Button component="a" href={`${base}/images?format=zip&kind=original`} variant="default">
                   {imageExportText('originals', language)} {t('ZIP')}
                 </Button>
                 <Button component="a" href={`${base}/images?format=zip&kind=final`} variant="default">
                   {imageExportText('framed', language)} {t('ZIP')}
                 </Button>
-              </Group>
+              </div>
             </Stack>
           </Card>
         </div>

@@ -26,7 +26,8 @@ import { logInfo, reportServerError } from '@/lib/observability/logger';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { robots: { index: false, follow: false } };
+  // Anyone can ask for this address: the title never names the person.
+  return { title: 'User profile', robots: { index: false, follow: false } };
 }
 
 function isLikelyEmail(value: string): boolean {
@@ -408,7 +409,7 @@ export default async function UserProfilePage({ params }: PageProps) {
                   <div style={{ position: 'relative', aspectRatio: '1' }}>
                     <Image
                       src={submission.previewImageUrl || submission.imageUrl || '/placeholder-image.svg'}
-                      alt={`Photo with ${submission.frameName}`}
+                      alt={submission.frameName ? `Photo with ${submission.frameName}` : 'Photo'}
                       fill
                       unoptimized
                       style={{ objectFit: 'cover' }}

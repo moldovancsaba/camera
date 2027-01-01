@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  AdminResourceEmptyState,
   AdminResourceManager,
   type AdminResourceAction,
   type AdminResourceRecord,
@@ -12,6 +11,7 @@ import { useState } from 'react';
 import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminOperationText } from '@/lib/i18n/admin-operations';
+import InventoryEmptyState from '@/components/gds/InventoryEmptyState';
 
 export interface SerializedFrameRow {
   id: string;
@@ -33,27 +33,28 @@ export interface SerializedFrameRow {
 
 export default function FramesInventoryList({ frames }: { frames: SerializedFrameRow[] }) {
   const language = useUiLanguage();
+  const t = (source: string) => adminOperationText(source, language);
   const { confirm } = useGdsConfirm();
   const [actionError, setActionError] = useState<string | null>(null);
   const records: Array<AdminResourceRecord & SerializedFrameRow> = frames.map((frame) => ({
     ...frame,
     id: frame.id,
     title: frame.name,
-    description: frame.description || frame.category || 'Shared frame',
+    description: frame.description || frame.category || t('Shared frame'),
     mediaSrc: frame.imageUrl,
     mediaAlt: frame.name,
     status: getStatusChipContent(
       {
         tone: frame.scope === 'event' ? 'active' : frame.scope === 'partner' ? 'info' : 'inactive',
-        label: frame.scope === 'global' ? 'Global' : frame.scope === 'partner' ? 'Partner' : 'Event',
+        label: t(frame.scope === 'global' ? 'Global' : frame.scope === 'partner' ? 'Partner' : 'Event'),
       },
       { tone: frame.isActive ? 'active' : 'inactive', visibility: frame.isActive }
     ),
     metadata: [
-      { label: 'Category', value: frame.category || 'general' },
-      { label: 'Usage', value: `${frame.usageCount} assignment${frame.usageCount === 1 ? '' : 's'}` },
-      frame.partnerName ? { label: 'Partner', value: frame.partnerName } : null,
-      frame.eventName ? { label: 'Event', value: frame.eventName } : null,
+      { label: t('Category'), value: frame.category || t('general') },
+      { label: t('Used in events'), value: String(frame.usageCount) },
+      frame.partnerName ? { label: t('Partner'), value: frame.partnerName } : null,
+      frame.eventName ? { label: t('Event'), value: frame.eventName } : null,
     ].filter((item): item is { label: string; value: string } => Boolean(item)),
   }));
   const actions: Array<AdminResourceAction<AdminResourceRecord & SerializedFrameRow>> = [
@@ -70,7 +71,7 @@ export default function FramesInventoryList({ frames }: { frames: SerializedFram
     },
     {
       id: 'edit',
-      label: 'Edit',
+      label: t('Edit'),
       kind: 'primary',
       onSelect: (frame) => {
         window.location.href = `/admin/frames/${frame.id}/edit`;
@@ -103,12 +104,12 @@ export default function FramesInventoryList({ frames }: { frames: SerializedFram
 
   if (frames.length === 0) {
     return (
-      <AdminResourceEmptyState
+      <InventoryEmptyState
           title="No frames yet"
           description="Add your first shared frame to start assigning it across partners and apps."
           action={
             <Link href="/admin/frames/new">
-              Add Your First Frame
+              {t('Add Your First Frame')}
             </Link>
           }
         />
@@ -117,6 +118,6 @@ export default function FramesInventoryList({ frames }: { frames: SerializedFram
 
   return <>
     {actionError ? <InlineAlert title={adminOperationText('Asset sharing was not changed', language)} message={actionError} severity="error" /> : null}
-    <AdminResourceManager records={records} state="ready" actions={actions} />
+    <div data-whole-picture><AdminResourceManager records={records} state="ready" actions={actions} /></div>
   </>;
 }

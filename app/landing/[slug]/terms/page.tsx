@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import LandingLegalDocument from '@/components/public/LandingLegalDocument';
 import { getActiveLandingPageBySlug } from '@/lib/landing-pages';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { inactiveEventSelfiesPath } from '@/lib/events/inactive-event-destination';
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const eventName = (await getActiveLandingPageBySlug((await params).slug))?.eventName;
+  return { title: eventName ? `Terms and Conditions — ${eventName}` : 'Terms and Conditions' };
+}
 
 export default async function LandingTermsPage({
   params,

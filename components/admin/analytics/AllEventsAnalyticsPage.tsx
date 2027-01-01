@@ -8,6 +8,7 @@ import { COLLECTIONS } from '@/lib/db/schemas';
 import { serializeMongoError } from '@/lib/gds/serialize-mongo-error';
 import { loadAllEventsAnalytics, type AllEventsAnalytics } from '@/lib/analytics/load';
 import { analyticsHref, parseAnalyticsQuery } from '@/lib/analytics/query';
+import { initialUiLanguages } from '@/lib/i18n/server-language';
 import { formatCount } from '@/lib/analytics/format';
 import AnalyticsLoadError from '@/components/admin/analytics/AnalyticsLoadError';
 
@@ -52,6 +53,7 @@ export default async function AllEventsAnalyticsPage({ searchParams }: { searchP
   }
 
   const report = analytics?.report;
+  const { interfaceLanguage } = await initialUiLanguages();
   return (
     <AdminListPageShell
       eyebrow="Operations"
@@ -60,10 +62,10 @@ export default async function AllEventsAnalyticsPage({ searchParams }: { searchP
       stats={
         report
           ? [
-              { label: 'Photos taken', value: formatCount(report.photos.taken), iconKey: 'photo' as const },
-              { label: 'Approved', value: formatCount(report.outcomes.approved), iconKey: 'photo' as const },
-              { label: 'Waiting', value: formatCount(report.photos.waiting), iconKey: 'photo' as const },
-              { label: 'Users', value: formatCount(report.users.distinct), iconKey: 'users' as const },
+              { label: 'Photos taken', value: formatCount(report.photos.taken, interfaceLanguage), iconKey: 'photo' as const },
+              { label: 'Approved', value: formatCount(report.outcomes.approved, interfaceLanguage), iconKey: 'photo' as const },
+              { label: 'Waiting', value: formatCount(report.photos.waiting, interfaceLanguage), iconKey: 'photo' as const },
+              { label: 'Users', value: formatCount(report.users.distinct, interfaceLanguage), iconKey: 'users' as const },
             ]
           : undefined
       }

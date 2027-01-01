@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { ArticleShell } from '@sovereignsquad/gds-core/client';
-import { Button, Text } from '@/components/gds/PublicPrimitives';
+import { Box, Button } from '@/components/gds/PublicPrimitives';
+import LegalText from '@/components/public/LegalText';
+import { useT } from '@/components/i18n/UiLanguageProvider';
 import PublicShell from '@/components/public/PublicPageShell';
 
 interface LandingLegalDocumentProps {
@@ -18,24 +20,21 @@ export default function LandingLegalDocument({
   title,
   body,
 }: LandingLegalDocumentProps) {
+  const { t } = useT();
   return (
     <PublicShell size="lg">
       <ArticleShell
         eyebrow={eventName}
         title={title}
         meta={
-          <Button component={Link} href={`/landing/${slug}`} variant="default">
-            Back to landing page
+          <Button component={Link} href={`/landing/${slug}`} variant="default" mih={44}>
+            {t('common.back')}
           </Button>
         }
       >
-        <Text
-          c="dimmed"
-          size="sm"
-          style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
-        >
-          {body}
-        </Text>
+        <Box fz="sm" style={{ lineHeight: 1.8, overflowWrap: 'anywhere' }}>
+          <LegalText text={body} />
+        </Box>
       </ArticleShell>
     </PublicShell>
   );

@@ -11,6 +11,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/gds/PublicPrimitives';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import type { MessageValues } from '@/lib/i18n';
 import { InlineAlert } from '@sovereignsquad/gds-core/client';
 
 interface GoneItem {
@@ -51,6 +54,8 @@ async function call<T>(init?: RequestInit): Promise<T> {
 }
 
 export default function MediaHealthCard() {
+  const language = useUiLanguage();
+  const t = (source: string, values?: MessageValues) => adminPageText(source, language, values);
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -109,23 +114,23 @@ export default function MediaHealthCard() {
     <section aria-labelledby="media-health-title" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '0.75rem', marginBottom: '1rem', padding: '1rem 1.5rem' }}>
       <div>
         <h3 id="media-health-title" style={{ margin: 0 }}>
-          Broken pictures
+          {t('Broken pictures')}
         </h3>
         <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', margin: '0.25rem 0 0' }}>
-          A picture that its host no longer has is never shown: not on a screen, not in a gallery, not on the share page. This asks each picture&apos;s own host (one byte, nothing is downloaded) and hides the ones that are gone. Nothing is deleted, and a
-          picture that answers again comes back at the next check.
+          {t("A picture that its host no longer has is never shown: not on a screen, not in a gallery, not on the share page. This asks each picture's own host (one byte, nothing is downloaded) and hides the ones that are gone. Nothing is deleted, and a picture that answers again comes back at the next check.")}
         </p>
       </div>
-      {error ? <InlineAlert title="Not done" message={error} severity="error" /> : null}
+      {error ? <InlineAlert title={t('Not done')} message={t(error)} severity="error" /> : null}
       {status ? (
         <span>
-          {status.broken} {status.broken === 1 ? 'photo is' : 'photos are'} hidden because {status.broken === 1 ? 'its picture is' : 'their pictures are'} gone. {status.unchecked} {status.unchecked === 1 ? 'photo has' : 'photos have'} not been checked this week.
+          {t(status.broken === 1 ? '{n} photo is hidden because its picture is gone.' : '{n} photos are hidden because their pictures are gone.', { n: status.broken })}{' '}
+          {t(status.unchecked === 1 ? '{n} photo has not been checked this week.' : '{n} photos have not been checked this week.', { n: status.unchecked })}
         </span>
       ) : null}
       {totals.processed > 0 ? (
         <span style={{ fontSize: '0.875rem' }}>
-          {running ? 'Checking: ' : 'Done: '}
-          {totals.processed} checked, {totals.marked} found gone and hidden, {totals.cleared} came back, {totals.unknown} could not be told (left as they were).
+          {t(running ? 'Checking' : 'Done')}:{' '}
+          {t('{n} checked, {gone} found gone and hidden, {back} came back, {unknown} could not be told (left as they were).', { n: totals.processed, gone: totals.marked, back: totals.cleared, unknown: totals.unknown })}
         </span>
       ) : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -139,27 +144,27 @@ export default function MediaHealthCard() {
         ) : null}
       </div>
       <div style={{ borderTop: '1px solid var(--mantine-color-default-border)', display: 'grid', gap: '0.5rem', paddingTop: '0.75rem' }}>
-        <strong>Logos, frames, page pictures and e-mail pictures</strong>
+        <strong>{t('Logos, frames, page pictures and e-mail pictures')}</strong>
         {status ? (
           <span>
             {status.items.broken.length === 0
-              ? `None of the ${status.items.checked} pictures checked so far is gone.`
-              : `${status.items.broken.length} ${status.items.broken.length === 1 ? 'picture is' : 'pictures are'} gone and left out of the pages, the screens and the e-mails until somebody replaces ${status.items.broken.length === 1 ? 'it' : 'them'}:`}
+              ? t('None of the {n} pictures checked so far is gone.', { n: status.items.checked })
+              : t(status.items.broken.length === 1 ? '{n} picture is gone and left out of the pages, the screens and the e-mails until somebody replaces it:' : '{n} pictures are gone and left out of the pages, the screens and the e-mails until somebody replaces them:', { n: status.items.broken.length })}
           </span>
         ) : null}
         {status && status.items.broken.length > 0 ? (
           <ul style={{ fontSize: '0.8125rem', margin: 0, paddingLeft: '1.25rem' }}>
             {status.items.broken.map((item) => (
               <li key={item.url} style={{ overflowWrap: 'anywhere' }}>
-                {item.where.join(', ') || 'not used any more'}: {item.url}
+                {item.where.join(', ') || t('not used any more')}: {item.url}
               </li>
             ))}
           </ul>
         ) : null}
         {itemTotals ? (
           <span style={{ fontSize: '0.875rem' }}>
-            {itemsRunning ? 'Checking: ' : 'Done: '}
-            {itemTotals.processed} checked, {itemTotals.broken} found gone, {itemTotals.cleared} came back, {itemTotals.unknown} could not be told (left as they were).
+            {t(itemsRunning ? 'Checking' : 'Done')}:{' '}
+            {t('{n} checked, {gone} found gone, {back} came back, {unknown} could not be told (left as they were).', { n: itemTotals.processed, gone: itemTotals.broken, back: itemTotals.cleared, unknown: itemTotals.unknown })}
           </span>
         ) : null}
         <div>

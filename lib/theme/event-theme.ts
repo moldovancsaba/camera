@@ -4,15 +4,16 @@
  * the pages and the frame agree; an event without a snapshot gets the system default style of messmass, with the event's own brand
  * colour as the button colour when it has one.
  *
- * Configured colors are never contrast-corrected. The admin receives contrast warnings, while the guest experience renders the selected palette
- * exactly as configured. This lets partners keep their Messmass design without Camera silently changing any color.
+ * Configured colors are kept as they are, with one exception (review finding U-02): a label that cannot be read on its own fill (under 3:1, a button that looks
+ * empty) is drawn in black or white, whichever reads better, separately for the button and for the selected choice. The fill never changes, and the admin
+ * still gets the warning about the configured pair.
  * Pure and DOM-free; unit-tested in event-theme.test.ts.
  */
 
 import { EVENT_THEME_DEFAULT } from '@/lib/gds/tokens/colors';
 import type { FrameContext, PageStyle } from '@/lib/frame/context';
 import { eventEmoji } from '@/lib/frame/emoji';
-import { contrast, isDark, mix, opaque } from '@/lib/theme/color';
+import { bestOfWhiteOrBlack, contrast, isDark, mix, opaque } from '@/lib/theme/color';
 import { isLogoStorageHostname } from '@/lib/imgbb/url';
 
 export type FontSource = 'google' | 'custom' | 'system';
@@ -46,9 +47,9 @@ export interface EventTheme {
   buttonRing: string;
   /** Accent used for selection and focus controls, kept separate from the configured button fill. */
   controlAccent: string;
-  /** Configured mark/label color on `controlAccent`. */
+  /** Mark and label color on `controlAccent`: the configured label, or black or white when that cannot be read. */
   controlAccentText: string;
-  /** Contrast warnings for the admin editor. These describe the palette; guest colors are never auto-corrected. */
+  /** Contrast warnings for the admin editor, about the configured palette (also where an unreadable label was replaced). */
   contrastWarnings: string[];
   /** Where the fill of the buttons comes from (the admin shows it next to the colours, so the editor knows which setting decides). */
   buttonSource: ButtonColourSource;
@@ -92,6 +93,11 @@ export interface ThemeInput {
   context?: FrameContext | null;
 }
 
+/** Below this ratio a label on its own fill cannot be read (WCAG, large or bold text). */
+const MIN_LABEL_CONTRAST = 3;
+/** The configured label when it can be read on its fill, else black or white. */
+const readableLabel = (label: string, fill: string): string => (contrast(label, fill) >= MIN_LABEL_CONTRAST ? label : bestOfWhiteOrBlack([fill]));
+
 /** How much of the configured accent tints a selected card (a ticked consent box). */
 export const SELECTED_TINT = 0.08;
 
@@ -128,22 +134,24 @@ export function resolveEventTheme({ brandColor, brandBorderColor, context, email
   const cardText = opaque(page.textColor, hexRgb(cardBackground)) ?? EVENT_THEME_DEFAULT.textColor;
   const cardBorder = opaque(page.cardBorder, hexRgb(cardBackground)) ?? cardBackground;
 
-  // Render the configured values directly. Contrast checks below are diagnostic only and never alter the guest UI.
+  // The configured values; only a label that cannot be read on its fill is replaced (readableLabel below).
   const brand = opaque(brandColor);
   const messmassFill = fromMessmass ? opaque(page.buttonBackground, hexRgb(cardBackground)) : null;
   const welcomeFill = opaque(buttons?.fill);
   const buttonBackground = welcomeFill ?? brand ?? messmassFill ?? opaque(page.buttonBackground, hexRgb(cardBackground)) ?? EVENT_THEME_DEFAULT.buttonBackground;
   const buttonSource: ButtonColourSource = welcomeFill ? 'welcome' : brand ? 'event' : fromMessmass ? 'messmass' : 'default';
-  const buttonText = opaque(buttons?.label, hexRgb(buttonBackground)) ?? opaque(page.buttonText, hexRgb(buttonBackground)) ?? EVENT_THEME_DEFAULT.buttonText;
+  const configuredLabel = opaque(buttons?.label, hexRgb(buttonBackground)) ?? opaque(page.buttonText, hexRgb(buttonBackground)) ?? EVENT_THEME_DEFAULT.buttonText;
+  const buttonText = readableLabel(configuredLabel, buttonBackground);
   const buttonRing = opaque(buttons?.ring, hexRgb(buttonBackground)) ?? opaque(brandBorderColor, hexRgb(buttonBackground)) ?? opaque(page.accentColor, hexRgb(buttonBackground)) ?? buttonText;
   const controlAccent = opaque(page.accentColor, hexRgb(cardBackground)) ?? buttonBackground;
-  const controlAccentText = buttonText;
+  const controlAccentText = readableLabel(configuredLabel, controlAccent);
   const selectedCard = mix(controlAccent, cardBackground, SELECTED_TINT);
   const link = opaque(page.linkColor, hexRgb(cardBackground)) ?? EVENT_THEME_DEFAULT.linkColor;
   // Messmass has no muted-text or input-border color token. Reuse its text and card-border values rather than derive new colors.
   const headingMuted = heading;
   const cardMuted = cardText;
-  const inputBorder = cardBorder;
+  // A field needs an edge: a card border that cannot be seen on the card is replaced for the fields only (finding U-07).
+  const inputBorder = contrast(cardBorder, cardBackground) >= 3 ? cardBorder : mix(bestOfWhiteOrBlack([cardBackground]), cardBackground, 0.5);
   const contrastWarnings: string[] = [];
   const warn = (label: string, foreground: string, surface: string, minimum: number) => {
     const ratio = contrast(foreground, surface);
@@ -153,14 +161,14 @@ export function resolveEventTheme({ brandColor, brandBorderColor, context, email
   warn('Card text on card background', cardText, cardBackground, 4.5);
   warn('Link on card background', link, cardBackground, 4.5);
   warn('Link on selected card background', link, selectedCard, 4.5);
-  warn('Button text on button fill', buttonText, buttonBackground, 3);
+  warn('Button text on button fill', configuredLabel, buttonBackground, 3);
   warn('Button fill against card background', buttonBackground, cardBackground, 3);
   warn('Button fill against page background', buttonBackground, background, 3);
   warn('Button ring against button fill', buttonRing, buttonBackground, 3);
   warn('Selected-control color on card background', controlAccent, cardBackground, 3);
   warn('Selected-control color on page background', controlAccent, background, 3);
-  warn('Selected-control mark on selected-control color', controlAccentText, controlAccent, 3);
-  warn('Input/card border against card background', inputBorder, cardBackground, 3);
+  warn('Selected-control mark on selected-control color', configuredLabel, controlAccent, 3);
+  warn('Input/card border against card background', cardBorder, cardBackground, 3);
 
   const partnerLogo = allowedImage(context?.partner?.logoUrl);
   const emoji = partnerLogo || !context ? null : eventEmoji({ name: context.event.name, homeTeam: context.event.homeTeam, visitorTeam: context.event.visitorTeam }, context.partner?.name);

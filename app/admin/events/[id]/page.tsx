@@ -31,6 +31,7 @@ import { getPartnerScopedAccessForEvent, isGlobalAdminSession } from '@/lib/part
 import { collectEventSpecificStats, type EventSpecificStats } from '@/lib/events/stats';
 import { parseMessmassStylePalette, type MessmassStylePalette } from '@/lib/theme/messmass-style-palette';
 import { resolveParentSlideshowDefault } from '@/lib/slideshow/parent-templates';
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 
 interface EventFrameDetails {
   frameId: string;
@@ -314,6 +315,32 @@ export default async function EventDetailPage({
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
         <Stack gap="lg">
           <Card>
+            <Title order={3}>Vetting</Title>
+            <Text size="sm" c="dimmed" mt="xs" mb="md">
+              Approve or reject the photos of this event.
+            </Text>
+            <Group grow>
+              <Button component="a" href={`/admin/events/${id}/vetting`} variant="light">
+                Open Vetting
+              </Button>
+            </Group>
+          </Card>
+
+          {canManageEvent ? (
+            <Card>
+              <Title order={3}>Photo analysis</Title>
+              <Text size="sm" c="dimmed" mt="xs" mb="md">
+                Review Fanmass results and apply human corrections or confirmation to each photo’s analysis.
+              </Text>
+              <Group grow>
+                <Button component="a" href={`/admin/events/${id}/analysis`} variant="light">
+                  Open Photo analysis
+                </Button>
+              </Group>
+            </Card>
+          ) : null}
+
+          <Card>
             <Title order={3}>Partner</Title>
             <Text size="sm" fw={600} mt="md">
               {event.partnerName}
@@ -339,7 +366,6 @@ export default async function EventDetailPage({
           <Card>
             <Title order={3}>Event Information</Title>
             <Stack gap="sm" mt="md">
-              <EventInfoRow label="Event ID" value={<Code>{event.eventId}</Code>} />
               {event.eventDate ? (
                 <EventInfoRow
                   label="Event Date"
@@ -356,12 +382,13 @@ export default async function EventDetailPage({
               ) : null}
               <EventInfoRow
                 label="Created"
-                value={new Date(event.createdAt).toLocaleString()}
+                value={formatAdminDateTime(event.createdAt)}
               />
               <EventInfoRow
                 label="Last Updated"
-                value={new Date(event.updatedAt).toLocaleString()}
+                value={formatAdminDateTime(event.updatedAt)}
               />
+              <EventInfoRow label="Reference for support" value={<Code style={{ overflowWrap: 'anywhere' }}>{event.eventId}</Code>} />
             </Stack>
           </Card>
 
@@ -371,7 +398,7 @@ export default async function EventDetailPage({
               Share this URL to let users take photos for this event
             </Text>
             <Card withBorder radius="md" p="md" bg="white">
-              <Code block>{defaultCameraOrigin()}/capture/{id}</Code>
+              <Code block style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{defaultCameraOrigin()}/capture/{id}</Code>
             </Card>
             <Link href={`/capture/${id}`} style={{ textDecoration: 'none' }}>
               <Button fullWidth mt="md">
@@ -384,10 +411,10 @@ export default async function EventDetailPage({
                   Short link
                 </Text>
                 <Text size="xs" c="dimmed" mb="sm">
-                  Redirects to the capture URL above (configure host on <Code>GO_SHORT_HOSTNAMES</Code>).
+                  Opens the same capture page. Shorter to print and to type.
                 </Text>
                 <Card withBorder radius="md" p="md" bg="white">
-                  <Code block>{defaultGoShortOrigin()}/{event.shortUrlSlug.trim()}</Code>
+                  <Code block style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{defaultGoShortOrigin()}/{event.shortUrlSlug.trim()}</Code>
                 </Card>
                 <a href={`${defaultGoShortOrigin()}/${event.shortUrlSlug.trim()}`} target="_blank" rel="noopener noreferrer">
                   <Button fullWidth mt="sm">
@@ -405,32 +432,6 @@ export default async function EventDetailPage({
           <div style={{ gridColumn: '1 / -1' }}>
             <ShortLinksPanel eventId={id} />
           </div>
-
-          <Card>
-            <Title order={3}>Vetting</Title>
-            <Text size="sm" c="dimmed" mt="xs" mb="md">
-              Approve or reject the photos of this event.
-            </Text>
-            <Group grow>
-              <Button component="a" href={`/admin/events/${id}/vetting`} variant="light">
-                Open Vetting
-              </Button>
-            </Group>
-          </Card>
-
-          {canManageEvent ? (
-            <Card>
-              <Title order={3}>Photo analysis</Title>
-              <Text size="sm" c="dimmed" mt="xs" mb="md">
-                Review Fanmass results and apply human corrections or confirmation to each photo’s analysis.
-              </Text>
-              <Group grow>
-                <Button component="a" href={`/admin/events/${id}/analysis`} variant="light">
-                  Open Photo analysis
-                </Button>
-              </Group>
-            </Card>
-          ) : null}
         </Stack>
 
         <StyleSections

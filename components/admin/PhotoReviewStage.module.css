@@ -1,56 +1,103 @@
 /*
- * WHAT: the layout of the one-screen vetting review (issue 628): the photo and, beside it when there is room, the panel; under it when there is not.
- * WHY: the choice is made by the width of the box the screen is in (a container query), not by the width of the browser, because the admin menu takes a third of a laptop screen. When the two
- *     sit side by side the photo stays in view while the panel (and the reasons of a rejection) scroll, so the reviewer never loses the picture while describing it. No colours here.
+ * WHAT: the layout of the one-at-a-time vetting screen: the photo and, beside it when there is room, the panel; under it when there is not.
+ * WHY: the choice is made by the width of the box the screen is in (a container query), not by the width of the browser, because the admin menu takes a third of a laptop screen. Without room the
+ *     panel's own box goes away (`display: contents`), so the decision bar is a child of the whole layout and sticks to the bottom of the window from the first look at the photo. No colours here.
  */
 
 .layout {
-  align-items: flex-start;
   container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 1rem;
 }
 
 .photoColumn {
-  display: grid;
-  flex: 1 1 24rem;
-  justify-content: center;
+  background: var(--mantine-color-default-hover);
+  flex: 1 1 100%;
+  line-height: 0;
   min-width: 0;
+}
+
+.photo {
+  display: block;
+  height: auto;
+  max-height: calc(100vh - 14rem);
+  object-fit: contain;
+  width: 100%;
+}
+
+.noPhoto {
+  display: grid;
+  line-height: 1.5;
+  min-height: 12rem;
+  place-items: center;
 }
 
 .panel {
+  display: contents;
+}
+
+.details {
   display: grid;
-  flex: 0 1 22rem;
-  gap: 1.25rem;
+  flex: 1 1 100%;
+  gap: 0.75rem;
   min-width: 0;
-  padding: 1rem;
+  overflow-wrap: anywhere;
 }
 
 .rejectBlock {
-  /* The decision bar below covers the bottom edge of the window: the reasons are scrolled to above it. */
-  scroll-margin-block-end: 9rem;
+  display: grid;
+  gap: 0.75rem;
+  /* The decision bar covers the bottom edge of the window: the reasons are scrolled to above it. */
+  scroll-margin-block: 5rem 9rem;
 }
 
-/* The decision bar (hint, Approve, Reject, Skip) sticks to the bottom of the window while the panel is longer than the window, so it is never scrolled away. It is the card's own colour, with
-   a line above it, and has the card's rounded bottom corners. */
 .decision {
   background: var(--mantine-color-body);
   border-block-start: 1px solid var(--mantine-color-default-border);
-  border-end-end-radius: 1rem;
-  border-end-start-radius: 1rem;
   bottom: 0;
   display: grid;
-  gap: 0.375rem;
-  margin: 0 -1rem -1rem;
-  padding: 0.5rem 1rem 1rem;
+  flex: 1 1 100%;
+  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-block: 0.5rem max(0.5rem, env(safe-area-inset-bottom, 0px));
   position: sticky;
   z-index: 2;
 }
 
+.decision > * {
+  min-height: 2.75rem;
+}
+
+.decision > :nth-child(3) {
+  grid-column: 1 / -1;
+}
+
 @container (min-width: 47rem) {
   .photoColumn {
-    position: sticky;
-    top: calc(var(--app-shell-header-offset, 0rem) + 0.75rem);
+    flex: 2 1 0;
+  }
+
+  .panel {
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 1rem;
+    display: grid;
+    flex: 1 1 0;
+    gap: 0.75rem;
+    min-width: 18rem;
+    padding: 1rem;
+  }
+
+  .decision {
+    background: none;
+    border: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0;
+    position: static;
+  }
+
+  .decision > :nth-child(3) {
+    grid-column: auto;
   }
 }

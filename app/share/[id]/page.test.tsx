@@ -176,12 +176,12 @@ function withProp(node: unknown, prop: string, found: Element[] = []): Element[]
 const DATE_OPTIONS: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' };
 const CREATED_AT = '2026-10-06T12:00:00.000Z';
 
-test('in English the photo page keeps its words, its alt text and its date exactly as before', async (t) => {
+test('in English the photo page keeps its words, its alt text and its date, in Budapest time', async (t) => {
   mockDb(t, [photo({ shareToken: TOKEN, reviewStatus: 'approved' })], { sharePage: { showCreateYourOwnButton: true } });
   const { whole, element } = await render(await importPage('english-page'), TOKEN);
   assert.equal(whole?.props.language, 'en');
   const texts = textsOf(element);
-  for (const word of ['Derby', 'Download', 'Create Your Own', new Date(CREATED_AT).toLocaleString(undefined, DATE_OPTIONS)]) assert.ok(texts.includes(word), `${word} in ${texts.join('|')}`);
+  for (const word of ['Derby', 'Download', 'Create Your Own', new Date(CREATED_AT).toLocaleString('en', { ...DATE_OPTIONS, timeZone: 'Europe/Budapest' })]) assert.ok(texts.includes(word), `${word} in ${texts.join('|')}`);
   assert.deepEqual(withProp(element, 'alt').map((image) => image.props.alt), ['Photo with Camera frame']);
 });
 
@@ -221,28 +221,23 @@ test('the not-approved notice of an English event is English', async (t) => {
   assert.equal(element?.props.language, 'en');
 });
 
-test('the link preview of an English photo keeps its words exactly', async (t) => {
-  const doc = photo({ shareToken: TOKEN, reviewStatus: 'approved' });
-  mockDb(t, [doc]);
+test('the title and link preview of a photo name the event, never the person', async (t) => {
+  mockDb(t, [photo({ shareToken: TOKEN, reviewStatus: 'approved' })]);
   const meta = await (await importPage('english-meta')).generateMetadata(params(TOKEN));
-  assert.equal(meta.title, 'Photo of Ann — Derby');
-  assert.equal(meta.description, 'Photo from Derby');
-  assert.equal((meta.openGraph as { title?: string }).title, 'Photo of Ann');
-  assert.equal((meta.openGraph as { description?: string }).description, 'From Derby');
-  assert.equal((meta.openGraph as { images?: Array<{ alt?: string }> }).images?.[0]?.alt, 'Photo of Ann');
-  assert.equal((meta.twitter as { title?: string }).title, 'Photo of Ann');
-  assert.equal((meta.twitter as { description?: string }).description, 'From Derby');
+  assert.equal(meta.title, 'Photo from Derby');
+  assert.equal((meta.openGraph as { title?: string }).title, 'Photo from Derby');
+  assert.equal((meta.openGraph as { images?: Array<{ alt?: string }> }).images?.[0]?.alt, 'Photo from Derby');
+  assert.equal((meta.twitter as { title?: string }).title, 'Photo from Derby');
+  assert.equal(JSON.stringify(meta).includes('Ann'), false, 'the name is nowhere in the preview');
 });
 
-test('the link preview of a Hungarian photo is Hungarian, with the guest word when the name is unknown', async (t) => {
-  mockDb(t, [photo({ shareToken: TOKEN, reviewStatus: 'approved', userInfo: { email: 'ann@example.com' }, userName: 'Event Guest' })], { uiLanguage: 'hu' });
+test('the link preview of a Hungarian photo is Hungarian', async (t) => {
+  mockDb(t, [photo({ shareToken: TOKEN, reviewStatus: 'approved' })], { uiLanguage: 'hu' });
   const meta = await (await importPage('hungarian-meta')).generateMetadata(params(TOKEN));
-  assert.equal(meta.title, 'Vendég fotója — Derby');
-  assert.equal(meta.description, 'Fotó az eseményről: Derby');
-  assert.equal((meta.openGraph as { title?: string }).title, 'Vendég fotója');
-  assert.equal((meta.openGraph as { description?: string }).description, 'Esemény: Derby');
-  assert.equal((meta.openGraph as { images?: Array<{ alt?: string }> }).images?.[0]?.alt, 'Vendég fotója');
-  assert.equal((meta.twitter as { description?: string }).description, 'Esemény: Derby');
+  assert.equal(meta.title, 'Fotó az eseményről: Derby');
+  assert.equal(meta.description, 'Készíts és ossz meg fotókat az eseményeken, egyedi keretekkel.');
+  assert.equal((meta.openGraph as { title?: string }).title, 'Fotó az eseményről: Derby');
+  assert.equal(JSON.stringify(meta).includes('Ann'), false);
 });
 
 test('the tab title of a waiting photo is in the language of its event, and the page is still not indexed', async (t) => {

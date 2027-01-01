@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import {
-  AdminResourceEmptyState,
   type AdminResourceAction,
   type AdminResourceRecord,
 } from '@sovereignsquad/gds-admin/client';
@@ -11,6 +10,7 @@ import EventStatusToggle from '@/components/gds/EventStatusToggle';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminPageText } from '@/lib/i18n/admin-pages';
+import InventoryEmptyState from '@/components/gds/InventoryEmptyState';
 
 export interface SerializedEventRow {
   id: string;
@@ -63,7 +63,7 @@ export default function EventsInventoryList({
 
   if (events.length === 0) {
     return (
-      <AdminResourceEmptyState
+      <InventoryEmptyState
         title={t('No events yet')}
         description={t('Get started by creating the first event app instance for a partner.')}
         action={

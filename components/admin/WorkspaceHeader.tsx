@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { PageHeader as GdsPageHeader } from '@sovereignsquad/gds-admin/client';
+import { Button } from '@/components/gds/PublicPrimitives';
 import { AdminIcon, type AdminIconKey } from '@/lib/gds/admin-icon-key';
 
 interface WorkspaceHeaderProps {
@@ -24,13 +25,13 @@ export default function WorkspaceHeader({
   const primaryActionSlot =
     actions ??
     (primaryAction ? (
-      <Link
+      <Button
+        component={Link}
         href={primaryAction.href}
-        style={{ alignItems: 'center', display: 'inline-flex', gap: 8 }}
+        leftSection={primaryAction.iconKey ? <AdminIcon iconKey={primaryAction.iconKey} size={16} /> : undefined}
       >
-        {primaryAction.iconKey ? <AdminIcon iconKey={primaryAction.iconKey} size={16} /> : null}
         {primaryAction.label}
-      </Link>
+      </Button>
     ) : null);
 
   return (

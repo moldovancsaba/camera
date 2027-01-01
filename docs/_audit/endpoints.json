@@ -123,6 +123,7 @@
   {"path": "/api/internal/savetheworld/events", "methods": ["GET", "POST"], "file": "app/api/internal/savetheworld/events/route.ts", "auth_markers": ["assertInternalSavetheworldSecret", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/savetheworld/partners", "methods": ["GET", "POST"], "file": "app/api/internal/savetheworld/partners/route.ts", "auth_markers": ["assertInternalSavetheworldSecret", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/internal/savetheworld/pledges", "methods": ["GET"], "file": "app/api/internal/savetheworld/pledges/route.ts", "auth_markers": ["assertInternalSavetheworldSecret", "withErrorHandler"], "no_auth_marker": false},
+  {"path": "/api/internal/serving-move", "methods": ["GET"], "file": "app/api/internal/serving-move/route.ts", "auth_markers": ["checkSharedSecret", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/landing-pages/[id]", "methods": ["GET", "PATCH", "DELETE"], "file": "app/api/landing-pages/[id]/route.ts", "auth_markers": ["requireAuth", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/landing-pages", "methods": ["GET", "POST"], "file": "app/api/landing-pages/route.ts", "auth_markers": ["requireAuth", "withErrorHandler"], "no_auth_marker": false},
   {"path": "/api/logos/[id]", "methods": ["GET", "PUT", "DELETE"], "file": "app/api/logos/[id]/route.ts", "auth_markers": ["requireAdmin", "withErrorHandler"], "no_auth_marker": false},

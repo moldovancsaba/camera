@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { AdminSelect } from '@sovereignsquad/gds-admin/client';
 import { VisuallyHidden } from '@sovereignsquad/gds-core/client';
 import { useSetUiLanguage, useUiLanguage } from '@/components/i18n/UiLanguageProvider';
-import { UI_LANGUAGES, isUiLanguage, type UiLanguage, uiLanguageOptionLabel } from '@/lib/i18n';
+import { UI_LANGUAGES, UI_LANGUAGE_LABELS, isUiLanguage, type UiLanguage, uiLanguageOptionLabel } from '@/lib/i18n';
 import { adminAccountText } from '@/lib/i18n/admin-account';
 
 const DEVICE_LANGUAGE = 'device';
@@ -24,7 +24,7 @@ function responseData(payload: unknown): PreferencesResponse | null {
   return { uiLanguage: result.uiLanguage, deviceLanguage: result.deviceLanguage };
 }
 
-/** Quick access to the same per-user preference stored on the account settings page. */
+/** Quick access to the same per-user preference stored on the account settings page. `compact` is the top bar: the language's own name only, so nothing is cut. */
 export default function AdminUiLanguageSelector({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const language = useUiLanguage();
@@ -39,9 +39,9 @@ export default function AdminUiLanguageSelector({ compact = false }: { compact?:
   const [error, setError] = useState<'load' | 'save' | null>(null);
 
   const options = useMemo(() => [
-    { value: DEVICE_LANGUAGE, label: `${t('Use device language')} (${uiLanguageOptionLabel(deviceLanguage)})` },
-    ...UI_LANGUAGES.map((item) => ({ value: item, label: uiLanguageOptionLabel(item) })),
-  ], [deviceLanguage, t]);
+    { value: DEVICE_LANGUAGE, label: compact ? `Auto: ${UI_LANGUAGE_LABELS[deviceLanguage]}` : `${t('Use device language')} (${uiLanguageOptionLabel(deviceLanguage)})` },
+    ...UI_LANGUAGES.map((item) => ({ value: item, label: compact ? UI_LANGUAGE_LABELS[item] : uiLanguageOptionLabel(item) })),
+  ], [compact, deviceLanguage, t]);
 
   useEffect(() => {
     let cancelled = false;
@@ -102,7 +102,7 @@ export default function AdminUiLanguageSelector({ compact = false }: { compact?:
   }
 
   return (
-    <div style={{ flex: compact ? '0 1 132px' : '0 1 184px', minWidth: compact ? 120 : 150 }}>
+    <div style={compact ? { flex: '0 1 220px', minWidth: 170 } : { width: '100%' }}>
       <AdminSelect
         name="adminUiLanguageQuickSetting"
         label=""

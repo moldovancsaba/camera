@@ -25,4 +25,10 @@ describe('admin page translations', () => {
       }
     }
   });
+
+  it('fills the values of a text, in Hungarian and in the English every other language falls back to', () => {
+    assert.equal(adminPageText('{n} photos', 'hu', { n: 3 }), '3 fotó');
+    assert.equal(adminPageText('{n} photos', 'de', { n: 3 }), '3 photos');
+    assert.equal(adminPageText('{n} photos', 'en', { n: 3 }), '3 photos');
+  });
 });

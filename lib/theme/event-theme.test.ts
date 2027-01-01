@@ -112,12 +112,12 @@ test('a difficult palette is not replaced by a fallback color', () => {
   assert.ok(theme.contrastWarnings.length > 0);
 });
 
-test('MTK x Vasas keeps every configured Messmass color and reports the cyan button-label contrast', () => {
+test('MTK x Vasas keeps every configured Messmass color except the unreadable label, and reports the cyan button-label contrast', () => {
   const theme = resolveEventTheme({ context: context({ heroBackground: '#00b5e4ff', headingColor: '#004c87ff', page: { ...PAGE, cardBackground: '#f3f4f6ff', textColor: '#004c87ff', buttonBackground: '#ffffffff', buttonText: '#00b5e4ff', accentColor: '#00b5e4ff' } }) });
   assert.equal(theme.heading, '#004c87');
   assert.equal(theme.cardText, '#004c87');
   assert.equal(theme.buttonBackground, '#ffffff');
-  assert.equal(theme.buttonText, '#00b5e4');
+  assert.equal(theme.buttonText, '#000000', 'cyan on white is 2.4:1: the label is drawn in black');
   assert.equal(theme.buttonRing, '#00b5e4');
   assert.equal(theme.controlAccent, '#00b5e4');
   assert.ok(theme.contrastWarnings.some((warning) => warning.startsWith('Button text on button fill')));
@@ -137,14 +137,25 @@ test('button colours: the welcome page first, then the event\'s own colours, the
   assert.equal(noRing.buttonRing, '#3b82f6', 'with no explicit Camera ring, use the configured Messmass accent');
 });
 
-test('an event color and configured label are preserved even when contrast is low', () => {
+test('an event color is kept and a label that cannot be read on it becomes black, with the warning kept', () => {
   const theme = resolveEventTheme({ context: context({ heroBackground: '#f8fafcff', page: { ...PAGE, cardBackground: '#ffffffff' } }), brandColor: '#d8e0ff' });
   assert.equal(theme.buttonBackground, '#d8e0ff');
-  assert.equal(theme.buttonText, '#ffffff');
+  assert.equal(theme.buttonText, '#000000');
   assert.ok(theme.contrastWarnings.some((warning) => warning.startsWith('Button text on button fill')));
 });
 
-test('secondary text and input edges reuse the configured Messmass text and border colors', () => {
+test('an unreadable label is replaced separately for the button and for the selected choice (U-02)', () => {
+  // Lupetto: the label has the colour of its button, and the accent is the same red.
+  const red = resolveEventTheme({ context: context({ page: { ...PAGE, buttonText: '#831100ff', accentColor: '#831100ff' } }), brandColor: '#831100' });
+  assert.deepEqual([red.buttonBackground, red.buttonText, red.controlAccentText], ['#831100', '#ffffff', '#ffffff']);
+  // MotoGP: the blue label reads on the black button and stays; on the blue selected choice it does not.
+  const blue = resolveEventTheme({ context: context({ page: { ...PAGE, buttonText: '#3b82f6ff', accentColor: '#3b82f6ff' } }), brandColor: '#000000' });
+  assert.equal(blue.buttonText, '#3b82f6');
+  assert.ok(contrast(blue.controlAccentText, blue.controlAccent) >= 3);
+  assert.ok(blue.contrastWarnings.some((warning) => warning.startsWith('Selected-control mark')));
+});
+
+test('secondary text reuses the configured Messmass text color; the edge of a field is the configured border when it can be seen, else a grey that can', () => {
   const styles = [
     context({ page: PAGE }),
     context({ heroBackground: '#00b5e4ff', headingColor: '#004c87ff', page: { ...PAGE, cardBackground: '#f3f4f6ff', textColor: '#004c87ff' } }),
@@ -155,7 +166,8 @@ test('secondary text and input edges reuse the configured Messmass text and bord
     const theme = resolveEventTheme({ context: ctx });
     assert.equal(theme.headingMuted, theme.heading);
     assert.equal(theme.cardMuted, theme.cardText);
-    assert.equal(theme.inputBorder, theme.cardBorder);
+    if (contrast(theme.cardBorder, theme.cardBackground) >= 3) assert.equal(theme.inputBorder, theme.cardBorder);
+    else assert.ok(contrast(theme.inputBorder, theme.cardBackground) >= 3);
   }
 });
 
@@ -182,9 +194,9 @@ test('the colours the club set on its welcome page Start button become the butto
   assert.deepEqual([own.buttonBackground, own.buttonText, own.buttonRing], ['#1b3a69', '#ffffff', '#189cd8']);
   const noRing = resolveEventTheme({ context, buttons: { fill: '#1b3a69', label: '#ffffff' } });
   assert.equal(noRing.buttonRing, '#3b82f6', 'with no explicit welcome ring, use the configured Messmass accent');
-  // even an unreadable configured label stays exactly as entered; malformed values are ignored
+  // an unreadable configured label is drawn in white or black; malformed values are ignored
   const unreadable = resolveEventTheme({ context, buttons: { fill: '#1b3a69', label: '#223344' } });
-  assert.equal(unreadable.buttonText, '#223344');
+  assert.equal(unreadable.buttonText, '#ffffff');
   assert.ok(unreadable.contrastWarnings.some((warning) => warning.startsWith('Button text on button fill')));
   const junk = resolveEventTheme({ context, buttons: { fill: 'red; background:url(x)', label: 42, ring: {} } });
   assert.deepEqual([junk.buttonBackground, junk.buttonText, junk.buttonRing], [base.buttonBackground, base.buttonText, base.buttonRing]);

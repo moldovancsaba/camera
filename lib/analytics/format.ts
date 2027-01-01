@@ -1,10 +1,13 @@
 /**
- * How the Analytics view writes a number, a share and a time (issue 521). Pure; unit-tested in format.test.ts. English only, like the rest of the admin.
+ * How the Analytics view writes a number, a share and a time (issue 521). Pure; unit-tested in format.test.ts. English unless a language is given.
  */
 
-const numbers = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
+import type { UiLanguage } from '@/lib/i18n';
 
-export const formatCount = (value: number | null | undefined): string => (value === null || value === undefined || !Number.isFinite(value) ? 'n/a' : numbers.format(value));
+const locale = (language: UiLanguage): string => (language === 'en' ? 'en-GB' : language);
+
+export const formatCount = (value: number | null | undefined, language: UiLanguage = 'en'): string =>
+  value === null || value === undefined || !Number.isFinite(value) ? 'n/a' : new Intl.NumberFormat(locale(language), { maximumFractionDigits: 1 }).format(value);
 
 /** A share of a whole as a whole percent ("33 %"); "n/a" when there is no whole to take it of. */
 export function formatShare(part: number, whole: number): string {
@@ -15,16 +18,16 @@ export function formatShare(part: number, whole: number): string {
 export const formatRate = (rate: number | null | undefined): string => (rate === null || rate === undefined ? 'n/a' : `${Math.round(rate * 100)} %`);
 
 /** "Fri 16 Oct" for a `YYYY-MM-DD` day. */
-export function formatDay(day: string): string {
+export function formatDay(day: string, language: UiLanguage = 'en'): string {
   const date = new Date(`${day}T12:00:00.000Z`);
-  return Number.isNaN(date.getTime()) ? day : new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+  return Number.isNaN(date.getTime()) ? day : new Intl.DateTimeFormat(locale(language), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
 }
 
 /** "16 Oct 2026, 20:15" on the clock of a time zone; "n/a" for a missing time. */
-export function formatDateTime(iso: string | null | undefined, timeZone: string): string {
+export function formatDateTime(iso: string | null | undefined, timeZone: string, language: UiLanguage = 'en'): string {
   if (!iso) return 'n/a';
   const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? 'n/a' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(date);
+  return Number.isNaN(date.getTime()) ? 'n/a' : new Intl.DateTimeFormat(locale(language), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(date);
 }
 
 /** "20:00" for an hour of the day. */

@@ -430,7 +430,7 @@ export default function LandingPageEditor({
     <EditorScaffold
       eyebrow="Experience Surfaces"
       title={landingPageId ? 'Edit Experience Landing Page' : 'Create Experience Landing Page'}
-      description={`Build a reusable public surface for ${eventName}. The page can embed a slideshow or layout and also route guests into app actions like event capture.`}
+      description={`Build a reusable public surface for ${eventName}. The page can embed a slideshow or layout and also lead users to app actions like event capture.`}
       maxWidth={1200}
       breadcrumbs={
         <Breadcrumbs>
@@ -549,7 +549,7 @@ export default function LandingPageEditor({
 
               <Field
                 label="QR code image"
-                helper="Useful when the landing page also needs to hand off guests into another app flow from a screen or print asset."
+                helper="Useful when the landing page also needs to lead users to another app flow from a screen or print asset."
               >
                 <Stack gap="md">
                   <DropZone acceptLabel="PNG, JPG, GIF, WebP, or SVG." onFile={handleQrUpload} disabled={isUploadingQr} />

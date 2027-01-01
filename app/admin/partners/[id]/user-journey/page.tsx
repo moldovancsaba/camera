@@ -39,7 +39,7 @@ export default async function PartnerUserJourneyPage({ params }: { params: Promi
     <AdminEditorScaffold
       eyebrow="Partners"
       title={`${partnerName} — Partner User Journey`}
-      description="Choose the partner’s default guest journey. Events follow it until they select an Event Journey of their own."
+      description="Choose the partner’s default user journey. Events follow it until they select an Event Journey of their own."
       maxWidth="100%"
       breadcrumbs={(
         <Breadcrumbs>

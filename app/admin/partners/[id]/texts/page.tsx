@@ -29,10 +29,10 @@ export default function PartnerTextsPage({ params }: { params: Promise<{ id: str
       <WorkspaceHeader
         eyebrow="Partners"
         title={`Texts: ${data.name}`}
-        description={`Default guest wording inherited by ${data.name}’s events. Where you write nothing, the global wording or dictionary is used; an event or a custom journey page can override it.`}
+        description={`The texts users see at the events of ${data.name}. Where you write nothing, the global text is used; an event or a journey page can have its own.`}
       />
       <p style={{ margin: 0, color: 'var(--mantine-color-dimmed)' }}>
-        This page edits shared fallback wording. To change page order or text written directly on a custom page, use the partner journey. Page-specific edits take priority.
+        To change the order of the pages or a text written on a page, open the partner journey. A text written on a page always wins.
         {' '}<Link href={`/admin/partners/${id}/user-journey`}>Open Partner User Journey</Link>
       </p>
       <TextLevelEditor own={data.texts} inherited={[{ label: 'the global wording', texts: data.inherited.global }]} busy={saving} error={saveError} saved={saved} onSave={save} />

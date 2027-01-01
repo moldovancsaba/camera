@@ -35,7 +35,7 @@ test('social sign-in after photo uses same-tab SSO and preserves the post-captur
   assert.equal((html.match(/data-brand-signin=/g) ?? []).length, 2);
 });
 
-test('with the acceptance it is the client\'s sentence in one checkbox above the sign-in, and everything is off until it is ticked', () => {
+test('with the acceptance it is the client\'s sentence in one checkbox above the sign-in, and there is no sign-in address until it is ticked', () => {
   const html = render({ sentence, checked: false, onChange: noop });
   assert.equal((html.match(/type="checkbox"/g) ?? []).length, 1, 'one checkbox, not three');
   const plain = html.replace(/<[^>]+>/g, '');
@@ -45,8 +45,8 @@ test('with the acceptance it is the client\'s sentence in one checkbox above the
   assert.ok(html.indexOf('data-acceptance') < html.indexOf('data-brand-signin'), 'it sits under the intro text, above the sign-in buttons');
   assert.ok(!html.includes('href="/api/auth/login'), 'no sign-in address to follow while it is not ticked');
   assert.equal((html.match(/aria-disabled="true"/g) ?? []).length, 2, 'both sign-in buttons say they are off');
-  assert.ok(/<input[^>]*disabled[^>]*placeholder|<input[^>]*placeholder[^>]*disabled/.test(html) || (html.match(/<input[^>]*disabled/g) ?? []).length >= 3, 'the name and e-mail fields are off');
-  assert.match(html, /<button[^>]*disabled[^>]*>/, 'and so is the continue button');
+  assert.ok(html.includes('data-login-locked'), 'a touch on them explains what is missing (finding U-15)');
+  assert.ok(!/<input[^>]*disabled/.test(html) && !/<button[^>]*disabled/.test(html), 'the fields and the continue button can be pressed; a press without the tick explains and does not go on');
 });
 
 test('ticked already (the user came back to the page): the page is on, the sign-in buttons are links again', () => {

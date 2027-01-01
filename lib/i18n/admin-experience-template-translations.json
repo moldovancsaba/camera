@@ -1375,8 +1375,8 @@
     "zh-Hant": "活動旅程"
   },
   "Selected for event guests": {
-    "en": "Selected for event guests",
-    "hu": "Az esemény vendégei számára kiválasztva",
+    "en": "Selected for event users",
+    "hu": "Az esemény felhasználói számára kiválasztva",
     "de": "Ausgewählt für Veranstaltungsgäste",
     "it": "Selezionato per gli ospiti dell'evento",
     "pt-BR": "Selecionado para convidados do evento",

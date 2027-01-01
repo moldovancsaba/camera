@@ -73,6 +73,8 @@ export interface WhoAreYouPageProps {
   acceptance?: WhoAreYouAcceptance;
   marketingOptIn?: WhoAreYouMarketingOptIn;
   onNext: (data: WhoAreYouPageData) => void | Promise<void>;
+  /** What is typed so far, so that coming back to this page with Back shows it again. */
+  onEdit?: (data: WhoAreYouPageData) => void;
   /** Save what the guest has typed after leaving either field; the final button still validates the complete address. */
   onDraftChange?: (data: Partial<WhoAreYouPageData>) => Promise<boolean>;
   onBack?: () => void;
@@ -97,6 +99,7 @@ export default function WhoAreYouPage({
   acceptance,
   marketingOptIn,
   onNext,
+  onEdit,
   onBack,
   logoUrl,
   brandColor = CAMERA_DEFAULT_BRAND_COLOR,
@@ -117,11 +120,25 @@ export default function WhoAreYouPage({
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({});
   const pendingDraftSave = useRef<Promise<boolean>>(Promise.resolve(true));
   const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // With the acceptance on this page nothing works until its box is ticked.
+  // With the acceptance on this page nothing goes on, and nothing typed is sent, until its box is ticked. A press before that says so and leads to the box (finding U-15).
+  const [mustAccept, setMustAccept] = useState(false);
+  const acceptanceBox = useRef<HTMLInputElement>(null);
   const [accepted, setAccepted] = useState(acceptance?.checked === true);
   const acceptanceRequired = acceptance?.required !== false;
   const locked = acceptance !== undefined && acceptanceRequired && !accepted;
+  const explainLock = () => {
+    setMustAccept(true);
+    acceptanceBox.current?.focus({ preventScroll: true });
+    acceptanceBox.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
 
+  // The name and the address of a signed-in account arrive after the page: they fill empty fields only (finding U-27).
+  const givenName = initialData?.name ?? '';
+  const givenEmail = initialData?.email ?? '';
+  useEffect(() => {
+    setName((current) => current || givenName);
+    setEmail((current) => current || givenEmail);
+  }, [givenName, givenEmail]);
 
   // At least one way to say who you are stays on (planning item 36); an empty text falls back to its default.
   const { sso: enableSSOLogin, form: enablePseudoReg } = loginOptions(config);
@@ -129,7 +146,8 @@ export default function WhoAreYouPage({
   const nameLabel = own(['login.nameLabel', 'login.nameLabelEditor'], config.nameLabel);
   const emailLabel = own(['login.emailLabel', 'login.emailLabelEditor'], config.emailLabel);
   const buttonText = own('login.button', config.buttonText);
-  const socialHeading = own(['login.ssoEditor', 'login.sso'], config.ssoButtonText);
+  // An old starting text of the page editor is a technical word and counts as not set (finding U-19).
+  const socialHeading = own(['login.ssoEditor', 'login.sso'], config.ssoButtonText?.trim() === 'Login with SSO' ? undefined : config.ssoButtonText);
   const pseudoFormTitle = own(['login.formEditor', 'login.form'], config.pseudoFormTitle);
 
   const validate = (): boolean => {
@@ -152,7 +170,7 @@ export default function WhoAreYouPage({
   };
 
   const saveDraft = useCallback(() => {
-    if (!onDraftChange) return;
+    if (!onDraftChange || locked) return;
     if (draftSaveTimer.current) {
       clearTimeout(draftSaveTimer.current);
       draftSaveTimer.current = null;
@@ -163,12 +181,12 @@ export default function WhoAreYouPage({
     pendingDraftSave.current = pendingDraftSave.current
       .catch(() => false)
       .then(() => onDraftChange(draft));
-  }, [email, name, onDraftChange]);
+  }, [email, locked, name, onDraftChange]);
 
   // Persist guest contact while they type, not only when they press Continue. A short
   // debounce limits requests; blur and Continue still flush the newest value immediately.
   useEffect(() => {
-    if (!onDraftChange || (!name.trim() && !email.trim())) return;
+    if (!onDraftChange || locked || (!name.trim() && !email.trim())) return;
     draftSaveTimer.current = setTimeout(saveDraft, 350);
     return () => {
       if (draftSaveTimer.current) {
@@ -176,10 +194,13 @@ export default function WhoAreYouPage({
         draftSaveTimer.current = null;
       }
     };
-  }, [email, name, onDraftChange, saveDraft]);
+  }, [email, locked, name, onDraftChange, saveDraft]);
 
   const handleNext = async () => {
-    if (locked) return;
+    if (locked) {
+      explainLock();
+      return;
+    }
     if (validate()) {
       saveDraft();
       await pendingDraftSave.current.catch(() => false);
@@ -198,6 +219,12 @@ export default function WhoAreYouPage({
     }
   };
 
+  const edit = (data: WhoAreYouPageData) => {
+    setName(data.name);
+    setEmail(data.email);
+    onEdit?.(data);
+  };
+
   return (
     <CaptureStageShell
       title={own('login.title', config.title)}
@@ -206,11 +233,14 @@ export default function WhoAreYouPage({
       preview={preview}
     >
       {acceptance ? (
-        <Box p="xs" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)' }} data-acceptance>
+        <Box p="xs" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)' }} data-acceptance data-consent-card>
           <Checkbox
             size="lg"
+            ref={acceptanceBox}
             checked={accepted}
+            error={mustAccept && locked ? t('accept.mustAccept') : undefined}
             onChange={(event) => {
+              setMustAccept(false);
               setAccepted(event.currentTarget.checked);
               acceptance.onChange(event.currentTarget.checked);
             }}
@@ -239,7 +269,7 @@ export default function WhoAreYouPage({
       ) : null}
 
       {marketingOptIn ? (
-        <Box p="xs" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)' }} data-marketing-opt-in>
+        <Box p="xs" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)' }} data-marketing-opt-in data-consent-card>
           <Checkbox
             size="lg"
             checked={marketingOptIn.checked}
@@ -264,7 +294,10 @@ export default function WhoAreYouPage({
           <Title order={4} ta="center">
             {socialHeading}
           </Title>
+          {/* Without the acceptance the buttons have no address to go to; a touch on them says what is missing. */}
+          <div onClick={locked ? explainLock : undefined} data-login-locked={locked || undefined}>
           <SocialLoginButtons captureEventId={eventId} capturePage={pageIndex} capturePageId={pageId} capturePhase={capturePhase} captureSubmissionId={captureSubmissionId} captureSourceSlug={captureSourceSlug} onBeforeCaptureLogin={onBeforeSocialLogin} disabled={locked} />
+          </div>
         </Stack>
       ) : null}
 
@@ -283,7 +316,7 @@ export default function WhoAreYouPage({
             label={nameLabel}
             value={name}
             onChange={(e) => {
-              setName(e.currentTarget.value);
+              edit({ name: e.currentTarget.value, email });
               if (errors.name) {
                 setErrors((current) => ({ ...current, name: undefined }));
               }
@@ -291,7 +324,7 @@ export default function WhoAreYouPage({
             onBlur={saveDraft}
             onKeyDown={handleKeyPress}
             placeholder={own(['login.namePlaceholderEditor', 'login.namePlaceholder'], config.namePlaceholder)}
-            disabled={locked}
+            autoComplete="name"
             aria-label={nameLabel}
             error={errors.name}
           />
@@ -302,7 +335,7 @@ export default function WhoAreYouPage({
             type="email"
             value={email}
             onChange={(e) => {
-              setEmail(e.currentTarget.value);
+              edit({ name, email: e.currentTarget.value });
               if (errors.email) {
                 setErrors((current) => ({ ...current, email: undefined }));
               }
@@ -310,22 +343,25 @@ export default function WhoAreYouPage({
             onBlur={saveDraft}
             onKeyDown={handleKeyPress}
             placeholder={own(['login.emailPlaceholderEditor', 'login.emailPlaceholder'], config.emailPlaceholder)}
-            disabled={locked}
+            autoComplete="email"
             aria-label={emailLabel}
             error={errors.email}
           />
 
-          <Group grow pt="xs">
-            {onBack ? (
-              <Button variant="light" size={buttonSize} onClick={onBack} aria-label={t('common.backAria')}>
-                {t('common.back')}
-              </Button>
-            ) : null}
-            <Button onClick={handleNext} color={brandColor} size={buttonSize} aria-label={buttonText} disabled={locked}>
-              {buttonText}
-            </Button>
-          </Group>
         </Stack>
+      ) : null}
+
+      {enablePseudoReg ? (
+        <Group grow data-stage-actions>
+          {onBack ? (
+            <Button variant="light" size={buttonSize} onClick={onBack} aria-label={t('common.backAria')}>
+              {t('common.back')}
+            </Button>
+          ) : null}
+          <Button onClick={handleNext} color={brandColor} size={buttonSize} aria-label={buttonText}>
+            {buttonText}
+          </Button>
+        </Group>
       ) : null}
     </CaptureStageShell>
   );

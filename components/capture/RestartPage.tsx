@@ -27,6 +27,8 @@ export interface RestartPageProps {
   preview?: boolean;
 }
 
+const OLD_DEFAULT_TITLE = 'Ready for the next guest?';
+
 export default function RestartPage({
   config,
   onRestart,
@@ -39,7 +41,8 @@ export default function RestartPage({
 }: RestartPageProps) {
   const { t, own } = useT();
   void brandBorderColor;
-  const title = own('approval.title', config.title);
+  // The page editor's old starting text said "guest" and is stored in events; the user reads the new wording (finding U-20). The stored text is not changed.
+  const title = own('approval.title', config.title?.trim() === OLD_DEFAULT_TITLE ? t('flow.nextPhoto.title') : config.title);
   const restartText = own('welcome.button', config.restartButtonText || config.buttonText);
 
   return (
@@ -49,7 +52,7 @@ export default function RestartPage({
       logoUrl={logoUrl}
       preview={preview}
     >
-      <Group grow>
+      <Group grow data-stage-actions>
         {onBack ? (
           <Button variant="light" size={buttonSize} onClick={onBack} aria-label={t('common.backAria')}>
             {t('common.back')}

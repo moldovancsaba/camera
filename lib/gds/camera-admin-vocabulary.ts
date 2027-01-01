@@ -236,6 +236,7 @@ export const cameraAdminVocabularyPacks = [
     create: { defaultMessage: 'Create logo', icon: GdsIcons.Add, feedback: savedFeedback },
   }),
   createGdsVocabularyPack('partners', {
+    delete: { defaultMessage: 'Delete', icon: GdsIcons.Delete, feedback: deletedFeedback },
     save: { defaultMessage: 'Save partner', icon: GdsIcons.Save, feedback: savedFeedback },
     'cancel-edit': { defaultMessage: 'Cancel edit', icon: GdsIcons.Cancel, feedback: openedFeedback },
     create: { defaultMessage: 'Create partner', icon: GdsIcons.Add, feedback: savedFeedback },

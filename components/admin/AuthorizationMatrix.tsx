@@ -1,3 +1,8 @@
+'use client';
+
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+
 interface AuthorizationMatrixProps {
   title?: string;
   description?: string;
@@ -5,54 +10,30 @@ interface AuthorizationMatrixProps {
 }
 
 const ROWS = [
-  {
-    label: 'Global superadmin / admin',
-    access: 'All admin surfaces',
-    scope: 'Global + partner bypass',
-    inventory: 'Full inventory',
-    actions: 'Full create/update/delete',
-  },
-  {
-    label: 'Partner app admin',
-    access: 'Assigned partner + app surfaces',
-    scope: 'Single partner/app',
-    inventory: 'No global inventory',
-    actions: 'Full partner/app operations',
-  },
-  {
-    label: 'Partner app manager',
-    access: 'Assigned partner + app surfaces',
-    scope: 'Single partner/app',
-    inventory: 'No global inventory',
-    actions: 'Create/update inside scope',
-  },
-  {
-    label: 'Partner app viewer',
-    access: 'Assigned partner + app surfaces',
-    scope: 'Single partner/app',
-    inventory: 'No global inventory',
-    actions: 'Read-only',
-  },
+  { label: 'Admin of Camera', access: 'Every page', scope: 'Every partner and event', inventory: 'Can see and change', actions: 'Everything' },
+  { label: 'Partner admin', access: 'Pages of the given partner', scope: 'One partner', inventory: 'No', actions: 'Everything for that partner' },
+  { label: 'Partner manager', access: 'Pages of the given partner', scope: 'One partner', inventory: 'No', actions: 'Can add and change, for that partner' },
+  { label: 'Partner viewer', access: 'Pages of the given partner', scope: 'One partner', inventory: 'No', actions: 'Can look only' },
 ];
 
 export default function AuthorizationMatrix({
-  title = 'Permission Matrix',
-  description = 'This is the implemented authorization model for the current admin shell.',
+  title,
+  description = '',
   compact = false,
 }: AuthorizationMatrixProps) {
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
   return (
     <section
       style={{
-        border: '1px solid var(--mantine-color-gray-3)',
+        border: '1px solid var(--mantine-color-default-border)',
         borderRadius: 'var(--mantine-radius-md)',
         overflow: 'hidden',
       }}
     >
-      <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--mantine-color-gray-2)' }}>
-        <h3 style={{ margin: 0 }}>{title}</h3>
-        <p style={{ color: 'var(--mantine-color-dimmed)', margin: 'var(--mantine-spacing-xs) 0 0' }}>
-          {description}
-        </p>
+      <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid var(--mantine-color-default-border)' }}>
+        <h3 style={{ margin: 0 }}>{title ?? t('Who may do what')}</h3>
+        {description ? <p style={{ color: 'var(--mantine-color-dimmed)', margin: 'var(--mantine-spacing-xs) 0 0' }}>{description}</p> : null}
       </div>
       <div>
         {ROWS.map((row, index) => (
@@ -60,54 +41,54 @@ export default function AuthorizationMatrix({
             key={row.label}
             style={{
               alignItems: 'flex-start',
-              borderTop: index > 0 ? '1px solid var(--mantine-color-gray-2)' : undefined,
+              borderTop: index > 0 ? '1px solid var(--mantine-color-default-border)' : undefined,
               display: 'flex',
               flexWrap: 'wrap',
-              gap: 'var(--mantine-spacing-xl)',
+              gap: 'var(--mantine-spacing-md)',
               justifyContent: 'space-between',
-              padding: 'var(--mantine-spacing-xl)',
+              padding: 'var(--mantine-spacing-md)',
             }}
           >
             <div style={{ display: 'grid', gap: 4, maxWidth: 260 }}>
               <strong style={{ color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-xs)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                Role
+                {t('Role')}
               </strong>
               <span style={{ fontWeight: 600 }}>
-                {row.label}
+                {t(row.label)}
               </span>
             </div>
             <div style={{ display: 'grid', gap: 4, maxWidth: 260 }}>
               <strong style={{ color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-xs)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                Visible Surfaces
+                {t('Can open')}
               </strong>
               <span style={{ color: 'var(--mantine-color-dimmed)' }}>
-                {row.access}
+                {t(row.access)}
               </span>
             </div>
             {!compact ? (
               <div style={{ display: 'grid', gap: 4, maxWidth: 220 }}>
                 <strong style={{ color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-xs)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                  Scope
+                  {t('Works on')}
                 </strong>
                 <span style={{ color: 'var(--mantine-color-dimmed)' }}>
-                  {row.scope}
+                  {t(row.scope)}
                 </span>
               </div>
             ) : null}
             <div style={{ display: 'grid', gap: 4, maxWidth: 220 }}>
               <strong style={{ color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-xs)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                Global Inventory
+                {t('Shared library')}
               </strong>
               <span style={{ color: 'var(--mantine-color-dimmed)' }}>
-                {row.inventory}
+                {t(row.inventory)}
               </span>
             </div>
             <div style={{ display: 'grid', gap: 4, maxWidth: 220 }}>
               <strong style={{ color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-xs)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-                Mutations
+                {t('Can do')}
               </strong>
               <span style={{ color: 'var(--mantine-color-dimmed)' }}>
-                {row.actions}
+                {t(row.actions)}
               </span>
             </div>
           </div>

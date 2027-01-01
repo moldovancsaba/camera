@@ -8,7 +8,7 @@ import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
+import { PictureScope, SafePicture, WithPicture } from '@/components/public/SafePicture';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import {
   AdminCheckbox,
@@ -241,11 +241,15 @@ export default function EditFramePage({ params }: { params: Promise<{ id: string
       {usageConflict && frame.frameId ? <AssetUsageResolution kind="frames" assetId={frame.frameId} /> : null}
 
       <form onSubmit={handleSubmit}>
-        <AdminCrudForm title="Frame settings" description="Update metadata for this frame resource.">
+        <AdminCrudForm title="Frame settings" description="Change the name and settings of this frame.">
           <FormSection title="Frame preview" description="The frame name is the label users see in the chooser; it is not printed on the photo.">
-            <div style={{ aspectRatio: '1 / 1', borderRadius: 12, maxWidth: 320, overflow: 'hidden', position: 'relative' }}>
-              <Image src={frame.thumbnailUrl || frame.imageUrl} alt={frame.name} fill style={{ objectFit: 'contain', padding: 24 }} unoptimized />
-            </div>
+            <PictureScope key={frame.thumbnailUrl || frame.imageUrl}>
+              <WithPicture fallback={<p style={{ color: 'var(--mantine-color-dimmed)', margin: 0 }}>The picture of this frame cannot be shown.</p>}>
+                <div style={{ aspectRatio: '1 / 1', borderRadius: 12, maxWidth: 320, overflow: 'hidden', position: 'relative' }}>
+                  <SafePicture src={frame.thumbnailUrl || frame.imageUrl} alt={frame.name} fill style={{ objectFit: 'contain', padding: 24 }} />
+                </div>
+              </WithPicture>
+            </PictureScope>
             <FrameAssetEditor
               endpoint={`/api/frames/${id}`}
               scope="global"
@@ -283,15 +287,13 @@ export default function EditFramePage({ params }: { params: Promise<{ id: string
             />
           </AdminFormSection>
 
-          <AdminFormSection title="Technical information">
+          <AdminFormSection title="About the file">
             <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))' }}>
-              <div><span>Frame ID</span><code style={{ display: 'block' }}>{frame.frameId || 'Not assigned'}</code></div>
-              <div><span>MongoDB ID</span><code style={{ display: 'block' }}>{frame._id}</code></div>
-              <div>Dimensions: {frame.width || 'N/A'} × {frame.height || 'N/A'} px</div>
-              <div>File size: {frame.fileSize ? `${(frame.fileSize / 1024).toFixed(2)} KB` : 'N/A'}</div>
+              <div>Size in pixels: {frame.width || 'unknown'} × {frame.height || 'unknown'} px</div>
+              <div>File size: {frame.fileSize ? `${(frame.fileSize / 1024).toFixed(2)} KB` : 'unknown'}</div>
             </div>
             <a href={frame.imageUrl} target="_blank" rel="noopener noreferrer">
-              Open image URL
+              Open the picture
             </a>
           </AdminFormSection>
 

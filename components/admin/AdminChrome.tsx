@@ -14,6 +14,7 @@ import AdminUiLanguageSelector from '@/components/admin/AdminUiLanguageSelector'
 import { useTourController } from '@/lib/tour/useTourController';
 import { getAdminTourSteps } from '@/lib/tour/config/adminTourSteps';
 import { adminContextMenu, adminContextOf, getVisibleAdminNavSections, type AdminContext, type AdminNavigationAccess } from '@/lib/adminNavigation';
+import { useRememberedTheme } from '@/components/admin/useRememberedTheme';
 import { AdminIcon, type AdminIconKey } from '@/lib/gds/admin-icon-key';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminShellText } from '@/lib/i18n/admin-shell';
@@ -37,6 +38,7 @@ interface AdminChromeProps {
 export default function AdminChrome(props: AdminChromeProps) {
   const pathname = usePathname();
   const [address, setAddress] = useState(pathname);
+  useRememberedTheme();
 
   useEffect(() => {
     const updateAddress = () => setAddress(`${window.location.pathname}${window.location.search}${window.location.hash}`);
@@ -76,6 +78,7 @@ export function AdminChromeView({
 
   const contextMenu = context ? adminContextMenu(context, pathname, navigationAccess) : null;
   const direction = uiLanguageDirection(language);
+  const page = pathname.split(/[?#]/)[0];
 
   const primaryNavigation = context && contextMenu ? (
     <div lang={language} dir={direction} style={{ display: 'grid', gap: 'var(--mantine-spacing-md)' }}>
@@ -166,10 +169,11 @@ export function AdminChromeView({
       <hr style={{ border: 0, borderTop: '1px solid var(--mantine-color-gray-3)', margin: 0 }} />
       <SemanticNavLink
         href="/admin/account"
-        active={pathname === '/admin/account'}
+        active={page === '/admin/account'}
         label={adminAccountText('Account settings', language)}
         icon={<AdminIcon iconKey="user" size={18} />}
       />
+      {compactHeader && page !== '/admin/account' ? <AdminUiLanguageSelector /> : null}
       <Link href="/" style={{ borderRadius: 12, color: 'inherit', display: 'block', padding: 'var(--mantine-spacing-sm)', textDecoration: 'none' }}>
         <div style={{ alignItems: 'center', display: 'flex', gap: 'var(--mantine-spacing-sm)' }}>
           <span style={{ alignItems: 'center', background: 'var(--mantine-color-blue-light)', borderRadius: 999, display: 'inline-flex', height: 34, justifyContent: 'center', width: 34 }}>
@@ -216,7 +220,7 @@ export function AdminChromeView({
         logoText="Camera"
         headerContext={<span lang={language} dir={direction}>{ui('Admin Panel')}</span>}
         headerActions={
-          <div lang={language} dir={direction} style={{ alignItems: 'center', display: 'flex', flexWrap: 'nowrap', gap: 'var(--mantine-spacing-sm)' }}>
+          <div data-desktop-header lang={language} dir={direction} style={{ alignItems: 'center', display: 'flex', flexWrap: 'nowrap', gap: 'var(--mantine-spacing-sm)' }}>
             {!compactHeader ? (
               <>
                 <span style={{ alignItems: 'center', background: 'var(--mantine-color-blue-light)', borderRadius: 999, display: 'inline-flex', height: 36, justifyContent: 'center', width: 36 }}>
@@ -232,7 +236,7 @@ export function AdminChromeView({
                 </div>
               </>
             ) : null}
-            {pathname.split(/[?#]/)[0] === '/admin/account' ? null : <AdminUiLanguageSelector compact={compactHeader} />}
+            {compactHeader || page === '/admin/account' ? null : <AdminUiLanguageSelector compact />}
           </div>
         }
         primaryNavigation={primaryNavigation}
@@ -283,6 +287,12 @@ interface RenderedNavItem {
   tourId?: string;
 }
 
+/** `/admin` is the start of every admin address, so the Dashboard is current only on its own page. */
+export function isCurrentPage(href: string, address: string): boolean {
+  const page = address.split(/[?#]/)[0];
+  return page === href || (href !== '/admin' && page.startsWith(`${href}/`));
+}
+
 function NavSection({
   title,
   language,
@@ -303,7 +313,7 @@ function NavSection({
       </strong>
       <div style={{ display: 'grid', gap: 6 }}>
         {items.map((item) => {
-          const active = item.active ?? (pathname === item.href || pathname.startsWith(item.href + '/'));
+          const active = item.active ?? isCurrentPage(item.href, pathname);
           return (
             <SemanticNavLink
               key={item.href}

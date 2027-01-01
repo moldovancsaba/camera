@@ -30,6 +30,7 @@ export type PartnerPictures = Record<string, string>;
 
 const KEYS = new Set(PARTNER_PICTURE_FIELDS.map((field) => field.key));
 const MAX_URL = 1000;
+const labelOf = (key: string) => PARTNER_PICTURE_FIELDS.find((field) => field.key === key)?.label ?? key;
 
 const isHttps = (value: string): boolean => {
   try {
@@ -49,10 +50,10 @@ export function parsePartnerPictures(input: unknown): ParsedPictures {
   const out: PartnerPictures = {};
   for (const [key, raw] of Object.entries(input as Record<string, unknown>)) {
     if (!KEYS.has(key)) return { ok: false, error: `Unknown picture: ${key}.` };
-    if (typeof raw !== 'string') return { ok: false, error: `The picture ${key} must be an address.` };
+    if (typeof raw !== 'string') return { ok: false, error: `${labelOf(key)}: this is not an address.` };
     const value = raw.trim();
     if (!value) continue;
-    if (value.length > MAX_URL || !isHttps(value)) return { ok: false, error: `The picture ${key} must be an https address of at most ${MAX_URL} characters.` };
+    if (value.length > MAX_URL || !isHttps(value)) return { ok: false, error: `${labelOf(key)}: give a full address that starts with https://.` };
     out[key] = value;
   }
   return { ok: true, value: out };

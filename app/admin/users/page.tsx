@@ -2,6 +2,8 @@
  * Admin Users Page
  */
 
+import { initialUiLanguages } from '@/lib/i18n/server-language';
+import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { getSession } from '@/lib/auth/session';
@@ -220,6 +222,7 @@ export default async function AdminUsersPage({
       )
     : users;
 
+  const { interfaceLanguage } = await initialUiLanguages();
   const serializedUsers: SerializedAdminUserRow[] = filteredUsers.map((user) => ({
     email: user.email,
     name: user.name,
@@ -228,19 +231,19 @@ export default async function AdminUsersPage({
     isActive: user.isActive,
     isAnonymous: user.isAnonymous,
     mergedWith: user.mergedWith,
-    collectedAtLabel: new Date(user.collectedAt).toLocaleString(),
+    collectedAtLabel: formatAdminDateTime(user.collectedAt, interfaceLanguage),
     eventName: user.eventName ?? null,
     photosCount: user.submissions.length,
     profileHref: `/users/${sanitizeUsername(user.name || 'Anonymous')}`,
     emailDisplay: user.isAnonymous ? 'anonymous@event.com' : user.email || 'unknown',
     accessLabel:
       user.type === 'administrator'
-        ? 'Global Camera administrator'
+        ? 'Admin of Camera'
         : user.type === 'real'
-          ? 'Global Camera user'
+          ? 'Signed-in user'
           : user.type === 'pseudo'
-            ? 'Submission-only guest identity'
-            : 'Anonymous participation identity',
+            ? 'Known only from photos'
+            : 'Sent photos without a name',
     partnerAccess: user.partnerAccess || [],
   }));
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 /**
  * Edit Partner Page
@@ -69,6 +71,8 @@ function modesOf(partner: PartnerRecord | null): CheckboxModes {
 
 export default function EditPartnerPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
+  const language = useUiLanguage();
+  const t = (source: string) => adminPageText(source, language);
   const [partnerId, setPartnerId] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -175,74 +179,70 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
 
   return (
     <EditorScaffold
-      eyebrow="Camera Core"
-      title="Edit Partner"
-      description="Update partner information"
+      eyebrow={t("Camera Core")}
+      title={t("Edit Partner")}
+      description={t("Update partner information")}
       breadcrumbs={
-        <nav aria-label="Breadcrumb">
-          <Link href="/admin/partners">Partners</Link>
+        <nav aria-label={t("Breadcrumb")}>
+          <Link href="/admin/partners">{t('Partners')}</Link>
           <span aria-hidden> / </span>
           <Link href={`/admin/partners/${partnerId}`}>{partner?.name}</Link>
           <span aria-hidden> / </span>
-          <span>Edit</span>
+          <span>{t('Edit')}</span>
         </nav>
       }
     >
 
-      {error ? (
-        <InlineAlert title="Error" message={error} severity="error" />
-      ) : null}
-
       <form onSubmit={handleSubmit}>
-        <div style={{ display: 'grid', gap: '1.5rem' }}>
-          <FormSection title="Basic Information">
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Partner Name *
+        <div style={{ display: 'grid', gap: '1.5rem', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+          <FormSection title={t("Basic Information")}>
+            <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+              {t("Partner Name *")}
               <input
               name="name"
               required
               defaultValue={partner?.name}
-              placeholder="e.g., AC Milan, Red Bull, Nike"
+              placeholder={t("e.g., AC Milan, Red Bull, Nike")}
               aria-describedby="partner-name-help"
-              style={{ minHeight: 44, padding: '0 0.75rem' }}
+              style={{ minHeight: 44, minWidth: 0, padding: '0 0.75rem', width: '100%' }}
             />
               <span id="partner-name-help" style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', fontWeight: 400 }}>
-                The name of the partner organization or brand.
+                {t("The name of the partner organization or brand.")}
               </span>
             </label>
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Description
+            <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+              {t("Description")}
               <textarea
               name="description"
               rows={3}
               defaultValue={partner?.description || ''}
-              placeholder="Optional description..."
+              placeholder={t("Optional description...")}
               style={{ padding: '0.75rem' }}
             />
             </label>
           </FormSection>
 
-          <FormSection title="Contact Information">
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Contact Person
-              <input name="contactName" defaultValue={partner?.contactName || ''} placeholder="e.g., John Doe" style={{ minHeight: 44, padding: '0 0.75rem' }} />
+          <FormSection title={t("Contact Information")}>
+            <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+              {t("Contact Person")}
+              <input name="contactName" defaultValue={partner?.contactName || ''} placeholder={t("e.g., John Doe")} style={{ minHeight: 44, minWidth: 0, padding: '0 0.75rem', width: '100%' }} />
             </label>
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Contact Email
-              <input name="contactEmail" type="email" defaultValue={partner?.contactEmail || ''} placeholder="e.g., contact@partner.com" style={{ minHeight: 44, padding: '0 0.75rem' }} />
+            <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+              {t("Contact Email")}
+              <input name="contactEmail" type="email" defaultValue={partner?.contactEmail || ''} placeholder={t("e.g., contact@partner.com")} style={{ minHeight: 44, minWidth: 0, padding: '0 0.75rem', width: '100%' }} />
             </label>
           </FormSection>
 
           <FormSection
-            title="Language of the events"
-            description="The language of the user interface of this partner's events: the default texts of the journey, the photo page and the e-mails. An event that sets no language of its own follows this one; an event that sets its own keeps it."
+            title={t("Language of the events")}
+            description={t("The language of the user interface of this partner's events: the default texts of the journey, the photo page and the e-mails. An event that sets no language of its own follows this one; an event that sets its own keeps it.")}
           >
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Default language
-              <select name="uiLanguage" defaultValue={normalizeUiLanguage(partner?.uiLanguage)} style={{ minHeight: 44, padding: '0 0.75rem' }}>
-                {UI_LANGUAGES.map((language) => (
-                  <option key={language} value={language}>
-                    {uiLanguageOptionLabel(language)}
+            <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+              {t("Default language")}
+              <select name="uiLanguage" defaultValue={normalizeUiLanguage(partner?.uiLanguage)} style={{ minHeight: 44, minWidth: 0, padding: '0 0.75rem', width: '100%' }}>
+                {UI_LANGUAGES.map((code) => (
+                  <option key={code} value={code}>
+                    {uiLanguageOptionLabel(code)}
                   </option>
                 ))}
               </select>
@@ -250,15 +250,15 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
           </FormSection>
 
           <FormSection
-            title="Camera of the events"
-            description="How the photos of this partner's events are taken: the phone's own camera app, or one of the live cameras. An event that makes no choice of its own follows this; an event that chooses keeps its own choice."
+            title={t("Camera of the events")}
+            description={t("How the photos of this partner's events are taken: the phone's own camera app, or one of the live cameras. An event that makes no choice of its own follows this; an event that chooses keeps its own choice.")}
           >
-            <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Camera
-              <select name="cameraMode" defaultValue={isCameraMode(partner?.cameraMode) ? partner.cameraMode : DEFAULT_CAMERA_MODE} style={{ minHeight: 44, padding: '0 0.75rem' }}>
+            <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+              {t("Camera")}
+              <select name="cameraMode" defaultValue={isCameraMode(partner?.cameraMode) ? partner.cameraMode : DEFAULT_CAMERA_MODE} style={{ minHeight: 44, minWidth: 0, padding: '0 0.75rem', width: '100%' }}>
                 {CAMERA_MODES.map((mode) => (
                   <option key={mode} value={mode}>
-                    {CAMERA_MODE_LABELS[mode]}
+                    {t(CAMERA_MODE_LABELS[mode])}
                   </option>
                 ))}
               </select>
@@ -266,15 +266,15 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
           </FormSection>
 
           <FormSection
-            title="Checkboxes of the events"
-            description="Every kind of checkbox is shown or not, and required or optional, as every market has its own law. This is the default of all this partner's events; an event that makes no choice of its own follows it, and an event that chooses keeps its own choice (in the consent page settings of its page editor). Nothing is copied down."
+            title={t("Checkboxes of the events")}
+            description={t("Every kind of checkbox is shown or not, and required or optional, as every market has its own law. This is the default of all this partner's events; an event that makes no choice of its own follows it, and an event that chooses keeps its own choice (in the consent page settings of its page editor). Nothing is copied down.")}
           >
             <CheckboxSettingsFields modes={modes} onChange={(kind: CheckboxKind, mode: CheckboxMode) => setModes((current) => ({ ...current, [kind]: mode }))} level="partner" />
           </FormSection>
 
           <FormSection
-            title="Default Styles for Events"
-            description="By default the events of this partner use the colours of their messmass style. Set default brand colors only when every event of the partner should share them; events can still set their own."
+            title={t("Default Styles for Events")}
+            description={t("By default the events of this partner use the colours of their messmass style. Set default brand colors only when every event of the partner should share them; events can still set their own.")}
           >
             <label style={{ alignItems: 'flex-start', display: 'flex', gap: '0.5rem', fontWeight: 700 }}>
               <input
@@ -287,15 +287,15 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
                 style={{ marginTop: '0.25rem' }}
               />
               <span>
-                Use the colours of the messmass style
+                {t("Use the colours of the messmass style")}
                 <span style={{ color: 'var(--mantine-color-dimmed)', display: 'block', fontSize: '0.8125rem', fontWeight: 400 }}>
-                  On by default. Switch it off to give every event of this partner the colours below.
+                  {t("On by default. Switch it off to give every event of this partner the colours below.")}
                 </span>
               </span>
             </label>
             <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', opacity: ownColours ? 1 : 0.5 }}>
-              <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-                Default Primary Color
+              <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+                {t("Default Primary Color")}
                 <input
                 type="color"
                 value={primaryColor}
@@ -308,11 +308,11 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
                 style={{ minHeight: 44 }}
               />
                 <span id="partner-primary-color-help" style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', fontWeight: 400 }}>
-                  Used for buttons and focus states.
+                  {t("Used for buttons and focus states.")}
                 </span>
               </label>
-              <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-                Default Border/Accent Color
+              <label style={{ display: 'grid', gap: '0.35rem', gridTemplateColumns: 'minmax(0, 1fr)', fontWeight: 700 }}>
+                {t("Default Border/Accent Color")}
                 <input
                 type="color"
                 value={secondaryColor}
@@ -325,12 +325,12 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
                 style={{ minHeight: 44 }}
               />
                 <span id="partner-secondary-color-help" style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem', fontWeight: 400 }}>
-                  Used for borders, inputs, and checkboxes.
+                  {t("Used for borders, inputs, and checkboxes.")}
                 </span>
               </label>
             </div>
             <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem', margin: 0 }}>
-              Changes to default styles automatically update child events that still inherit partner defaults. Events with custom styles keep their own values.
+              {t("Changes to default styles automatically update child events that still inherit partner defaults. Events with custom styles keep their own values.")}
             </p>
           </FormSection>
 
@@ -338,33 +338,21 @@ export default function EditPartnerPage({ params }: { params: Promise<{ id: stri
             <div style={{ display: 'grid', gap: '0.5rem' }}>
               <label style={{ alignItems: 'center', display: 'flex', gap: '0.5rem', fontWeight: 700 }}>
                 <input type="checkbox" name="isActive" defaultChecked={partner?.isActive} />
-                Partner is active (visible and usable)
+                {t("Partner is active (visible and usable)")}
               </label>
               <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem', margin: 0 }}>
-                Inactive partners will not be available for event creation
+                {t("Inactive partners will not be available for event creation")}
               </p>
             </div>
           </section>
 
-          <section style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.875rem', padding: '1rem' }}>
-            <div style={{ display: 'grid', gap: '0.5rem' }}>
-              <strong style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem' }}>
-                Partner ID (Read-only)
-              </strong>
-              <code style={{ display: 'block' }}>{partner?.partnerId}</code>
-              <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.875rem', margin: 0 }}>
-                This ID is used to reference the partner across the system
-              </p>
-            </div>
-          </section>
+          {error ? <InlineAlert title={t("Error")} message={t(error)} severity="error" /> : null}
 
           <div style={{ display: 'grid', gap: '0.75rem' }}>
             <SemanticButton action="partners:save" type="submit" loading={isSubmitting}>
               {isSubmitting ? 'Saving...' : 'Save Changes'}
             </SemanticButton>
-            <Link href={`/admin/partners/${partnerId}`} style={{ textDecoration: 'none' }}>
-              <SemanticButton action="partners:cancel-edit" variant="secondary">Cancel</SemanticButton>
-            </Link>
+            <SemanticButton action="partners:cancel-edit" variant="secondary" onClick={() => router.push(`/admin/partners/${partnerId}`)}>Cancel</SemanticButton>
           </div>
         </div>
       </form>

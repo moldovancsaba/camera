@@ -9,6 +9,9 @@
  */
 
 import { useRef, useState } from 'react';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import type { MessageValues, UiLanguage } from '@/lib/i18n';
 import { InlineAlert } from '@sovereignsquad/gds-core/client';
 import { Button, Group } from '@/components/gds/PublicPrimitives';
 import type { ImageSafetyPlan, ProbeBatch, RunBatch, SafetyKind } from '@/lib/storage/image-safety';
@@ -25,16 +28,16 @@ async function call<T>(query = '', init?: RequestInit): Promise<T> {
 const muted = { color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' } as const;
 // A button label that is longer than a phone is wide wraps instead of pushing the card wider (CLAUDE.md section 5).
 const wrapLabel = { root: { height: 'auto', minHeight: 36, paddingBlock: 6, whiteSpace: 'normal' }, label: { overflow: 'visible', textAlign: 'center', whiteSpace: 'normal' } } as const;
-const num = (n: number) => n.toLocaleString('en-US');
-const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 const mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
 interface KindText {
   title: string;
   /** What it does, in one sentence. */
   help: string;
-  button: (n: number) => string;
-  confirmTitle: (n: number) => string;
+  /** What is counted, and the words of the button and of the question, with `{items}` for the count. */
+  item: string;
+  button: string;
+  confirmTitle: string;
   confirm: string;
 }
 
@@ -42,29 +45,33 @@ const KINDS: Record<SafetyKind, KindText> = {
   rescue: {
     title: 'Pictures only on ImgBB',
     help: 'ImgBB may remove a file at any time without notice. This copies each such picture into our own store (the same file), so it exists in two places.',
-    button: (n) => `Copy ${plural(n, 'picture')} to our store`,
-    confirmTitle: (n) => `Copy ${plural(n, 'picture')} from ImgBB into our store?`,
+    item: 'picture',
+    button: 'Copy {items} to our store',
+    confirmTitle: 'Copy {items} from ImgBB into our store?',
     confirm: 'This writes to the live service: it downloads each picture from ImgBB and stores a copy of the same file in our store under rescue/. The address a photo shows from is not changed and nothing is deleted.',
   },
   mirror: {
     title: 'Pictures only in our store',
     help: 'This sends a copy of each such picture to ImgBB and checks that the copy is there, so it exists in two places.',
-    button: (n) => `Copy ${plural(n, 'picture')} to ImgBB`,
-    confirmTitle: (n) => `Copy ${plural(n, 'picture')} to ImgBB?`,
+    item: 'picture',
+    button: 'Copy {items} to ImgBB',
+    confirmTitle: 'Copy {items} to ImgBB?',
     confirm: 'This writes to the live service: it uploads the framed picture of each photo to ImgBB (a public image host) and records the copy. Pictures that have an old ImgBB copy with no known address get a new one, so the copy can be checked. The address a photo shows from is not changed and nothing is deleted.',
   },
   unframed: {
     title: 'Unframed photos still in our store',
     help: 'The approved photo as the user saved it, before the frame, is copied from our store to ImgBB. Both source and backup are retained.',
-    button: (n) => `Copy ${plural(n, 'unframed photo')} to ImgBB`,
-    confirmTitle: (n) => `Copy ${plural(n, 'unframed photo')} to ImgBB?`,
+    item: 'unframed photo',
+    button: 'Copy {items} to ImgBB',
+    confirmTitle: 'Copy {items} to ImgBB?',
     confirm: 'This writes to the live service: it uploads each approved unframed photo to ImgBB (a public image host), reads the copy back, and records the result. The Blob source is retained whether the copy succeeds or fails.',
   },
   'unframed-rescue': {
     title: 'Unframed photos only on ImgBB',
     help: 'This restores the approved unframed photo from its verified ImgBB copy into our store and reconnects it to the submission. The ImgBB copy is retained.',
-    button: (n) => `Restore ${plural(n, 'unframed photo')}`,
-    confirmTitle: (n) => `Restore ${plural(n, 'unframed photo')} to our store?`,
+    item: 'unframed photo',
+    button: 'Restore {items}',
+    confirmTitle: 'Restore {items} to our store?',
     confirm: 'This writes to the live service: it reads the verified ImgBB image, stores and verifies a Blob copy, records it, and restores the approved submission’s source-photo link if that field is still empty. It never deletes the ImgBB source.',
   },
 };
@@ -90,11 +97,20 @@ interface RunTotals {
   finished: boolean;
 }
 
+/** The words and the numbers of this card in the language of the admin; `plural` is a count with its noun (`{n} photo` or `{n} photos`). */
+function useSafetyText() {
+  const language: UiLanguage = useUiLanguage();
+  const t = (source: string, values?: MessageValues) => adminPageText(source, language, values);
+  const num = (n: number) => n.toLocaleString(language);
+  return { t, num, plural: (n: number, one: string, many = `${one}s`) => t(`{n} ${n === 1 ? one : many}`, { n: num(n) }) };
+}
+
 const FAILURES_SHOWN = 30;
 /** The first call of a run is the server's small default (so a stop after it is a quick look); the later ones are the largest the server allows. */
 const LATER_BATCH = 12;
 
 export default function ImageSafetyCard() {
+  const { t, num, plural } = useSafetyText();
   const [plan, setPlan] = useState<ImageSafetyPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'count' | 'probe' | SafetyKind | null>(null);
@@ -183,16 +199,16 @@ export default function ImageSafetyCard() {
     <section aria-labelledby="image-safety-title" style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '0.75rem', marginBottom: '1rem', gridTemplateColumns: 'minmax(0, 1fr)', padding: '1rem 1.5rem' }} data-image-safety>
       <div>
         <h3 id="image-safety-title" style={{ margin: 0 }}>
-          Image safety
+          {t('Image safety')}
         </h3>
         <p style={{ ...muted, margin: '0.25rem 0 0' }}>
-          This checks and repairs copies of eligible photos. Counting and checking only read. Copy runs add files and records; they keep the source and do not change photo addresses. ImgBB is a public third-party host, so two copies here are redundancy, not a private independent disaster-recovery backup. Runs can be stopped and repeated; a repeat only does what is still missing.
+          {t('This checks and repairs copies of eligible photos. Counting and checking only read. Copy runs add files and records; they keep the source and do not change photo addresses. ImgBB is a public third-party host, so two copies here are redundancy, not a private independent disaster-recovery backup. Runs can be stopped and repeated; a repeat only does what is still missing.')}
         </p>
       </div>
-      {error ? <InlineAlert title="Not done" message={error} severity="error" /> : null}
+      {error ? <InlineAlert title={t('Not done')} message={t(error)} severity="error" /> : null}
       <Group gap="xs" wrap="wrap">
         <Button type="button" styles={wrapLabel} variant="light" loading={busy === 'count'} disabled={busy !== null} onClick={() => void count()}>
-          Count the copies (dry run)
+          Count the copies
         </Button>
         <Button type="button" styles={wrapLabel} variant="light" loading={busy === 'probe'} disabled={busy !== null} onClick={() => void check()}>
           Check the addresses (reads only)
@@ -207,11 +223,11 @@ export default function ImageSafetyCard() {
       {plan ? (
         <div style={{ display: 'grid', gap: '0.5rem' }} data-safety-plan>
           <span>
-            {plural(plan.pictures, 'photo')} {plan.pictures === 1 ? 'has' : 'have'} a framed picture; {num(covered)} {covered === 1 ? 'is' : 'are'} held in two places.
+            {t('Photos with a framed picture: {n}; held in two places: {both}.', { n: num(plan.pictures), both: num(covered) })}
           </span>
           <dl style={{ display: 'grid', gap: '0.25rem 1rem', gridTemplateColumns: 'minmax(0, 1fr) auto', margin: 0 }}>
             <Row label="Only on ImgBB" value={plan.composed.imgbbOnly} />
-            <Row label="Only in our store" value={plan.composed.blobOnly} note={plan.composed.blobOnlyOldMirror > 0 ? `${num(plan.composed.blobOnlyOldMirror)} of them have an old ImgBB copy whose address was not kept` : undefined} />
+            <Row label="Only in our store" value={plan.composed.blobOnly} note={plan.composed.blobOnlyOldMirror > 0 ? t('{n} of them have an old ImgBB copy whose address was not kept', { n: num(plan.composed.blobOnlyOldMirror) }) : undefined} />
             <Row label="On ImgBB and in our store" value={plan.composed.both} />
             <Row label="On another host" value={plan.composed.other} />
             <Row label="Photos excluded because consent is missing or invalid" value={plan.consentExcluded} note="not probed or copied; these must follow the erasure workflow" />
@@ -224,7 +240,7 @@ export default function ImageSafetyCard() {
               value={plan.unframed.keptUnverified}
               note={plan.unframed.keptUnverified > 0 ? 'the Blob source remains available while the mirror issue is resolved' : undefined}
             />
-            <Row label="Copies that were not made" value={plan.copies.notMade} note={plan.copies.notMade + plan.copies.couldNotVerify > 0 ? `${plural(plan.copies.photosWithAProblem, 'photo')} with a copy that was not made or could not be verified` : undefined} />
+            <Row label="Copies that were not made" value={plan.copies.notMade} note={plan.copies.notMade + plan.copies.couldNotVerify > 0 ? t('{photos} with a copy that was not made or could not be verified', { photos: plural(plan.copies.photosWithAProblem, 'photo') }) : undefined} />
             <Row label="Copies that could not be verified" value={plan.copies.couldNotVerify} note="the file was written, but reading it back did not confirm it" />
             <Row label="Stored try-on results (kept as they are)" value={plan.tryOnResults} />
           </dl>
@@ -239,12 +255,12 @@ export default function ImageSafetyCard() {
             return (
               <div key={kind} style={{ borderTop: '1px solid var(--mantine-color-default-border)', display: 'grid', gap: '0.5rem', paddingTop: '0.75rem' }}>
                 <strong>
-                  {text.title}: {num(n)}
+                  {t(text.title)}: {num(n)}
                 </strong>
-                <span style={muted}>{text.help}</span>
+                <span style={muted}>{t(text.help)}</span>
                 <Group gap="xs" wrap="wrap">
                   <Button type="button" styles={wrapLabel} disabled={busy !== null || n === 0 || confirming === kind} onClick={() => setConfirming(kind)}>
-                    {n === 0 ? 'Nothing to copy' : text.button(n)}
+                    {n === 0 ? t('Nothing to copy') : t(text.button, { items: plural(n, text.item) })}
                   </Button>
                   {busy === kind ? (
                     <Button type="button" styles={wrapLabel} variant="light" onClick={() => (stop.current = true)}>
@@ -254,7 +270,7 @@ export default function ImageSafetyCard() {
                 </Group>
                 {confirming === kind ? (
                   <>
-                    <InlineAlert title={text.confirmTitle(n)} message={`${text.confirm} A few photos are handled per call, you can stop at any time, and you can run it again safely.`} severity="warning" />
+                    <InlineAlert title={t(text.confirmTitle, { items: plural(n, text.item) })} message={`${t(text.confirm)} ${t('A few photos are handled per call, you can stop at any time, and you can run it again safely.')}`} severity="warning" />
                     <Group gap="xs" wrap="wrap">
                       <Button type="button" styles={wrapLabel} color="red" loading={busy === kind} disabled={busy !== null} onClick={() => void start(kind)}>
                         Yes, copy them
@@ -274,17 +290,18 @@ export default function ImageSafetyCard() {
       {run ? (
         <div style={{ display: 'grid', gap: '0.5rem' }} data-safety-run>
           <span style={{ fontSize: '0.875rem' }}>
-            {busy === run.kind ? 'Working: ' : run.finished ? 'Done: ' : 'Stopped: '}
-            {plural(run.processed, 'photo')} handled, {num(run.copied)} copied or restored{run.bytes > 0 ? ` (${mb(run.bytes)})` : ''}, {num(run.failed)} not made.
+            {t(busy === run.kind ? 'Working' : run.finished ? 'Done' : 'Stopped')}:{' '}
+            {t('{photos} handled, {copied} copied or restored, {failed} not made.', { photos: plural(run.processed, 'photo'), copied: num(run.copied), failed: num(run.failed) })}
+            {run.bytes > 0 ? ` (${mb(run.bytes)})` : ''}
           </span>
           {run.failures.length > 0 ? (
             <ul style={{ fontSize: '0.8125rem', margin: 0, paddingLeft: '1.25rem' }}>
               {run.failures.map((failure) => (
                 <li key={failure.id} style={{ overflowWrap: 'anywhere' }}>
-                  Photo {failure.id}: {failure.reason.replace(/\.$/, '')}.{failure.url ? ` ${failure.url}` : ''} It is still to do; count again to see it in the list.
+                  {t('Photo')} {failure.id}: {failure.reason.replace(/\.$/, '')}.{failure.url ? ` ${failure.url}` : ''} {t('It is still to do: count again to see it in the list.')}
                 </li>
               ))}
-              {run.failed > run.failures.length ? <li>and {num(run.failed - run.failures.length)} more.</li> : null}
+              {run.failed > run.failures.length ? <li>{t('and {n} more.', { n: num(run.failed - run.failures.length) })}</li> : null}
             </ul>
           ) : null}
         </div>
@@ -293,18 +310,18 @@ export default function ImageSafetyCard() {
       {probe ? (
         <div style={{ display: 'grid', gap: '0.5rem' }} data-safety-probe>
           <span style={{ fontSize: '0.875rem' }}>
-            {busy === 'probe' ? 'Checking: ' : probe.finished ? 'Done: ' : 'Stopped: '}
-            {plural(probe.processed, 'photo')}, {plural(probe.addresses, 'address', 'addresses')} asked: {num(probe.ok)} answered, {num(probe.gone)} gone, {num(probe.unknown)} could not be told (left as they are).
+            {t(busy === 'probe' ? 'Checking' : probe.finished ? 'Done' : 'Stopped')}:{' '}
+            {t('{photos}, {addresses} asked: {ok} answered, {gone} gone, {unknown} could not be told (left as they were).', { photos: plural(probe.processed, 'photo'), addresses: plural(probe.addresses, 'address', 'addresses'), ok: num(probe.ok), gone: num(probe.gone), unknown: num(probe.unknown) })}
           </span>
           {probe.goneList.length > 0 ? (
             <ul style={{ fontSize: '0.8125rem', margin: 0, paddingLeft: '1.25rem' }}>
               {probe.goneList.map((item, index) => (
                 <li key={`${item.id}-${index}`} style={{ overflowWrap: 'anywhere' }}>
-                  Photo {item.id}, {item.what}
-                  {item.store !== 'other' ? ` on ${item.store === 'blob' ? 'our store' : 'ImgBB'}` : ''}: {item.reason}.{item.url ? ` ${item.url}` : ''}
+                  {t('Photo')} {item.id}, {t(item.what)}
+                  {item.store !== 'other' ? ` (${item.store === 'blob' ? t('our store') : 'ImgBB'})` : ''}: {item.reason}.{item.url ? ` ${item.url}` : ''}
                 </li>
               ))}
-              {probe.gone > probe.goneList.length ? <li>and {num(probe.gone - probe.goneList.length)} more.</li> : null}
+              {probe.gone > probe.goneList.length ? <li>{t('and {n} more.', { n: num(probe.gone - probe.goneList.length) })}</li> : null}
             </ul>
           ) : null}
         </div>
@@ -314,11 +331,12 @@ export default function ImageSafetyCard() {
 }
 
 function Row({ label, value, note }: { label: string; value: number; note?: string }) {
+  const { t, num } = useSafetyText();
   return (
     <>
       <dt style={{ margin: 0 }}>
-        {label}
-        {note ? <span style={{ ...muted, display: 'block' }}>{note}</span> : null}
+        {t(label)}
+        {note ? <span style={{ ...muted, display: 'block' }}>{t(note)}</span> : null}
       </dt>
       <dd style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600, margin: 0, textAlign: 'right' }}>{num(value)}</dd>
     </>

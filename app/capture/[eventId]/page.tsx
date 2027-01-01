@@ -8,7 +8,8 @@
  * - Sorted custom pages are read in their configured order.
  * - Pages before [Take Photo] are rendered before capture.
  * - [Take Photo] represents the capture step.
- * - Pages after [Take Photo] are rendered after sharing.
+ * - Pages after [Take Photo] are rendered after the upload, except the frame and message choice, which is asked for this photo before it (lib/capture/split-pages.ts).
+ * - The browser's Back goes one place back inside the journey (lib/capture/journey-back.ts).
  * - Collects user data (name/email) and consents before or after capture based on configured order.
  */
 
@@ -21,6 +22,7 @@ import CameraCapture from '@/components/camera/CameraCapture';
 import AppShellLock from '@/components/capture/AppShellLock';
 import { phasePageLock } from '@/lib/capture/page-lock';
 import { splitCustomPages } from '@/lib/capture/split-pages';
+import { useJourneyBack } from '@/lib/capture/journey-back';
 import { clearCaptureNotices, notifyCapture } from '@/components/capture/notify';
 import ShareOverlay from '@/components/capture/ShareOverlay';
 import ProcessingOverlay from '@/components/capture/ProcessingOverlay';
@@ -205,22 +207,29 @@ function buildEmailDeliveryNotice(metadata: SubmissionEmailMetadata | null | und
   if (metadata.emailSent) {
     return t('flow.email.sent', { recipient: metadata.emailRecipient || t('flow.email.recipientFallback') });
   }
-  if (metadata.emailSkipReason === 'event_email_disabled') {
-    return t('flow.email.disabled');
-  }
   if (metadata.emailSkipReason === 'missing_recipient') {
     return t('flow.email.missingRecipient');
   }
-  if (metadata.emailSkipReason === 'missing_api_key') {
-    return t('flow.email.missingKey');
-  }
-  if (metadata.emailSkipReason === 'missing_from_address') {
-    return t('flow.email.missingFrom');
-  }
-  if (metadata.emailFailedAt && metadata.emailError) {
-    return t('flow.email.failed', { error: metadata.emailError });
-  }
+  // Why an e-mail was not sent (a setting, a provider's answer) is the editor's matter, not the user's: the photo is saved all the same.
   return '';
+}
+
+/** A picture ready to draw; a server that never answers counts as a failure after ten seconds. */
+function loadPicture(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new window.Image();
+    const timer = window.setTimeout(() => reject(new Error('The picture did not load in time')), 10_000);
+    image.crossOrigin = 'anonymous';
+    image.onload = () => {
+      window.clearTimeout(timer);
+      resolve(image);
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error('The picture could not be loaded'));
+    };
+    image.src = url;
+  });
 }
 
 /** The generated default frame's image for one shutter press, in the shape the composite step already uses. */
@@ -316,10 +325,16 @@ export default function EventCapturePage({
   const [flowPhase, setFlowPhase] = useState<'onboarding' | 'presubmit' | 'capture' | 'thankyou'>('onboarding');
   const [resumePending, setResumePending] = useState(false);
   const nextPhotoRef = useRef<() => void>(() => undefined);
-  const [signInError, setSignInError] = useState<{ code: string; message: string } | null>(null);
+  // The name and e-mail of a signed-in account (finding U-27), offered on the Who-are-you page; and what was typed there so far, so Back never loses it.
+  const [account, setAccount] = useState<WhoAreYouPageData | null>(null);
+  const [typedContact, setTypedContact] = useState<WhoAreYouPageData | null>(null);
+  // The frame of this photo could not be loaded: the photo is sent without it, and the user has been told.
+  const frameLeftOut = useRef(false);
   const resumeHandled = useRef(false);
   // Continue on the reframe screen saves the photo (camera#344): true from that press until the save starts, so nothing else is asked in between.
   const [saveRequested, setSaveRequested] = useState(false);
+  /** One more at every Continue: the same photo sent again after a failed save is the same text, and alone would not start the work again. */
+  const [confirmRun, setConfirmRun] = useState(0);
   // The pages before the preview were already shown after upload: retrying the stored photo or taking the next photo does not ask again; a restart does.
   const [presubmitDone, setPresubmitDone] = useState(false);
 
@@ -330,6 +345,14 @@ export default function EventCapturePage({
     } catch {
       // Attribution is optional and must never affect capture.
     }
+  }, []);
+  useEffect(() => {
+    fetch('/api/auth/session')
+      .then((response) => response.json())
+      .then((session) => {
+        if (session?.authenticated && session.user) setAccount({ name: session.user.name || '', email: session.user.email || '' });
+      })
+      .catch(() => undefined);
   }, []);
   const captureSubmissionResumeKey = `camera:capture-submission-resume:${eventId}`;
   const vetted = event?.photoVettingRequired === true;
@@ -347,7 +370,7 @@ export default function EventCapturePage({
   
   // With the acceptance on the Who-are-you page (issue 523) the consent page is not a step of its own: its checkboxes are shown there as one (lib/events/acceptance.ts).
   const { pages: journeyPages, acceptPage: acceptanceBox } = acceptanceOnLogin(customPages, event?.acceptanceOnWhoAreYou === true);
-  const { onboardingPages, presubmitPages, thankYouPages, takePhotoPage } = splitCustomPages(journeyPages);
+  const { onboardingPages, presubmitPages, thankYouPages, takePhotoPage, choiceAfterPhoto, nextPhotoAfterPages } = splitCustomPages(journeyPages);
   const frameMessagePageBeforePhoto = onboardingPages.some((page) => page.pageId === DEFAULT_FRAME_MESSAGE_SELECTION_PAGE_ID);
 
   // Get take-photo page config for button texts and messages
@@ -371,6 +394,9 @@ export default function EventCapturePage({
     waitingMessage: pendingWaitingMessage,
     showWaitingPage: showApprovalWaitingPage,
   } = approvalTexts(takePhotoConfig, language, uiTexts);
+  // That the photo was sent is always said first. The standard sentence promises an e-mail, so it is used only when there is an address to send it to (finding U-04).
+  const hasEmail = Boolean(typedContact?.email || collectedData.userInfo?.email || account?.email);
+  const sentAndWaiting = `${t('approval.sent')} ${!hasEmail && pendingWaitingMessage === t('approval.waiting') ? t('approval.waitingNoEmail') : pendingWaitingMessage}`;
   const cameraPromptTitle = own('camera.ready.title', takePhotoConfig?.cameraPromptTitle);
   const storedCameraPromptDescription = takePhotoConfig?.cameraPromptDescription?.trim();
   const cameraPromptDescriptionIsDefault = !storedCameraPromptDescription || [
@@ -440,16 +466,9 @@ export default function EventCapturePage({
     const err = urlParams.get('error');
     if (!err) return;
 
-    const rawMsg = urlParams.get('message');
-    let message = rawMsg || err.replace(/_/g, ' ');
-    if (rawMsg) {
-      try {
-        message = decodeURIComponent(rawMsg);
-      } catch {
-        /* keep raw */
-      }
-    }
-    setSignInError({ code: err, message });
+    // In our own words: the address may carry anything (finding U-05).
+    console.warn('Sign-in did not complete:', err);
+    notifyCapture('error', t('flow.signin.failed'), { sticky: true });
 
     urlParams.delete('error');
     urlParams.delete('message');
@@ -459,7 +478,7 @@ export default function EventCapturePage({
       '',
       qs ? `${window.location.pathname}?${qs}` : window.location.pathname
     );
-  }, []);
+  }, [t]);
 
   // Fetch event and frames
   useEffect(() => {
@@ -687,31 +706,26 @@ export default function EventCapturePage({
     setIsProcessing(true);
 
     try {
-      // Load captured photo
-      const photoImg = new window.Image();
-      photoImg.crossOrigin = 'anonymous';
-      await new Promise((resolve, reject) => {
-        photoImg.onload = resolve;
-        photoImg.onerror = reject;
-        photoImg.src = capturedImage;
-      });
-
-      // Load frame
-      const frameImg = new window.Image();
-      frameImg.crossOrigin = 'anonymous';
-      await new Promise((resolve, reject) => {
-        frameImg.onload = resolve;
-        frameImg.onerror = reject;
-        frameImg.src = selectedFrame.imageUrl;
-      });
+      const photoImg = await loadPicture(capturedImage);
+      // A frame that cannot be loaded never stops the photo (finding U-01). A vetted event needs its frame here only for the size of the picture: the server puts the frame on when the photo is
+      // approved. Any other event tries twice, then sends the photo without the frame and says so; the chosen frame stays recorded with the photo.
+      const frameImg = await loadPicture(selectedFrame.imageUrl)
+        .catch((error) => (vetted ? Promise.reject(error) : loadPicture(selectedFrame.imageUrl)))
+        .catch((error) => {
+          console.warn('The frame could not be loaded; the photo goes on without it:', error);
+          return null;
+        });
+      frameLeftOut.current = !frameImg && !vetted;
+      if (frameLeftOut.current) notifyCapture('warning', t('flow.frameLeftOut'), { sticky: true });
 
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas not supported');
 
       const maxDimension = 2048;
-      let targetWidth = frameImg.width;
-      let targetHeight = frameImg.height;
+      // The photo is already cropped to the shape of the frame.
+      let targetWidth = (frameImg ?? photoImg).width;
+      let targetHeight = (frameImg ?? photoImg).height;
       
       if (targetWidth > maxDimension || targetHeight > maxDimension) {
         const scale = Math.min(maxDimension / targetWidth, maxDimension / targetHeight);
@@ -724,7 +738,7 @@ export default function EventCapturePage({
       setImageDimensions({ width: targetWidth, height: targetHeight });
       ctx.drawImage(photoImg, 0, 0, canvas.width, canvas.height);
       // A vetted event gets its plain photo: the frame is put on by the server once the photo is approved (camera#265).
-      if (!vetted) ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
+      if (!vetted && frameImg) ctx.drawImage(frameImg, 0, 0, canvas.width, canvas.height);
 
       const composite = canvas.toDataURL('image/jpeg', 0.85);
       setCompositeImage(composite);
@@ -737,7 +751,7 @@ export default function EventCapturePage({
     } finally {
       setIsProcessing(false);
     }
-  }, [capturedImage, errorFrameMessage, selectedFrame, vetted]);
+  }, [capturedImage, errorFrameMessage, selectedFrame, t, vetted]);
 
   // Composite image with frame when photo is captured (or just use photo if no frame)
   useEffect(() => {
@@ -807,10 +821,11 @@ export default function EventCapturePage({
           const composite = canvas.toDataURL('image/jpeg', 0.85);
           setCompositeImage(composite);
         };
+        img.onerror = () => setCompositeImage(capturedImage);
         img.src = capturedImage;
       }
     }
-  }, [capturedImage, compositeImageWithFrame, selectedFrame]);
+  }, [capturedImage, compositeImageWithFrame, selectedFrame, confirmRun]);
 
   const handleFrameSelect = (frame: Frame) => {
     setSelectedFrame(frame);
@@ -871,8 +886,7 @@ export default function EventCapturePage({
       if (ownLayout.mode === 'user' && choice.layoutId && lastDrawKey.current === choice.layoutId) {
         return;
       }
-      // If the ordered selector is after the camera, use a random frame for this capture first;
-      // the guest's choice takes effect at the selector's configured place in the journey.
+      // When the choice comes after the camera, the live view uses a random frame; the user's own choice replaces it before the photo is sent.
       const draw = ownLayout.mode === 'user' ? { mode: 'random' as const, pick: null } : ownLayout;
       const own = drawOwnFrame(frames, draw, lastDrawKey.current);
       if (own) {
@@ -904,18 +918,21 @@ export default function EventCapturePage({
   const asksFrame = frames.length > 1 && !(ownLayout && ownLayout.mode !== 'user');
   const asksAnySelection = asksFrame || asksLayout || asksMessage;
   const selectionComplete = frames.length > 0
-    ? (!asksFrame || selectedFrame !== null)
+    // After the camera a frame is already drawn for the live view: only the user's own choice counts.
+    ? (!asksFrame || (choiceAfterPhoto ? choice.layoutId !== null : selectedFrame !== null))
     : nextStep(selectionFrame, choice) === 'capture-photo';
-  const selectorRunsAfterCamera = asksAnySelection && [...presubmitPages, ...thankYouPages]
-    .some((page) => page.pageId === DEFAULT_FRAME_MESSAGE_SELECTION_PAGE_ID);
-  const selectionProgressStep = { id: 'selection', label: t('flow.step.selectFrameMessage'), steps: ['select-frame' as const, 'select-layout' as const, 'select-message' as const] };
+  const selectorRunsAfterCamera = asksAnySelection && choiceAfterPhoto;
+  const chosenFrameId = choiceAfterPhoto ? choice.layoutId : selectedFrame?.frameId ?? null;
+  // The step is named after what is really asked (finding U-22).
+  const selectionStepLabel = t(asksMessage ? (asksFrame || asksLayout ? 'flow.step.selectFrameMessage' : 'flow.step.selectMessage') : asksLayout ? 'flow.step.selectLayout' : 'flow.step.selectFrame');
+  const selectionProgressStep = { id: 'selection', label: selectionStepLabel, steps: ['select-frame' as const, 'select-layout' as const, 'select-message' as const] };
   const captureProgressStep = { id: 'capture', label: t('flow.step.capture'), steps: ['capture-photo' as const] };
   const saveProgressStep = { id: 'save', label: t('flow.step.save'), steps: ['reframe' as const, 'preview' as const] };
   // The selector is a movable journey page. Keep the compact progress indicator in the same order as the configured flow:
-  // before Take Photo it comes first; after Take Photo the photo is uploaded before the selector runs for the next photo.
+  // before Take Photo it comes first; after Take Photo it is asked for the photo just taken, before the upload.
   const progressSteps: Array<{ id: string; label: string; steps: Array<typeof step> }> = asksAnySelection
     ? selectorRunsAfterCamera
-      ? [captureProgressStep, saveProgressStep, selectionProgressStep]
+      ? [captureProgressStep, selectionProgressStep, saveProgressStep]
       : [selectionProgressStep, captureProgressStep, saveProgressStep]
     : [captureProgressStep, saveProgressStep];
   const currentJourneyPages = flowPhase === 'onboarding'
@@ -946,7 +963,21 @@ export default function EventCapturePage({
 
   // The camera records the whole image; the fan then moves and zooms it inside the frame in the
   // reframe step (camera#209), whose default is the largest crop that fills the frame.
+  /** The uploaded original of a photo that is given up is taken away again. */
+  const discardStoredOriginal = () => {
+    if (!storedOriginal || !event) return;
+    void fetch(TEMPORARY_CAPTURE_DELETE_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: event.eventId, url: storedOriginal.url }),
+      keepalive: true,
+    }).catch(() => undefined);
+  };
+
   const handleCameraCapture = (capture: FullFrameCapture) => {
+    clearCaptureNotices();
+    frameLeftOut.current = false;
+    discardStoredOriginal();
     // Without the editor's setting a random image is picked for this shutter press; with it the image was drawn when the camera step opened.
     if (selection && selectionFrame) {
       // The camera can be used before the effect that prepares its selected design has run (most visible on the message-only page).
@@ -979,6 +1010,28 @@ export default function EventCapturePage({
     originalCaptureIdRef.current = null;
     captureSecretRef.current = null;
     setCapturedOriginal(capture);
+    if (selectorRunsAfterCamera) {
+      // The recording reads "taken" from the move camera to move-and-zoom; the choice lies between them here.
+      if (journeyOn && captureMethod) journey.record('photo.taken', captureMethod);
+      setStep('select-frame');
+      return;
+    }
+    setStep('reframe');
+  };
+
+  /** Continue on the choice: before the camera it opens the camera; after it, the choice is put on the photo just taken (finding U-03). */
+  const handleChoiceDone = () => {
+    if (!capturedOriginal || !selectorRunsAfterCamera) {
+      setStep('capture-photo');
+      return;
+    }
+    if (selection && selectionFrame) {
+      const variant = drawVariant(selectionFrame, choice, lastDrawKey.current);
+      if (variant) {
+        lastDrawKey.current = variantKeyOf(variant);
+        setSelectedFrame(variantFrame(variant));
+      }
+    }
     setStep('reframe');
   };
 
@@ -989,6 +1042,8 @@ export default function EventCapturePage({
     setCompositeImage(null);
     setCapturedImage(result.dataUrl);
     setConfirmedReframe(result.record);
+    setConfirmRun((run) => run + 1);
+    clearCaptureNotices();
     setSaveRequested(true);
   };
 
@@ -998,14 +1053,7 @@ export default function EventCapturePage({
   }, [step]);
 
   const handleReframeRetake = () => {
-    if (storedOriginal && event) {
-      void fetch(TEMPORARY_CAPTURE_DELETE_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventId: event.eventId, url: storedOriginal.url }),
-        keepalive: true,
-      }).catch(() => undefined);
-    }
+    discardStoredOriginal();
     setStoredOriginal(null);
     setConfirmedReframe(null);
     originalCaptureIdRef.current = null;
@@ -1042,7 +1090,8 @@ export default function EventCapturePage({
   const handleSave = async () => {
     if (!compositeImage || !event || !capturedOriginal || !confirmedReframe) return;
 
-    clearCaptureNotices();
+    // The notice that the frame was left out stays readable while the photo is sent.
+    if (!frameLeftOut.current) clearCaptureNotices();
     if (selection && selectionFrame) {
       const allowed = fitting(selectionFrame, choice);
       const selectedImageUrl = selectedFrame?.generated ? selectedFrame.imageUrl : null;
@@ -1209,6 +1258,7 @@ export default function EventCapturePage({
         } else {
           setPendingApproval(false);
           moveToThankYouRef.current();
+          notifyCapture('success', sentAndWaiting, { sticky: true });
         }
         return;
       }
@@ -1220,19 +1270,21 @@ export default function EventCapturePage({
       if (presubmitPages.length > 0 && !presubmitDone) {
         setFlowPhase('presubmit');
         setCurrentPageIndex(0);
-        notifyCapture('success', finalSuccessMessage);
+        if (!frameLeftOut.current) notifyCapture('success', finalSuccessMessage);
         return;
       }
       setStep('preview');
-      
-      notifyCapture('success', finalSuccessMessage);
+
+      if (!frameLeftOut.current) notifyCapture('success', finalSuccessMessage);
     } catch (error: unknown) {
       console.error('Error saving submission:', error);
       journey.uploadFinished(captureMethod ?? 'system', false);
       journey.saved(false);
       // The editor's own save-error text keeps its way (its ": Please try again." ending is dropped); the default is the dictionary's "Failed to save photo".
       const saveFailed = errorSaveMessage === t('flow.errorSave') ? t('flow.saveFailedPrefix') : errorSaveMessage.replace(': Please try again.', '');
-      notifyCapture('error', `${saveFailed}: ${errorText(language, getErrorMessage(error, language))}`);
+      const reason = errorText(language, getErrorMessage(error, language));
+      // It stays until the user acts on it, and says that nothing is lost (finding U-06).
+      notifyCapture('error', `${saveFailed}: ${reason}${/[.!?。！।]$/.test(reason) ? '' : '.'} ${t('flow.saveRetry', { button: t('reframe.continue') })}`, { sticky: true });
       // Keep the confirmed photo on screen so the user can retry this same upload.
     } finally {
       setIsSaving(false);
@@ -1457,7 +1509,7 @@ export default function EventCapturePage({
 
     const cleanResumeUrl = () => window.history.replaceState({}, '', window.location.pathname);
     if (pageIndex === null || !Number.isInteger(pageIndex) || pageIndex < 0) {
-      setSignInError({ code: 'capture_resume_failed', message: t('login.captureRestoreError') });
+      notifyCapture('error', t('login.captureRestoreError'), { sticky: true });
       setCurrentPageIndex(0);
       setFlowPhase(resumePhase);
       cleanResumeUrl();
@@ -1469,7 +1521,7 @@ export default function EventCapturePage({
       .then((res) => res.json())
       .then(async (sessionData) => {
         if (!sessionData.authenticated || !sessionData.user) {
-          setSignInError({ code: 'session_expired', message: t('flow.signin.hint') });
+          notifyCapture('error', `${t('flow.signin.failed')} ${t('flow.signin.hint')}`, { sticky: true });
           setCurrentPageIndex(pageIndex);
           setFlowPhase(resumePhase);
           return;
@@ -1541,10 +1593,7 @@ export default function EventCapturePage({
       })
       .catch((err) => {
         console.warn('Failed to restore the capture flow after sign-in:', err);
-        setSignInError({
-          code: resumePhase === 'presubmit' ? 'capture_resume_failed' : 'session_expired',
-          message: resumePhase === 'presubmit' ? t('login.captureRestoreError') : t('flow.signin.hint'),
-        });
+        notifyCapture('error', resumePhase === 'presubmit' ? t('login.captureRestoreError') : `${t('flow.signin.failed')} ${t('flow.signin.hint')}`, { sticky: true });
         setCurrentPageIndex(pageIndex);
         setFlowPhase(resumePhase);
       })
@@ -1590,7 +1639,8 @@ export default function EventCapturePage({
    */
   const handleConsentComplete = async (page: CustomPage, data: AcceptPageData | CTAPageData) => {
     // A consent page with several checkboxes leaves one record per checkbox: its exact text, its link and the time (camera#330).
-    const consents = [...collectedData.consents, ...consentRecords({ pageId: page.pageId, pageType: page.pageType as 'accept' | 'cta', checkboxText: page.config.checkboxText }, data)];
+    // The same page answered again (the user came back to it) replaces its answer.
+    const consents = [...collectedData.consents.filter((record) => record.pageId !== page.pageId), ...consentRecords({ pageId: page.pageId, pageType: page.pageType as 'accept' | 'cta', checkboxText: page.config.checkboxText }, data)];
     if (savedSubmissionId) {
       const consentSave = await updateSubmissionConsents(savedSubmissionId, consents);
       if (!consentSave.ok) {
@@ -1628,6 +1678,13 @@ export default function EventCapturePage({
     rememberConsents(window.sessionStorage, eventId, consents);
   };
 
+  /** The checkboxes of a consent page the user already ticked, when Back brings them to it again. */
+  const tickedBefore = (page: CustomPage): boolean[] => {
+    const listed = shownCheckboxes(consentCheckboxes(page.config));
+    return (listed.length > 0 ? listed.map((item) => item.text) : [page.config.checkboxText ?? '']).map((text) =>
+      collectedData.consents.some((record) => record.pageId === page.pageId && record.accepted && record.checkboxText === text));
+  };
+
   const finishJourney = useCallback(() => {
     journey.finish();
     try {
@@ -1649,6 +1706,8 @@ export default function EventCapturePage({
     if (pendingApproval && !showApprovalWaitingPage) {
       setFlowPhase('thankyou');
       setCurrentPageIndex(0);
+      // The event has no page of its own for the waiting: the user reads above its last page that the photo was sent (finding U-04).
+      notifyCapture('success', sentAndWaiting, { sticky: true });
       return;
     }
     setStep('preview');
@@ -1682,15 +1741,10 @@ export default function EventCapturePage({
         // More thank you pages
         setCurrentPageIndex(currentPageIndex + 1);
       } else {
-        // A selector after saving chooses the next photo. Keep that choice and continue with the already-known guest.
         finishJourney();
         finalizeSubmissionForEventEnd();
-        if (thankYouPages.some((page) => page.pageId === DEFAULT_FRAME_MESSAGE_SELECTION_PAGE_ID)) {
-          nextPhotoRef.current();
-        } else {
-          // A journey without a post-save selector retains its configured restart behavior.
-          handleRestartFlow();
-        }
+        if (nextPhotoAfterPages) nextPhotoRef.current();
+        else handleRestartFlow();
       }
     }
   };
@@ -1753,10 +1807,6 @@ export default function EventCapturePage({
    * from the first page (handleRestartFlow). The default of the guest journey; an event changes it with its own pages.
    */
   function handleNextPhoto() {
-    // TOVÁBB already uploaded the photo. A selector anywhere after that point chooses the next photo,
-    // including pages between Take Photo and a later Submit/preview marker.
-    const selectorChoosesNextPhoto = asksAnySelection && [...presubmitPages, ...thankYouPages].some((page) => page.pageId === DEFAULT_FRAME_MESSAGE_SELECTION_PAGE_ID);
-    const selectorRunsAfterCamera = asksAnySelection && [...presubmitPages, ...thankYouPages].some((page) => page.pageId === DEFAULT_FRAME_MESSAGE_SELECTION_PAGE_ID);
     const selectorRunsBeforeCamera = asksAnySelection && frameMessagePageBeforePhoto;
     setCapturedImage(null);
     setCapturedOriginal(null);
@@ -1772,10 +1822,10 @@ export default function EventCapturePage({
     // A chosen frame is kept; a generated variant is picked again at the next shutter press.
     // Every photo asks again for the design and the message when the user chooses them; the image is drawn when the camera step opens.
     setSelectedFrame((current) => (current?.generated ? null : current));
-    if (!selectorChoosesNextPhoto) {
-      setChoice(NO_CHOICE);
-      forgetCaptureSelection(window.sessionStorage, eventId);
-    }
+    setChoice(NO_CHOICE);
+    forgetCaptureSelection(window.sessionStorage, eventId);
+    setConfirmedReframe(null);
+    setSaveRequested(false);
     setFlowPhase('capture');
     setStep(selectorRunsAfterCamera
       ? 'capture-photo'
@@ -1791,6 +1841,13 @@ export default function EventCapturePage({
 
   const handleRestartFlow = () => {
     if (savedSubmissionId) finishJourney();
+    clearCaptureNotices();
+    // The journey starts again, maybe for somebody else on the same device: nothing of this user is offered.
+    setAccount(null);
+    setTypedContact(null);
+    setChoice(NO_CHOICE);
+    setConfirmedReframe(null);
+    setSaveRequested(false);
     // Reset capture state
     setCapturedImage(null);
     setCapturedOriginal(null);
@@ -1832,6 +1889,49 @@ export default function EventCapturePage({
       enterCaptureStep();
     }
   };
+
+  const busy = saveRequested || isProcessing || isSaving;
+  const phasePagesNow = flowPhase === 'onboarding' ? onboardingPages : flowPhase === 'presubmit' ? presubmitPages : thankYouPages;
+  const pageNow = phasePagesNow[currentPageIndex];
+  // Where the user is, for the browser's Back; nothing while the page is loading or is about to pass over a choice the event does not offer.
+  const place = isLoading || resumePending || !event
+    ? null
+    : flowPhase !== 'capture'
+      ? pageNow && (asksAnySelection || pageNow.pageType !== 'frame-message-selection') ? `${flowPhase}:${currentPageIndex}` : null
+      : step === 'capture-photo' ? 'camera'
+        : step === 'reframe' ? 'reframe'
+          : step === 'preview' ? 'sent'
+            : capturedOriginal ? 'choice' : 'select';
+  const pagesBefore = onboardingPages
+    .map((page, index) => (asksAnySelection || page.pageType !== 'frame-message-selection' ? `onboarding:${index}` : ''))
+    .filter((entry) => entry && (flowPhase !== 'onboarding' || Number(entry.split(':')[1]) < currentPageIndex));
+  /** Shows an earlier place again; false keeps the user here. The photo, the name and the consent stay. */
+  const goBackTo = (target: string): boolean => {
+    if (busy) return false;
+    const [phase, index] = target.split(':');
+    if (savedSubmissionId && target !== 'sent' && phase !== 'presubmit' && phase !== 'thankyou') {
+      // The photo is already sent: there is nothing to change on it. The pages that still need an answer stay; from the last ones Back means the next photo.
+      if (flowPhase === 'presubmit') return false;
+      finishJourney();
+      finalizeSubmissionForEventEnd();
+      handleNextPhoto();
+      return true;
+    }
+    if (index !== undefined) {
+      setFlowPhase(phase as typeof flowPhase);
+      setCurrentPageIndex(Number(index));
+      return true;
+    }
+    setFlowPhase('capture');
+    if (target !== 'sent') {
+      // The finished picture is made again from the kept photo.
+      setCapturedImage(null);
+      setCompositeImage(null);
+    }
+    setStep(target === 'sent' ? 'preview' : target === 'reframe' ? 'reframe' : target === 'camera' ? 'capture-photo' : 'select-frame');
+    return true;
+  };
+  useJourneyBack(place, pagesBefore, goBackTo);
 
   if (resumePending) {
     return (
@@ -1876,7 +1976,9 @@ export default function EventCapturePage({
       case 'who-are-you':
         return (
           <WhoAreYouPage
-            initialData={flowPhase === 'presubmit' ? collectedData.userInfo : undefined}
+            key={currentPage.pageId}
+            initialData={typedContact ?? collectedData.userInfo ?? account ?? undefined}
+            onEdit={setTypedContact}
             config={{
               title: currentPage.config.title,
               description: currentPage.config.description,
@@ -1937,6 +2039,8 @@ export default function EventCapturePage({
       case 'accept':
         return (
           <AcceptPage
+            key={currentPage.pageId}
+            initialChecked={tickedBefore(currentPage)}
             config={{
               title: currentPage.config.title,
               description: currentPage.config.description,
@@ -1956,6 +2060,13 @@ export default function EventCapturePage({
       case 'cta':
         return (
           <CTAPage
+            key={currentPage.pageId}
+            onNextPhoto={flowPhase === 'onboarding' ? undefined : () => {
+              finishJourney();
+              finalizeSubmissionForEventEnd();
+              clearCaptureNotices();
+              handleNextPhoto();
+            }}
             config={{
               title: currentPage.config.title,
               description: currentPage.config.description,
@@ -2154,40 +2265,13 @@ export default function EventCapturePage({
           <TourOverlay controller={previewTour} />
         </>
       ) : null}
-      {signInError && (
-        <div
-          data-event-card
-          className="flex-shrink-0 z-50 mx-3 mt-3 border px-3 py-2 text-sm shadow-md landscape:mx-2 landscape:mt-2"
-          role="alert"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="font-semibold">{t('flow.signin.title')}</p>
-              <p className="mt-1">{signInError.message}</p>
-              {signInError.code === 'session_expired' && (
-                <p className="mt-1  ">
-                  {t('flow.signin.hint')}
-                </p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setSignInError(null)}
-              className="shrink-0 rounded px-2 py-0.5    dark:"
-              aria-label={t('common.dismiss')}
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      )}
       {/* Combined Header and Progress Steps - Hide after save */}
       {!shareUrl && (
         <div className="flex-shrink-0 px-4 py-3 landscape:w-auto landscape:h-full landscape:py-4 landscape:px-2">
           <div className="  rounded-lg shadow-md p-3 landscape:h-full landscape:flex landscape:flex-col landscape:justify-center landscape:writing-mode-vertical">
             {/* Event Info */}
-            <div className="text-center mb-3 landscape:mb-6 landscape:[writing-mode:vertical-lr] landscape:rotate-180">
-              {event.showLogo && event.logoUrl && (
+            <div className={`text-center ${step === 'reframe' ? 'mb-1' : 'mb-3'} landscape:mb-6 landscape:[writing-mode:vertical-lr] landscape:rotate-180`}>
+              {event.showLogo && event.logoUrl && step !== 'reframe' && (
                 <div className="relative mx-auto mb-2 h-16 w-16">
                   <Image
                     src={event.logoUrl}
@@ -2198,7 +2282,7 @@ export default function EventCapturePage({
                   />
                 </div>
               )}
-              {event.partnerName && (
+              {event.partnerName && step !== 'reframe' && (
                 <p className="text-xs  ">
                   {event.partnerName}
                 </p>
@@ -2219,7 +2303,7 @@ export default function EventCapturePage({
             {/* Progress Steps - Hide in landscape for camera */}
             <div
               className={`flex items-center justify-center gap-2 landscape:flex-col landscape:gap-4 landscape:hidden ${
-                step === 'preview' ? '[@media(max-height:640px)]:hidden' : ''
+                step === 'preview' || step === 'reframe' ? '[@media(max-height:700px)]:hidden' : ''
               }`}
             >
               {/* Frame and message choices share one page before the photo. */}
@@ -2227,14 +2311,10 @@ export default function EventCapturePage({
                 <Fragment key={entry.id}>
                   {position > 0 && <div className="w-4 h-0.5  "></div>}
                   <div className="flex flex-col items-center">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                      entry.steps.includes(activeProgressStep) ? ' ' : '   '
-                    }`}>
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm" data-step-mark data-active={entry.steps.includes(activeProgressStep) || undefined}>
                       {position + 1}
                     </div>
-                    <p className={`text-[10px] font-medium text-center mt-1 ${
-                      entry.steps.includes(activeProgressStep) ? ' ' : ' '
-                    }`}>
+                    <p className={`text-xs text-center mt-1 ${entry.steps.includes(activeProgressStep) ? 'font-bold' : 'font-medium'}`} aria-current={entry.steps.includes(activeProgressStep) ? 'step' : undefined}>
                       {entry.label}
                     </p>
                   </div>
@@ -2247,19 +2327,21 @@ export default function EventCapturePage({
 
       {/* Content Area - Scrollable */}
       <div
-        className={`min-h-0 flex-1 px-4 pb-4 ${
+        className={`min-h-0 flex-1 ${step === 'reframe' ? '' : 'px-4 pb-4'} ${
           step === 'preview'
             ? 'overflow-hidden'
+            : step !== 'capture-photo'
+              ? 'overflow-y-auto overflow-x-hidden'
             : 'overflow-y-auto overflow-x-hidden landscape:overflow-x-auto landscape:overflow-y-hidden'
         }`}
       >
         {/* Frame and message choices share one page. A section appears only when the event offers a real choice. */}
         {(step === 'select-frame' || step === 'select-layout' || step === 'select-message') && asksAnySelection ? (
           <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-6 p-4">
-            <h2 className="text-center text-lg font-bold">{t('flow.selectFrameMessage.title')}</h2>
+            <h2 className="text-center text-lg font-bold">{t(asksMessage ? (asksFrame || asksLayout ? 'flow.selectFrameMessage.title' : 'flow.selectMessage.title') : asksLayout ? 'flow.selectLayout.title' : 'flow.selectFrame.title')}</h2>
             {asksFrame ? (
               <section aria-labelledby="capture-frame-heading">
-                <h3 id="capture-frame-heading" className="mb-3 text-center text-base font-semibold">{t('flow.selectFrame.title')}</h3>
+                <h3 id="capture-frame-heading" className={asksLayout || asksMessage ? 'mb-3 text-center text-base font-semibold' : 'sr-only'}>{t('flow.selectFrame.title')}</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-tour-id="capture-frame-grid">
                   {frames.map((frame) => {
                     const tile = event?.frameSelectionTiles?.[frame.frameId] ?? frame.tileStyle;
@@ -2268,9 +2350,9 @@ export default function EventCapturePage({
                         key={frame.frameId}
                         type="button"
                         onClick={() => handleFrameSelect(frame)}
-                        aria-pressed={selectedFrame?.frameId === frame.frameId}
+                        aria-pressed={chosenFrameId === frame.frameId}
                         className="aspect-square overflow-hidden rounded-xl border-2 transition-all"
-                        style={{ backgroundColor: tile?.color || undefined, borderColor: selectedFrame?.frameId === frame.frameId ? 'var(--mantine-color-blue-6)' : undefined }}
+                        style={{ backgroundColor: tile?.color || undefined, borderColor: chosenFrameId === frame.frameId ? 'var(--event-control-accent, var(--mantine-color-blue-6))' : undefined }}
                         data-frame-choice
                       >
                         {tile?.imageUrl ? (
@@ -2286,7 +2368,7 @@ export default function EventCapturePage({
             ) : null}
             {asksLayout ? (
               <section aria-labelledby="capture-layout-heading">
-                <h3 id="capture-layout-heading" className="mb-3 text-center text-base font-semibold">{t('flow.selectLayout.title')}</h3>
+                <h3 id="capture-layout-heading" className={asksFrame || asksMessage ? 'mb-3 text-center text-base font-semibold' : 'sr-only'}>{t('flow.selectLayout.title')}</h3>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-tour-id="capture-layout-grid">
                   {layoutChoices.map((variant) => {
                     const id = layoutIdOf(variant);
@@ -2302,7 +2384,7 @@ export default function EventCapturePage({
                         aria-pressed={choice.layoutId === id}
                         aria-label={layoutName}
                         className="aspect-square overflow-hidden rounded-xl border-2 transition-all"
-                        style={{ backgroundColor: tile?.color || undefined, borderColor: choice.layoutId === id ? 'var(--mantine-color-blue-6)' : undefined }}
+                        style={{ backgroundColor: tile?.color || undefined, borderColor: choice.layoutId === id ? 'var(--event-control-accent, var(--mantine-color-blue-6))' : undefined }}
                         data-layout-choice
                       >
                         {tile?.imageUrl ? (
@@ -2318,7 +2400,7 @@ export default function EventCapturePage({
             ) : null}
             {asksMessage ? (
               <section aria-labelledby="capture-message-heading">
-                <h3 id="capture-message-heading" className="mb-3 text-center text-base font-semibold">{t('flow.selectMessage.title')}</h3>
+                <h3 id="capture-message-heading" className={asksFrame || asksLayout ? 'mb-3 text-center text-base font-semibold' : 'sr-only'}>{t('flow.selectMessage.title')}</h3>
                 {messageChoices.length > 0 ? (
                   <div className="grid w-full grid-cols-1 gap-3" data-tour-id="capture-message-grid">
                     {messageChoices.map((variant) => (
@@ -2332,7 +2414,7 @@ export default function EventCapturePage({
                         radius="xl"
                         fullWidth
                         className="min-h-16 w-full whitespace-normal px-5 py-4 text-center leading-tight"
-                        classNames={{ label: 'w-full whitespace-normal' }}
+                        classNames={{ label: 'w-full justify-center whitespace-normal' }}
                         data-message-choice
                       >
                         {variant.message}
@@ -2344,8 +2426,8 @@ export default function EventCapturePage({
                 )}
               </section>
             ) : null}
-            <div className="flex justify-center pb-2">
-              <Button type="button" size={eventButtonSize} radius="md" onClick={() => setStep('capture-photo')} disabled={!selectionComplete}>
+            <div className="flex justify-center" data-stage-actions="page">
+              <Button type="button" size={eventButtonSize} radius="md" onClick={handleChoiceDone} disabled={!selectionComplete}>
                 {t('flow.selectFrameMessage.continue')}
               </Button>
             </div>
@@ -2390,12 +2472,20 @@ export default function EventCapturePage({
                 </div>
               )}
             </div>
+            {capturedOriginal ? (
+              // Back brought the user here: the photo they took is still there (finding U-08).
+              <div className="flex justify-center px-4 pb-4">
+                <Button type="button" variant="light" size={eventButtonSize} onClick={() => setStep(selectorRunsAfterCamera ? 'select-frame' : 'reframe')}>
+                  {t('camera.keepPhoto')}
+                </Button>
+              </div>
+            ) : null}
           </div>
         )}
 
         {/* Step 2b: Reframe - move and zoom the whole camera image inside the frame */}
         {step === 'reframe' && capturedOriginal && (
-          <div className="app-safe-area fixed inset-0 z-40 flex flex-col">
+          <div className="flex h-full flex-col">
             <ReframeStep
               capture={capturedOriginal}
               frameAspect={captureAspect}
@@ -2462,7 +2552,7 @@ export default function EventCapturePage({
                     shareCaption={shareCaptionForSocial}
                     buttonSize={eventButtonSize}
                     nextButtonText={shareNextButtonText}
-                    completionMessage={pendingWaitingMessage}
+                    completionMessage={sentAndWaiting}
                     onNext={handleMoveToThankYou}
                     showShareActions={false}
                     stageStatus="complete"

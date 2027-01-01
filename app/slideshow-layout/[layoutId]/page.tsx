@@ -96,7 +96,7 @@ export default function SlideshowLayoutPage({
 }) {
   const { layoutId } = use(params);
   const [layout, setLayout] = useState<LayoutPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const { w: vw, h: vh } = useViewportSize();
 
   useEffect(() => {
@@ -138,7 +138,8 @@ export default function SlideshowLayoutPage({
         }
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'Failed to load');
+          console.error('Failed to load the screen layout:', e);
+          setFailed(true);
         }
       }
     })();
@@ -183,26 +184,12 @@ export default function SlideshowLayoutPage({
     background: safetyGradientCss(safetyResolved.primary, safetyResolved.accent),
   };
 
-  if (error) {
-    return (
-      <div
-        className={`relative min-h-0 min-w-0 w-screen h-screen overflow-hidden flex ${alignClass} text-red-300`}
-      >
-        <div
-          className="absolute inset-0 z-0 pointer-events-none"
-          style={safetyLayerStyle}
-          aria-hidden
-        />
-        <div className="relative z-10 px-4 text-center">{error}</div>
-      </div>
-    );
-  }
-
+  // A screen never shows a technical text: until there is a layout, or when it cannot be loaded, only the background (the reason is in the console).
   if (!layout) {
     return (
       <div
         className={`relative min-h-0 min-w-0 h-screen w-screen overflow-hidden flex ${alignClass}`}
-        aria-busy="true"
+        aria-busy={!failed}
       >
         <div
           className="absolute inset-0 z-0 pointer-events-none"

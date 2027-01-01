@@ -28,6 +28,7 @@ import {
   useLayoutEffect,
   type CSSProperties,
 } from 'react';
+import { useT } from '@/components/i18n/UiLanguageProvider';
 import { isMissingImagePlaceholder } from '@/lib/media/placeholder';
 import {
   slideshowStageDimensions,
@@ -189,6 +190,7 @@ export function SlideshowPlayerCore({
   variant = 'fullscreen',
   className = '',
 }: SlideshowPlayerCoreProps) {
+  const { t } = useT();
   const delayMs = normalizeDelayMs(delayMsProp);
   const [settings, setSettings] = useState<SlideshowSettings | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -952,21 +954,29 @@ export function SlideshowPlayerCore({
   const outerStateClass =
     variant === 'fullscreen' ? 'w-screen h-screen' : 'w-full h-full min-h-0 min-w-0';
 
+  // The same colour while it loads and after a failure, so a screen that keeps trying does not flash; a layout cell lets the layout's own background through.
+  const waitingStyle: CSSProperties | undefined =
+    variant === 'fullscreen' ? { background: `var(--event-bg, linear-gradient(to bottom left, ${primary}, ${accent}))` } : undefined;
+
   if (isLoading) {
     return (
-      <div className={`${outerStateClass} overflow-hidden relative flex items-center justify-center ${className}`} aria-busy="true">
+      <div className={`${outerStateClass} overflow-hidden relative flex items-center justify-center ${className}`} style={waitingStyle} aria-busy="true">
         <SlideshowDebugPanel />
         {logoUrl ? <img src={logoUrl} alt="" className="max-h-24 max-w-xs object-contain" /> : null}
       </div>
     );
   }
 
+  // A screen never shows a technical text: the background only, while the player tries again by itself.
+  // The reason is in the console and in the diagnostics panel.
   if (error || !settings) {
     return (
-      <div className={`${outerStateClass} overflow-hidden relative flex items-center justify-center ${className}`}>
-        <div className="text-center text-sm md:text-xl px-2" style={{ color: 'var(--event-heading, currentColor)' }}>
-          {error || 'Slideshow not found'}
-        </div>
+      <div
+        className={`${outerStateClass} overflow-hidden relative ${className}`}
+        style={waitingStyle}
+        data-screen-state="error"
+      >
+        <SlideshowDebugPanel />
       </div>
     );
   }
@@ -1106,7 +1116,10 @@ export function SlideshowPlayerCore({
           alt=""
           className="absolute inset-0 z-[1] h-full w-full object-cover pointer-events-none"
           onLoad={() => setFailoverBgImageReady(true)}
-          onError={() => setFailoverBgImageReady(true)}
+          onError={(event) => {
+            event.currentTarget.style.visibility = 'hidden';
+            setFailoverBgImageReady(true);
+          }}
         />
       ) : null}
 
@@ -1150,12 +1163,14 @@ export function SlideshowPlayerCore({
           >
             {renderSlide(currentSlide)}
           </div>
-        ) : (
-          <div className="text-center px-4 max-w-lg" style={{ color: 'var(--event-heading, currentColor)' }}>
-            <div className="text-2xl md:text-4xl mb-2 md:mb-4">📸</div>
-            <div className="mt-1 md:mt-2 text-xs md:text-base">No submissions yet</div>
+        ) : variant === 'fullscreen' ? (
+          <div
+            className="text-center px-4 max-w-lg text-xl md:text-4xl font-semibold"
+            style={{ color: CAMERA_STAGE_WHITE, textShadow: `0 1px 6px ${CAMERA_STAGE_BLACK}` }}
+          >
+            {t('screen.empty')}
           </div>
-        )}
+        ) : null}
       </div>
       {screenDesign ? <ScreenDesignLayers design={screenDesign} /> : null}
 

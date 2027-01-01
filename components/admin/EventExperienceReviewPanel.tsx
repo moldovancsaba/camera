@@ -28,7 +28,7 @@ export default function EventExperienceReviewPanel({ eventId }: { eventId: strin
             {t('Slideshows')}
           </Button>
           <Button component="a" href={`/capture/${encodeURIComponent(eventId)}`} target="_blank" rel="noopener noreferrer" fullWidth>
-            {t('Open the live guest journey')}
+            {t('Open the live user journey')}
           </Button>
         </SimpleGrid>
         <Group gap="xs" align="flex-start" wrap="nowrap" role="note">

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 import { preconnect, preinit } from "react-dom";
 // WHAT: the official GDS stylesheet. It imports both Mantine sheets itself and
 //     defines every --gds-* token; it must stay before globals.css.
 import '@sovereignsquad/gds-theme/styles.css';
 import "./globals.css";
 import Providers from './providers';
+import { ADMIN_THEME_COOKIE } from '@/lib/gds/admin-theme';
 import { translate } from '@/lib/i18n';
 import { uiLanguageDirection } from '@/lib/i18n/locale-negotiation';
 import { initialDocumentUiLanguage, initialUiLanguages } from '@/lib/i18n/server-language';
@@ -56,15 +58,17 @@ export default async function RootLayout({
   preconnect("https://fonts.gstatic.com", { crossOrigin: "anonymous" });
   preinit(INTER_STYLESHEET, { as: "style", precedence: "default" });
   const { documentLanguage, interfaceLanguage } = await initialUiLanguages();
+  // Only an /admin address sends this cookie, so the user pages always start light.
+  const theme = (await cookies()).get(ADMIN_THEME_COOKIE)?.value === 'dark' ? 'dark' : 'light';
   return (
-    <html lang={documentLanguage} dir={uiLanguageDirection(documentLanguage)}>
+    <html lang={documentLanguage} dir={uiLanguageDirection(documentLanguage)} data-mantine-color-scheme={theme} suppressHydrationWarning>
       <head>
         <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <Providers language={interfaceLanguage} syncDocumentLanguage={documentLanguage === interfaceLanguage}>{children}</Providers>
+        <Providers theme={theme} language={interfaceLanguage} syncDocumentLanguage={documentLanguage === interfaceLanguage}>{children}</Providers>
       </body>
     </html>
   );

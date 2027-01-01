@@ -3,8 +3,9 @@
  * Keep user-authored names and descriptions out of this table. Native review
  * status is tracked in docs/LOCALIZATION_TRANSLATION_REVIEW.md.
  */
+import { ADMIN_HUNGARIAN } from '@/lib/i18n/admin-hu';
 import { adminShellText, hasAdminShellTranslation } from '@/lib/i18n/admin-shell';
-import { translate, UI_LANGUAGES, type UiLanguage } from '@/lib/i18n';
+import { translate, UI_LANGUAGES, type MessageValues, type UiLanguage } from '@/lib/i18n';
 import { en, type MessageKey } from '@/lib/i18n/messages.en';
 
 const ENGLISH = [
@@ -286,7 +287,7 @@ const VALUES: Record<UiLanguage, readonly string[]> = {
     "Keresés",
     "Keresőkeret neve, leírása vagy kategória",
     "Keressen az embléma nevében, leírásában vagy logóazonosítójában",
-    "Keresési partnerek",
+    "Partnerek keresése",
     "Keressen diavetítés nevére, esemény nevére vagy nyilvános azonosítójára",
     "Felhasználó, e-mail, partner, esemény vagy keret keresése",
     "Minden logó megjelenítése (partnerek és rendezvények is)",
@@ -2754,116 +2755,139 @@ const EXTRA_TRANSLATIONS: Record<UiLanguage, Record<string, string>> = {
 
 const EVENT_STATUS_TEXT: Record<UiLanguage, Record<string, string>> = {
   en: {
+    'Users can no longer open this event until it is switched on again.': 'Users can no longer open this event until it is switched on again.',
     'Activate event': 'Activate event',
     'Deactivate event': 'Deactivate event',
     'Could not update the event status. Please try again.': 'Could not update the event status. Please try again.',
   },
   hu: {
+    'Users can no longer open this event until it is switched on again.': 'A felhasználók nem tudják megnyitni ezt az eseményt, amíg újra be nem kapcsolja.',
     'Activate event': 'Esemény aktiválása',
     'Deactivate event': 'Esemény inaktiválása',
     'Could not update the event status. Please try again.': 'Nem sikerült frissíteni az esemény állapotát. Próbálja meg újra.',
   },
   de: {
+    'Users can no longer open this event until it is switched on again.': 'Die Benutzer können diese Veranstaltung erst wieder öffnen, wenn sie erneut eingeschaltet wird.',
     'Activate event': 'Veranstaltung aktivieren',
     'Deactivate event': 'Veranstaltung deaktivieren',
     'Could not update the event status. Please try again.': 'Der Veranstaltungsstatus konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.',
   },
   it: {
+    'Users can no longer open this event until it is switched on again.': 'Gli utenti non potranno aprire questo evento finché non verrà riattivato.',
     'Activate event': 'Attiva evento',
     'Deactivate event': 'Disattiva evento',
     'Could not update the event status. Please try again.': 'Impossibile aggiornare lo stato dell’evento. Riprova.',
   },
   'pt-BR': {
+    'Users can no longer open this event until it is switched on again.': 'Os usuários não poderão abrir este evento até que ele seja ativado novamente.',
     'Activate event': 'Ativar evento',
     'Deactivate event': 'Desativar evento',
     'Could not update the event status. Please try again.': 'Não foi possível atualizar o status do evento. Tente novamente.',
   },
   'pt-PT': {
+    'Users can no longer open this event until it is switched on again.': 'Os utilizadores não poderão abrir este evento até que seja novamente ativado.',
     'Activate event': 'Ativar evento',
     'Deactivate event': 'Desativar evento',
     'Could not update the event status. Please try again.': 'Não foi possível atualizar o estado do evento. Tente novamente.',
   },
   es: {
+    'Users can no longer open this event until it is switched on again.': 'Los usuarios no podrán abrir este evento hasta que se vuelva a activar.',
     'Activate event': 'Activar evento',
     'Deactivate event': 'Desactivar evento',
     'Could not update the event status. Please try again.': 'No se pudo actualizar el estado del evento. Vuelve a intentarlo.',
   },
   fr: {
+    'Users can no longer open this event until it is switched on again.': 'Les utilisateurs ne pourront plus ouvrir cet événement tant qu’il n’aura pas été réactivé.',
     'Activate event': 'Activer l’événement',
     'Deactivate event': 'Désactiver l’événement',
     'Could not update the event status. Please try again.': 'Impossible de mettre à jour l’état de l’événement. Veuillez réessayer.',
   },
   ru: {
+    'Users can no longer open this event until it is switched on again.': 'Пользователи не смогут открыть это мероприятие, пока оно не будет включено снова.',
     'Activate event': 'Активировать событие',
     'Deactivate event': 'Деактивировать событие',
     'Could not update the event status. Please try again.': 'Не удалось обновить статус события. Попробуйте ещё раз.',
   },
   'zh-Hans': {
+    'Users can no longer open this event until it is switched on again.': '在重新启用之前，用户将无法打开此活动。',
     'Activate event': '启用活动',
     'Deactivate event': '停用活动',
     'Could not update the event status. Please try again.': '无法更新活动状态。请重试。',
   },
   'zh-Hant': {
+    'Users can no longer open this event until it is switched on again.': '在重新啟用之前，使用者將無法開啟此活動。',
     'Activate event': '啟用活動',
     'Deactivate event': '停用活動',
     'Could not update the event status. Please try again.': '無法更新活動狀態。請重試。',
   },
   ro: {
+    'Users can no longer open this event until it is switched on again.': 'Utilizatorii nu vor mai putea deschide acest eveniment până când nu este activat din nou.',
     'Activate event': 'Activează evenimentul',
     'Deactivate event': 'Dezactivează evenimentul',
     'Could not update the event status. Please try again.': 'Starea evenimentului nu a putut fi actualizată. Încercați din nou.',
   },
   pl: {
+    'Users can no longer open this event until it is switched on again.': 'Użytkownicy nie będą mogli otworzyć tego wydarzenia, dopóki nie zostanie ponownie włączone.',
     'Activate event': 'Aktywuj wydarzenie',
     'Deactivate event': 'Dezaktywuj wydarzenie',
     'Could not update the event status. Please try again.': 'Nie udało się zaktualizować statusu wydarzenia. Spróbuj ponownie.',
   },
   sk: {
+    'Users can no longer open this event until it is switched on again.': 'Používatelia nebudú môcť toto podujatie otvoriť, kým ho znova nezapnete.',
     'Activate event': 'Aktivovať podujatie',
     'Deactivate event': 'Deaktivovať podujatie',
     'Could not update the event status. Please try again.': 'Stav podujatia sa nepodarilo aktualizovať. Skúste to znova.',
   },
   hr: {
+    'Users can no longer open this event until it is switched on again.': 'Korisnici neće moći otvoriti ovaj događaj dok se ponovno ne uključi.',
     'Activate event': 'Aktiviraj događaj',
     'Deactivate event': 'Deaktiviraj događaj',
     'Could not update the event status. Please try again.': 'Nije moguće ažurirati status događaja. Pokušajte ponovno.',
   },
   sl: {
+    'Users can no longer open this event until it is switched on again.': 'Uporabniki tega dogodka ne bodo mogli odpreti, dokler ga znova ne vklopite.',
     'Activate event': 'Aktiviraj dogodek',
     'Deactivate event': 'Deaktiviraj dogodek',
     'Could not update the event status. Please try again.': 'Stanja dogodka ni bilo mogoče posodobiti. Poskusite znova.',
   },
   bg: {
+    'Users can no longer open this event until it is switched on again.': 'Потребителите няма да могат да отворят това събитие, докато не бъде включено отново.',
     'Activate event': 'Активирай събитието',
     'Deactivate event': 'Деактивирай събитието',
     'Could not update the event status. Please try again.': 'Състоянието на събитието не можа да се актуализира. Опитайте отново.',
   },
   tr: {
+    'Users can no longer open this event until it is switched on again.': 'Etkinlik yeniden açılana kadar kullanıcılar bu etkinliği açamaz.',
     'Activate event': 'Etkinliği etkinleştir',
     'Deactivate event': 'Etkinliği devre dışı bırak',
     'Could not update the event status. Please try again.': 'Etkinlik durumu güncellenemedi. Lütfen tekrar deneyin.',
   },
   ar: {
+    'Users can no longer open this event until it is switched on again.': 'لن يتمكن المستخدمون من فتح هذه الفعالية حتى يُعاد تفعيلها.',
     'Activate event': 'تفعيل الفعالية',
     'Deactivate event': 'إلغاء تفعيل الفعالية',
     'Could not update the event status. Please try again.': 'تعذر تحديث حالة الفعالية. يُرجى المحاولة مرة أخرى.',
   },
   hi: {
+    'Users can no longer open this event until it is switched on again.': 'दोबारा चालू किए जाने तक उपयोगकर्ता इस इवेंट को नहीं खोल सकेंगे।',
     'Activate event': 'इवेंट सक्रिय करें',
     'Deactivate event': 'इवेंट निष्क्रिय करें',
     'Could not update the event status. Please try again.': 'इवेंट की स्थिति अपडेट नहीं हो सकी। कृपया फिर से प्रयास करें।',
   },
   ka: {
+    'Users can no longer open this event until it is switched on again.': 'მომხმარებლები ვერ გახსნიან ამ ღონისძიებას, სანამ ის ხელახლა არ ჩაირთვება.',
     'Activate event': 'ღონისძიების გააქტიურება',
     'Deactivate event': 'ღონისძიების გამორთვა',
     'Could not update the event status. Please try again.': 'ღონისძიების სტატუსის განახლება ვერ მოხერხდა. სცადეთ ხელახლა.',
   },
   'sr-Cyrl': {
+    'Users can no longer open this event until it is switched on again.': 'Корисници неће моћи да отворе овај догађај док се поново не укључи.',
     'Activate event': 'Активирај догађај',
     'Deactivate event': 'Деактивирај догађај',
     'Could not update the event status. Please try again.': 'Није могуће ажурирати статус догађаја. Покушајте поново.',
   },
   'sr-Latn': {
+    'Users can no longer open this event until it is switched on again.': 'Korisnici neće moći da otvore ovaj događaj dok se ponovo ne uključi.',
     'Activate event': 'Aktiviraj događaj',
     'Deactivate event': 'Deaktiviraj događaj',
     'Could not update the event status. Please try again.': 'Nije moguće ažurirati status događaja. Pokušajte ponovo.',
@@ -2876,7 +2900,13 @@ export function hasAdminPageTranslation(source: string): boolean {
   return INDEX.has(source) || CATALOG_KEY_BY_ENGLISH.has(source) || Object.hasOwn(EVENT_STATUS_TEXT.en, source);
 }
 
-export function adminPageText(source: string, language: UiLanguage): string {
+/** The text in the language; `{name}` markers are replaced by the matching value, as in `translate`. */
+export function adminPageText(source: string, language: UiLanguage, values?: MessageValues): string {
+  const text = localizedText(source, language);
+  return values ? text.replace(/\{(\w+)\}/g, (marker, name: string) => (name in values ? String(values[name]) : marker)) : text;
+}
+
+function localizedText(source: string, language: UiLanguage): string {
   if (hasAdminShellTranslation(source)) return adminShellText(source, language);
   const eventStatusText = EVENT_STATUS_TEXT[language][source];
   if (eventStatusText) return eventStatusText;
@@ -2884,6 +2914,7 @@ export function adminPageText(source: string, language: UiLanguage): string {
   if (extra) return extra;
   const index = INDEX.get(source);
   if (index !== undefined) return VALUES[language][index] ?? source;
+  if (language === 'hu' && Object.hasOwn(ADMIN_HUNGARIAN, source)) return ADMIN_HUNGARIAN[source];
   if (!UI_LANGUAGES.includes(language)) return source;
   const catalogKey = CATALOG_KEY_BY_ENGLISH.get(source);
   return catalogKey ? translate(language, catalogKey) : source;

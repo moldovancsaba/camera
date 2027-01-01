@@ -14,7 +14,7 @@ const render = (config: Parameters<typeof AcceptPage>[0]['config']) =>
   );
 const count = (html: string, pattern: RegExp) => (html.match(pattern) ?? []).length;
 
-test('a consent page with a list shows one checkbox per item, each with its link opening in a new tab, and the button waits for all of them', () => {
+test('a consent page with a list shows one checkbox per item, each with its link opening in a new tab, and the button is there to say what is missing', () => {
   const html = render({
     title: 'Before we start',
     description: 'Please accept all.',
@@ -31,7 +31,7 @@ test('a consent page with a list shows one checkbox per item, each with its link
   assert.equal(count(html, /rel="noopener noreferrer"/g), 3);
   for (const href of ['https://seyuselfies.com/en/legal/terms', 'https://seyuselfies.com/en/legal/cookies', 'https://seyuselfies.com/en/policies']) assert.ok(html.includes(`href="${href}"`), href);
   for (const text of ['I accept the Terms and conditions', 'I accept cookies', 'I have read the Privacy policy']) assert.ok(html.includes(text), text);
-  assert.match(html, /<button[^>]*disabled[^>]*>/, 'nothing is ticked yet, so Continue is switched off');
+  assert.ok(!/<button[^>]*disabled/.test(html), 'a press without the ticks explains what is missing (finding U-15); the page still does not go on');
 });
 
 test('a page with only the older single checkbox text still shows one checkbox and no link', () => {
@@ -60,14 +60,11 @@ test('a checkbox that is switched off is not drawn, and the ones that are on are
   assert.equal(count(html, /target="_blank"/g), 1);
 });
 
-test('an optional checkbox is marked "(optional)", a required one is not, and the button waits only for the required ones', () => {
+test('an optional checkbox is marked "(optional)", a required one is not', () => {
   const mixed = render({ ...BASE, checkboxes: [{ text: 'Terms', required: true }, { text: 'News', required: false }, { text: 'Plain' }] });
   assert.equal(count(mixed, /\(optional\)/g), 1);
-  assert.match(mixed, /<button[^>]*disabled[^>]*>/, 'a required box is not ticked yet');
   const allOptional = render({ ...BASE, checkboxes: [{ text: 'News', required: false }, { text: 'Offers', required: false }] });
   assert.equal(count(allOptional, /\(optional\)/g), 2);
-  assert.ok(!/<button[^>]*\sdisabled(=""|\s|>)/.test(allOptional), 'nothing is required: Continue works at once');
-  assert.match(allOptional, /aria-disabled="false"/);
 });
 
 test('the markers are the Dictionary text, in the language of the event', () => {
@@ -79,4 +76,19 @@ test('the markers are the Dictionary text, in the language of the event', () => 
     </MantineProvider>,
   );
   assert.ok(html.includes('(nem kötelező)'));
+});
+
+test('a web address typed in the text is a link, without the full stop behind it, and the text stays as the editor wrote it (finding U-14)', () => {
+  const html = render({ title: 'T', description: '', checkboxText: 'Accetto i termini: https://www.example.com/privacy.', buttonText: 'Go' });
+  assert.ok(html.includes('href="https://www.example.com/privacy"'));
+  assert.ok(html.replace(/<[^>]+>/g, '').includes('Accetto i termini: https://www.example.com/privacy.'));
+});
+
+test('what the user ticked before is still ticked when they come back to the page', () => {
+  const html = renderToStaticMarkup(
+    <MantineProvider>
+      <AcceptPage config={{ ...BASE, checkboxes: [{ text: 'One' }, { text: 'Two' }] }} pageId="p1" initialChecked={[true, false]} onNext={noop} />
+    </MantineProvider>,
+  );
+  assert.equal(count(html, /<input[^>]*checked=""/g), 1);
 });

@@ -6,6 +6,7 @@ import { canonicalPublicOrigin } from '@/lib/site-hosts';
 import Link from 'next/link';
 import { EmptyState } from '@sovereignsquad/gds-core/client';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
+import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
 
 export interface SlideshowLayoutListItem {
   _id: string;
@@ -134,7 +135,7 @@ export default function SlideshowLayoutManager({
                     </SemanticButton>
                   </div>
                   <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-                    Created {new Date(layout.createdAt).toLocaleDateString()}
+                    Created {formatAdminDate(layout.createdAt)}
                   </p>
                   <Link href={`/admin/events/${eventMongoId}/layouts/${layout._id}`} style={{ textDecoration: 'none' }}>
                     <SemanticButton action="slideshow-layouts:edit" fullWidth>Edit layout</SemanticButton>

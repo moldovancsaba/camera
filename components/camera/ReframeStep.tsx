@@ -21,7 +21,7 @@ import { GdsSegmentedControl, GdsSlider } from '@sovereignsquad/gds-core/client'
 import { DEFAULT_EVENT_BUTTON_SIZE, type EventButtonSize } from '@/lib/events/visual-settings';
 import FrameTerritories from '@/components/capture/FrameTerritories';
 import type { Territory } from '@/lib/frame/capture';
-import { capCanvasSize } from '@/lib/camera/constraints';
+import { capCanvasSize, detectTouchPrimaryDevice } from '@/lib/camera/constraints';
 import { blobToDataUrl, type FullFrameCapture } from '@/lib/camera/frame-capture';
 import {
   MAX_ZOOM,
@@ -118,6 +118,7 @@ export default function ReframeStep({
   const [viewState, setViewState] = useState<ReframeView | null>(null);
   const [stage, setStage] = useState({ width: 0, height: 0 });
   const { t } = useT();
+  const [touch] = useState(detectTouchPrimaryDevice);
   const [isFinishing, setIsFinishing] = useState(false);
   // Locked while the crop is made and while the page saves the photo.
   const locked = isFinishing || busy;
@@ -400,7 +401,9 @@ export default function ReframeStep({
   const zoomPercent = view ? Math.round(clampView(view, source?.width ?? 1, source?.height ?? 1, frameAspect).zoom * 100) : 100;
   const modeLabel = mode === 'fill' ? t('reframe.mode.fill') : mode === 'fit' ? t('reframe.mode.fit') : t('reframe.mode.custom');
   const hasAdjustmentOptions = allowZoomOut || allowZoomIn || allowPan;
-  const instructions = allowPan && (allowZoomOut || allowZoomIn)
+  // Keyboard words only where there is a keyboard (finding U-24).
+  const touchInstructions = [allowPan ? t('reframe.touch.pan') : '', allowZoomOut || allowZoomIn ? t('reframe.touch.zoom') : ''].filter(Boolean).join(' ');
+  const instructions = touch && touchInstructions ? touchInstructions : allowPan && (allowZoomOut || allowZoomIn)
     ? t('reframe.instructions')
     : allowPan
       ? t('reframe.instructions.pan')
@@ -421,7 +424,7 @@ export default function ReframeStep({
 
   return (
     <div className="reframe-shell flex h-full w-full flex-col">
-      <div ref={wrapperRef} className="flex min-h-0 min-w-0 flex-1 items-center justify-center p-4">
+      <div ref={wrapperRef} className="flex min-h-[9rem] min-w-0 flex-1 items-center justify-center p-4 [@media(max-height:700px)]:p-2">
         <div
           ref={stageRef}
           role="group"
@@ -441,9 +444,9 @@ export default function ReframeStep({
         </div>
       </div>
 
-      <div className="reframe-panel mx-auto flex w-full max-w-md flex-col gap-3 p-4">
+      <div className="reframe-panel mx-auto flex w-full max-w-md flex-col gap-3 p-4 [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:py-2">
         {hasAdjustmentOptions ? (
-        <div className="reframe-options flex flex-col gap-3" data-reframe-edit-controls>
+        <div className="reframe-options flex flex-col gap-3 [@media(max-height:700px)]:gap-1" data-reframe-edit-controls>
         {allowZoomOut || allowZoomIn ? (
           <p className="text-center text-xs" role="status" aria-live="polite">
             {t('reframe.status', { percent: zoomPercent, mode: modeLabel })}

@@ -130,7 +130,7 @@ export default function FrameMessageSelectionPage({
                   radius="xl"
                   fullWidth
                   className="min-h-16 w-full whitespace-normal px-5 py-4 text-center leading-tight"
-                  classNames={{ label: 'w-full whitespace-normal' }}
+                  classNames={{ label: 'w-full justify-center whitespace-normal' }}
                   data-message-choice
                 >
                   {variant.message}
@@ -142,7 +142,7 @@ export default function FrameMessageSelectionPage({
           )}
         </section>
       ) : null}
-      <div className="flex justify-center pb-2">
+      <div className="flex justify-center" data-stage-actions>
         <Button type="button" onClick={onContinue} disabled={continueDisabled} size={buttonSize} color={brandColor}>
           {continueText}
         </Button>

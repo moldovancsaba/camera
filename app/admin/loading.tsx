@@ -5,7 +5,7 @@ export default function AdminLoading() {
     <div
       style={{
         animation: 'pulse 1.4s ease-in-out infinite',
-        background: 'var(--mantine-color-gray-2)',
+        background: 'var(--mantine-color-default-border)',
         borderRadius: 'var(--mantine-radius-md)',
         ...style,
       }}
@@ -22,13 +22,13 @@ export default function AdminLoading() {
 
       <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
         {[1, 2, 3].map((item) => (
-          <section key={item} style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 'var(--mantine-radius-md)', padding: 'var(--mantine-spacing-md)' }}>
+          <section key={item} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)', padding: 'var(--mantine-spacing-md)' }}>
             {skeleton({ height: 64 })}
           </section>
         ))}
       </div>
 
-      <section style={{ border: '1px solid var(--mantine-color-gray-3)', borderRadius: 'var(--mantine-radius-md)', padding: 'var(--mantine-spacing-md)' }}>
+      <section style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: 'var(--mantine-radius-md)', padding: 'var(--mantine-spacing-md)' }}>
         <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)' }}>
           {skeleton({ height: 24, width: 180 })}
           <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>

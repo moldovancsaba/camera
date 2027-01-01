@@ -107,7 +107,7 @@ test('frame kinds and missing names are read defensively', () => {
   assert.equal(toPhotoQueueItem({ ...base(), frameVariant: undefined, frameId: 'f1' }).frameKind, 'own');
   assert.equal(toPhotoQueueItem({ ...base(), frameVariant: undefined }).frameKind, 'none');
   const anonymous = toPhotoQueueItem({ ...base(), userInfo: undefined, userName: undefined });
-  assert.deepEqual([anonymous.name, anonymous.email], ['Guest', null]);
+  assert.deepEqual([anonymous.name, anonymous.email], ['User', null]);
 });
 
 test('the reject reasons of a rejected photo are on its item: the keys, none for a photo rejected before reasons existed, and only text keys are kept', () => {

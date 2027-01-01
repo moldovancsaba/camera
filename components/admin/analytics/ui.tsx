@@ -9,13 +9,33 @@
 import type { ReactNode } from 'react';
 import { MetricCard, SectionPanel } from '@sovereignsquad/gds-core/client';
 import { AdminAnalyticsTable } from '@sovereignsquad/gds-admin/client';
-import { formatCount, formatShare } from '@/lib/analytics/format';
+import { formatCount, formatDateTime, formatDay, formatRate, formatShare } from '@/lib/analytics/format';
+import { formatDuration } from '@/lib/analytics/time';
+import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import type { MessageValues } from '@/lib/i18n';
+
+/** The words and the number, day and time formats of the Analytics view in the language of the admin. */
+export function useAnalyticsText() {
+  const language = useUiLanguage();
+  const t = (source: string, values?: MessageValues) => adminPageText(source, language, values);
+  return {
+    t,
+    formatCount: (value: number | null | undefined) => t(formatCount(value, language)),
+    formatShare: (part: number, whole: number) => t(formatShare(part, whole)),
+    formatRate: (rate: number | null | undefined) => t(formatRate(rate)),
+    formatDay: (day: string) => formatDay(day, language),
+    formatDateTime: (iso: string | null | undefined, timeZone: string) => t(formatDateTime(iso, timeZone, language)),
+    formatDuration: (seconds: number | null | undefined) => formatDuration(seconds).split(' ').map((part) => t(part)).join(' '),
+  };
+}
 
 export const MUTED = { color: 'var(--mantine-color-dimmed)', fontSize: 'var(--mantine-font-size-sm)', margin: 0 } as const;
 
 export function Panel({ title, description, children, id }: { title: string; description?: ReactNode; children: ReactNode; id?: string }) {
+  const { t } = useAnalyticsText();
   return (
-    <SectionPanel title={title} description={description} id={id}>
+    <SectionPanel title={t(title)} description={typeof description === 'string' ? t(description) : description} id={id}>
       <div style={{ display: 'grid', gap: 'var(--mantine-spacing-md)', gridTemplateColumns: 'minmax(0, 1fr)' }}>{children}</div>
     </SectionPanel>
   );
@@ -28,10 +48,11 @@ export interface Metric {
 }
 
 export function Metrics({ items }: { items: Metric[] }) {
+  const { t } = useAnalyticsText();
   return (
     <div data-analytics-metrics style={{ display: 'grid', gap: 'var(--mantine-spacing-sm)', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 10rem), 1fr))' }}>
       {items.map((item) => (
-        <MetricCard key={item.label} label={item.label} value={item.value} description={item.description} />
+        <MetricCard key={item.label} label={t(item.label)} value={item.value} description={typeof item.description === 'string' ? t(item.description) : item.description} />
       ))}
     </div>
   );
@@ -52,10 +73,11 @@ export interface BarRow {
  * the bar is one colour (the rows are one measure), and the numbers are always written.
  */
 export function Bars({ rows, total, label, empty = 'Nothing yet.' }: { rows: BarRow[]; total?: number; label: string; empty?: string }) {
+  const { t, formatCount, formatShare } = useAnalyticsText();
   const max = Math.max(1, ...rows.map((row) => row.count));
-  if (rows.length === 0 || rows.every((row) => row.count === 0 && total === undefined)) return <Note>{empty}</Note>;
+  if (rows.length === 0 || rows.every((row) => row.count === 0 && total === undefined)) return <Note>{t(empty)}</Note>;
   return (
-    <div role="list" aria-label={label} style={{ display: 'grid', gap: '0.5rem' }}>
+    <div role="list" aria-label={t(label)} style={{ display: 'grid', gap: '0.5rem' }}>
       {rows.map((row) => (
         <div key={row.id} role="listitem" style={{ alignItems: 'center', display: 'grid', gap: '0.25rem 0.75rem', gridTemplateColumns: 'minmax(7rem, 1fr) minmax(0, 2fr) auto' }}>
           <span style={{ fontSize: 'var(--mantine-font-size-sm)', overflowWrap: 'anywhere' }}>{row.label}</span>
@@ -88,13 +110,14 @@ export interface Column {
  * one click away. Scrolls sideways when there are many days, never the page.
  */
 export function Columns({ columns, ariaLabel, summary, tickEvery, unit, min = 10 }: { columns: Column[]; ariaLabel: string; summary: string; tickEvery: number; unit: string; min?: number }) {
+  const { t, formatCount } = useAnalyticsText();
   const max = Math.max(1, ...columns.map((column) => column.value));
   const top = columns.reduce((best, column, index) => (column.value > (columns[best]?.value ?? -1) ? index : best), 0);
-  if (columns.length === 0 || columns.every((column) => column.value === 0)) return <Note>No photos in this period.</Note>;
+  if (columns.length === 0 || columns.every((column) => column.value === 0)) return <Note>{t('No photos in this period.')}</Note>;
   return (
     <div style={{ display: 'grid', gap: 'var(--mantine-spacing-xs)' }}>
       <div style={{ overflowX: 'auto' }}>
-        <div role="img" aria-label={`${ariaLabel}. ${summary}`} data-columns style={{ alignItems: 'end', display: 'flex', gap: 3, height: 150, minWidth: columns.length * (min + 3) }}>
+        <div role="img" aria-label={`${t(ariaLabel)}. ${t(summary)}`} data-columns style={{ alignItems: 'end', display: 'flex', gap: 3, height: 150, minWidth: columns.length * (min + 3) }}>
           {columns.map((column, index) => (
             <div key={column.key} title={column.title} style={{ alignItems: 'center', display: 'flex', flex: `1 1 ${min}px`, flexDirection: 'column', height: '100%', justifyContent: 'flex-end', maxWidth: 64, minWidth: min }}>
               {index === top ? <span style={{ fontSize: 'var(--mantine-font-size-xs)', fontWeight: 600 }}>{formatCount(column.value)}</span> : null}
@@ -111,7 +134,7 @@ export function Columns({ columns, ariaLabel, summary, tickEvery, unit, min = 10
         </div>
       </div>
       <details>
-        <summary style={{ cursor: 'pointer', fontSize: 'var(--mantine-font-size-sm)' }}>Show the numbers as a table</summary>
+        <summary style={{ cursor: 'pointer', fontSize: 'var(--mantine-font-size-sm)' }}>{t('Show the numbers as a table')}</summary>
         <div style={{ marginTop: 'var(--mantine-spacing-xs)' }}>
           <Table caption={ariaLabel} rows={columns} getKey={(column) => column.key} columns={[{ key: 'label', header: 'Time', render: (column) => column.full, rowHeader: true }, { key: 'value', header: unit, render: (column) => formatCount(column.value), numeric: true }]} />
         </div>
@@ -130,15 +153,16 @@ export interface TableColumn<T> {
 
 /** The design system's analytics table: right-aligned numbers, a caption, an empty message. */
 export function Table<T>({ rows, columns, getKey, caption, empty = 'Nothing yet.' }: { rows: T[]; columns: TableColumn<T>[]; getKey: (row: T) => string; caption: string; empty?: string }) {
+  const { t } = useAnalyticsText();
   // A table wider than the screen scrolls inside its own box, never the page.
   return (
     <div style={{ maxWidth: '100%', minWidth: 0, overflowX: 'auto' }}>
       <AdminAnalyticsTable<T & Record<string, unknown>>
         rows={rows as Array<T & Record<string, unknown>>}
         getRowKey={(row) => getKey(row as T)}
-        caption={caption}
-        empty={empty}
-        columns={columns.map((column) => ({ key: column.key, header: column.header, accessor: (row) => column.render(row as T), numeric: column.numeric, rowHeader: column.rowHeader }))}
+        caption={t(caption)}
+        empty={t(empty)}
+        columns={columns.map((column) => ({ key: column.key, header: t(column.header), accessor: (row) => column.render(row as T), numeric: column.numeric, rowHeader: column.rowHeader }))}
       />
     </div>
   );
