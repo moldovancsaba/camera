@@ -369,6 +369,7 @@ Primary path:
 
 1. capture page collects image and optional onboarding data
 2. the guest adjusts the crop; pressing Continue composites the selected frame and calls `POST /api/submissions`
+   The server reads the event first (`lib/submissions/event-context.ts`): an unknown event is refused (404), a switched-off event takes no new photo (409), and the event and partner names stored with the photo come from it, never from the page
 3. the established `lib/imgbb/upload.ts` pipeline stores the raster (Blob primary, imgbb best-effort mirror)
 4. the server inserts the Mongo submission document; an unauthenticated capture is marked `userName: 'NO USER'` and `metadata.identityStatus: 'NO USER'`
 5. only after the submission response succeeds does the guest journey continue to its next configured page; same-tab SSO carries the stable page ID, phase, and exact submission ID with the return target, resolves the page in the current order, links the record to the account, appends any login-page consent remembered before the redirect, and reloads its saved image through the owner-checked submission API before the flow can reach Preview

@@ -104,3 +104,14 @@ Each type has `enabled` (a switch), `subject` and `body` (the event's own, in th
   - **Text, legal part, look.** The same as every other e-mail of the event: the editable subject and message of the type (the event's own or the default in its language), the legal part of the event, the sender and terms link, the event's look and footer picture (`lib/email/typed-email.ts` prepares it once per event). The default text is `email.followUpSubject` and `email.followUpBody` (the Dictionary, editable at every level).
   - **By hand.** **Settings > Emails > Follow-up e-mails** (global admins; `POST /api/admin/follow-up-emails`): **Count what would be sent (dry run)** reads and counts and writes and sends nothing (it is also what a request that does not say otherwise does); **Send now** is offered after a count and asks a second time with the number. The card also says whether `CRON_SECRET` is set, so whether the daily job can run by itself.
   - **The cron** is in `vercel.json` (daily 07:00 UTC) like the other two. **It does nothing until `CRON_SECRET` is set on the Vercel project** (issue 529): without it the route answers 403. Everything defaults to off, so nothing is sent for any event until somebody switches the e-mail on.
+
+## E-mails camera sends for messmass (`lib/email/relay-templates.ts`)
+
+`POST /api/internal/email/send` with `{ template, to, data }` and messmass's key. Camera writes the subject and the text; the caller gives only the data.
+
+| Template | Data | Goes to |
+|---|---|---|
+| `messmass.email_selftest` | `environment` | the addresses in `CAMERA_EMAIL_RELAY_SELFTEST_TO`; any address while that is not set |
+| `messmass.password_regenerated` | `password` | the address given |
+
+Anything else in `data` is refused. The log holds no address, subject or data.

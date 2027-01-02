@@ -77,6 +77,7 @@ import { useJourneyRecorder } from '@/lib/journey/useJourneyRecorder';
 import { upload as uploadBlobFromClient } from '@vercel/blob/client';
 import { ORIGINAL_UPLOAD_ENDPOINT, TEMPORARY_CAPTURE_DELETE_ENDPOINT } from '@/lib/submissions/original-image';
 import type { ReframeRecord } from '@/lib/camera/reframe';
+import type { GuestFieldsOnly } from '@/lib/events/guest-payload';
 import {
   CAMERA_DEFAULT_BRAND_BORDER_COLOR,
   CAMERA_DEFAULT_BRAND_COLOR,
@@ -98,7 +99,9 @@ interface Frame {
 }
 
 /** Every field the page reads from the event is in GUEST_EVENT_FIELDS (lib/events/guest-payload.ts): a new one must be added there too. */
-interface EventData {
+type EventData = GuestFieldsOnly<EventFields>;
+
+interface EventFields {
   eventId: string;
   name: string;
   partnerId: string | null;

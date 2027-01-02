@@ -15,6 +15,9 @@ const GUEST_FRAME_FIELDS = ['frameId', 'isActive', 'frameDetails'] as const;
 
 type GuestEventField = (typeof GUEST_EVENT_FIELDS)[number];
 
+/** The capture page's own type of the event, which does not compile with a field that is not on the list (it would always be empty there). */
+export type GuestFieldsOnly<T extends { [K in keyof T]: K extends GuestEventField ? unknown : never }> = T;
+
 function pick<K extends string>(source: Record<string, unknown>, keys: readonly K[]): Partial<Record<K, unknown>> {
   return Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]])) as Partial<Record<K, unknown>>;
 }
