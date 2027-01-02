@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { AdminSelect, AdminTextInput } from '@sovereignsquad/gds-admin/client';
-import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminOperationText } from '@/lib/i18n/admin-operations';
 

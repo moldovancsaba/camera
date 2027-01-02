@@ -76,11 +76,11 @@ const CONCURRENT = 6;
 
 /**
  * One bounded batch of the check: the addresses in use that were not checked in the last `maxAgeDays` days (never-checked first), asked of their own host and recorded. Repeat until `remaining` is 0
- * (the admin card does, and the daily cron until its time is used). An answer that cannot be told leaves the earlier answer as it was.
+ * (the admin card does, and the daily cron until its time is used: no address is asked after the `deadline`, and the next run goes on with the rest). An answer that cannot be told leaves the earlier answer as it was.
  */
 export async function scanPictures(
   db: Db,
-  options: { limit?: number; maxAgeDays?: number; now?: Date } = {},
+  options: { limit?: number; maxAgeDays?: number; now?: Date; deadline?: number } = {},
   check: (url: string) => Promise<PictureCheck> = checkPicture
 ): Promise<PictureScan> {
   const now = options.now ?? new Date();
@@ -91,11 +91,12 @@ export async function scanPictures(
   const last = new Map(rows.map((row) => [row._id, row]));
   const due = [...used.keys()].filter((address) => (last.get(address)?.checkedAt ?? '') < cutoff).sort((a, b) => (last.get(a)?.checkedAt ?? '').localeCompare(last.get(b)?.checkedAt ?? ''));
   const batch = due.slice(0, limit);
-  const result: PictureScan = { processed: batch.length, broken: 0, cleared: 0, unknown: 0, remaining: due.length - batch.length };
+  const result: PictureScan = { processed: 0, broken: 0, cleared: 0, unknown: 0, remaining: due.length };
   const health = db.collection<PictureHealth>(COLLECTIONS.PICTURE_HEALTH);
-  for (let i = 0; i < batch.length; i += CONCURRENT) {
+  for (let i = 0; i < batch.length && Date.now() < (options.deadline ?? Infinity); i += CONCURRENT) {
+    const group = batch.slice(i, i + CONCURRENT);
     await Promise.all(
-      batch.slice(i, i + CONCURRENT).map(async (address) => {
+      group.map(async (address) => {
         const answer = await check(address);
         const earlier = last.get(address);
         const where = used.get(address) ?? [];
@@ -112,6 +113,8 @@ export async function scanPictures(
         else if (earlier?.broken) result.cleared += 1;
       })
     );
+    result.processed += group.length;
+    result.remaining -= group.length;
   }
   clearBrokenCache();
   return result;

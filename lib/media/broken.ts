@@ -89,6 +89,8 @@ export interface ScanBatch {
 export const SCAN_BATCH_DEFAULT = 40;
 export const SCAN_BATCH_MAX = 80;
 const CONCURRENT = 4;
+/** A photo whose host gave no clear answer is left out of the daily check this long, so a slow host does not keep the run on the same photos and the later ones get their turn. */
+const RETRY_UNCLEAR_MS = 3 * 86_400_000;
 
 /** Photos with a picture that have not been checked in the last `maxAgeDays` days (or never); `after` continues the walk past an id. */
 export function scanFilter(maxAgeDays: number, now: Date, after?: ObjectId): Document {
@@ -104,23 +106,34 @@ export function scanFilter(maxAgeDays: number, now: Date, after?: ObjectId): Doc
   };
 }
 
-/** One bounded batch of the scan, by id, so a picture that cannot be told is passed once and the walk always ends. */
+/**
+ * One bounded batch of the scan, by id, so a picture that cannot be told is passed once and the walk always ends. With a `deadline` (the daily check) no photo is asked after it: what was checked is
+ * recorded photo by photo, so the next run goes on with the rest.
+ */
 export async function scanBatch(
   db: Db,
-  options: { limit?: number; after?: ObjectId; maxAgeDays?: number; now?: Date },
+  options: { limit?: number; after?: ObjectId; maxAgeDays?: number; now?: Date; deadline?: number },
   check?: (url: string) => Promise<PictureCheck>
 ): Promise<ScanBatch> {
   const now = options.now ?? new Date();
   const maxAgeDays = options.maxAgeDays ?? 7;
   const limit = Math.min(SCAN_BATCH_MAX, Math.max(1, Math.floor(options.limit ?? SCAN_BATCH_DEFAULT)));
-  const rows = await db.collection(COLLECTIONS.SUBMISSIONS).find(scanFilter(maxAgeDays, now, options.after)).project({ imageUrl: 1, finalImageUrl: 1, mediaHealth: 1 }).sort({ _id: 1 }).limit(limit).toArray();
+  const filter = scanFilter(maxAgeDays, now, options.after);
+  if (options.deadline) filter.$and.push({ $or: [{ pictureCheckUnclearAt: { $exists: false } }, { pictureCheckUnclearAt: { $lt: new Date(now.getTime() - RETRY_UNCLEAR_MS).toISOString() } }] });
+  const rows = await db.collection(COLLECTIONS.SUBMISSIONS).find(filter).project({ imageUrl: 1, finalImageUrl: 1, mediaHealth: 1 }).sort({ _id: 1 }).limit(limit).toArray();
   const counts: ScanBatch['counts'] = {};
-  for (let i = 0; i < rows.length; i += CONCURRENT) {
-    const outcomes = await Promise.all(rows.slice(i, i + CONCURRENT).map((row) => verifySubmission(db, row, now.toISOString(), check)));
+  let processed = 0;
+  while (processed < rows.length && Date.now() < (options.deadline ?? Infinity)) {
+    const group = rows.slice(processed, processed + CONCURRENT);
+    const outcomes = await Promise.all(group.map((row) => verifySubmission(db, row, now.toISOString(), check)));
     for (const outcome of outcomes) counts[outcome] = (counts[outcome] ?? 0) + 1;
+    const unclear = group.filter((_, index) => outcomes[index] === 'unknown').map((row) => row._id);
+    if (options.deadline && unclear.length > 0) await db.collection(COLLECTIONS.SUBMISSIONS).updateMany({ _id: { $in: unclear }, ...PRIVACY_ERASURE_ACTIVE_FILTER }, { $set: { pictureCheckUnclearAt: now.toISOString() } });
+    processed += group.length;
   }
   const remaining = await db.collection(COLLECTIONS.SUBMISSIONS).countDocuments(scanFilter(maxAgeDays, now));
-  return { processed: rows.length, counts, next: rows.length === limit ? String(rows[rows.length - 1]._id) : null, remaining };
+  const last = processed > 0 ? String(rows[processed - 1]._id) : options.after ? String(options.after) : null;
+  return { processed, counts, next: processed < rows.length || rows.length === limit ? last : null, remaining };
 }
 
 /** Photos of an event that are marked broken right now (the gallery says how many it hides). */

@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminPageText } from '@/lib/i18n/admin-pages';
 import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
-import { InlineAlert, LabelTag, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { LabelTag, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 
 type PartnerAppKey = 'events';
 type PartnerAccessRole = 'viewer' | 'manager' | 'admin';

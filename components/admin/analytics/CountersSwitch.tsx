@@ -9,9 +9,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
-import { formatDateTime } from '@/lib/analytics/format';
+import { useAnalyticsText } from './ui';
 
 interface CountersSwitchProps {
   enabled: boolean;
@@ -22,6 +22,7 @@ interface CountersSwitchProps {
 
 export default function CountersSwitch({ enabled, updatedAt, updatedBy, timeZone }: CountersSwitchProps) {
   const router = useRouter();
+  const { t, formatDateTime } = useAnalyticsText();
   const [confirmOn, setConfirmOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +51,12 @@ export default function CountersSwitch({ enabled, updatedAt, updatedBy, timeZone
     <section data-counters-switch={enabled ? 'on' : 'off'} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '0.75rem', padding: '1rem' }}>
       <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between' }}>
         <div style={{ display: 'grid', gap: '0.25rem', minWidth: 0 }}>
-          <strong style={{ fontSize: '0.875rem' }}>Sending to messmass is {enabled ? 'on' : 'off'} for every event that is linked to messmass</strong>
+          <strong style={{ fontSize: '0.875rem' }}>{t(enabled ? 'Sending to messmass is on for every event that is linked to messmass' : 'Sending to messmass is off for every event that is linked to messmass')}</strong>
           <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-            {enabled
+            {t(enabled
               ? 'After a vetting decision and after the people of a photo are saved, camera sends the counters of that event to messmass. Switching it off stops that at once; what messmass already holds stays there.'
-              : 'Camera sends nothing to messmass and reads nothing for it. The numbers below are only a preview.'}
-            {updatedAt ? ` Last changed ${formatDateTime(updatedAt, timeZone)}${updatedBy ? ` by ${updatedBy}` : ''}.` : ' Never changed: it is off, as it is by default.'}
+              : 'Camera sends nothing to messmass and reads nothing for it. The numbers below are only a preview.')}{' '}
+            {updatedAt ? t(updatedBy ? 'Last changed {time} by {name}.' : 'Last changed {time}.', { time: formatDateTime(updatedAt, timeZone), name: updatedBy ?? '' }) : t('Never changed: it is off, as it is by default.')}
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>

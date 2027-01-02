@@ -33,6 +33,7 @@ function world(rows: Row[]) {
   const db = {
     collection: () => ({
       updateOne: async (filter: { _id: ObjectId }, update: { $set: Record<string, unknown> }) => (updates.push({ id: String(filter._id), set: update.$set }), { matchedCount: 1 }),
+      updateMany: async (filter: { _id: { $in: ObjectId[] } }, update: { $set: Record<string, unknown> }) => (filter._id.$in.forEach((one) => updates.push({ id: String(one), set: update.$set })), {}),
       findOne: async (filter: { _id: ObjectId }) => rows.find((r) => String(r._id) === String(filter._id)) ?? null,
       countDocuments: async () => rows.filter((r) => !(r.mediaHealth as { checkedAt?: string } | undefined)).length,
       find: (filter: { $and: Array<Record<string, unknown>> }) => {
@@ -45,6 +46,27 @@ function world(rows: Row[]) {
   } as unknown as Db;
   return { db, updates };
 }
+
+test('with a deadline no photo is asked after it, and the next run goes on where this one stopped; an unclear photo does not come first again', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(NOW) });
+  const rows = Array.from({ length: 10 }, (_, n) => row(n + 1));
+  const asked: string[] = [];
+  const slow = async (url: string): Promise<PictureCheck> => {
+    asked.push(url);
+    if (asked.length % 4 === 0) t.mock.timers.tick(10_000);
+    return asked.length === 1 ? 'unknown' : 'ok';
+  };
+  const w = world(rows);
+  const first = await scanBatch(w.db, { deadline: Date.now() + 15_000 }, slow);
+  assert.equal(first.processed, 8, 'the third group would start after the deadline');
+  assert.equal(first.next, String(id(8)));
+  assert.equal(w.updates.length, 8);
+  assert.deepEqual(w.updates.find((u) => u.set.pictureCheckUnclearAt), { id: String(id(1)), set: { pictureCheckUnclearAt: NOW } });
+  const second = await scanBatch(w.db, { after: id(8), deadline: Date.now() + 15_000 }, slow);
+  assert.deepEqual([second.processed, second.next], [2, null]);
+  assert.equal(new Set(asked).size, 10, 'every photo was asked once');
+});
+
 const id = (n: number) => new ObjectId(n.toString(16).padStart(24, '0'));
 const row = (n: number, extra: Record<string, unknown> = {}): Row => ({ _id: id(n), imageUrl: `https://i.ibb.co/x/${n}.png`, ...extra });
 const by = (map: Record<string, PictureCheck>) => async (url: string): Promise<PictureCheck> => map[url] ?? 'ok';

@@ -1,4 +1,5 @@
 import { showGdsNotification } from '@sovereignsquad/gds-theme/client';
+import { adminMessageText } from '@/lib/i18n/admin-errors';
 
 /**
  * Visible notices for the admin screens (issue 229). `useGdsToasts()` from `@sovereignsquad/gds-core/client` only writes into the
@@ -9,7 +10,7 @@ import { showGdsNotification } from '@sovereignsquad/gds-theme/client';
  *
  * The behaviour is the one the GDS toasts promised: a success closes by itself after about 4 s, an error stays until the user dismisses it
  * (a failed save must not vanish before it is read). Wording and meaning stay with the call site: `{ title, message }` as before, or a plain
- * string for a notice without a heading.
+ * string for a notice without a heading. Texts we know are shown in the language of the page, which `UiLanguageProvider` keeps on `<html lang>`; an unknown one stays as it is.
  */
 export interface AdminNotice {
   title?: string;
@@ -21,9 +22,10 @@ export const ADMIN_SUCCESS_AUTO_CLOSE_MS = 4_000;
 
 function show(tone: 'success' | 'error', notice: string | AdminNotice): void {
   const { title, message } = typeof notice === 'string' ? { title: undefined, message: notice } : notice;
+  const language = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
   showGdsNotification({
-    ...(title ? { title } : {}),
-    message,
+    ...(title ? { title: adminMessageText(title, language) } : {}),
+    message: adminMessageText(message, language),
     tone,
     // An explicit value in both cases: the host's own default would also close an error.
     autoClose: tone === 'error' ? false : ADMIN_SUCCESS_AUTO_CLOSE_MS,

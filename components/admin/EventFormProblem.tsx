@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { fieldOfEventProblem, type EventFormField } from '@/lib/events/form-problem';
 
 /** What is wrong with an event form. A new object for every attempt, so the same problem twice brings the person to the field twice. */

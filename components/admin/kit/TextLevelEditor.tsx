@@ -8,7 +8,8 @@
  */
 
 import { useMemo, useState } from 'react';
-import { GdsInline, GdsStack, InlineAlert, LabelTag, MetadataText, SectionPanel } from '@sovereignsquad/gds-core/client';
+import { GdsInline, GdsStack, LabelTag, MetadataText, SectionPanel } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { AdminSelect, AdminTextInput } from '@sovereignsquad/gds-admin/client';
 import { useLeaveQuestion } from '@/components/admin/useLeaveQuestion';
 import SemanticButton from '@/components/gds/CameraSemanticButton';

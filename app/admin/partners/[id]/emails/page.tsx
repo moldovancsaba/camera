@@ -8,7 +8,8 @@
 import { use } from 'react';
 import Link from 'next/link';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
-import { GdsStack, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsStack, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import LegalPartEditor, { useLegalLevel } from '@/components/admin/kit/LegalPartEditor';
 import PartnerFollowUpDefault from '@/components/admin/kit/PartnerFollowUpDefault';

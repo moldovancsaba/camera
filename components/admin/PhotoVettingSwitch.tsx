@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 
 interface PhotoVettingSwitchProps {

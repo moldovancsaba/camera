@@ -4,7 +4,7 @@ import React, { useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Anchor, Breadcrumbs, Button, Checkbox, ColorField, Field, Group, NumberInput, Radio, Select, SimpleGrid, Stack, Text, TextInput } from '@/components/gds/PublicPrimitives';
 import { useRouter } from 'next/navigation';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { FormSection } from '@sovereignsquad/gds-admin/client';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import ScreenDesignFields, { designFromDraft, draftFromDesign, type ScreenDesignDraft } from '@/components/admin/ScreenDesignFields';

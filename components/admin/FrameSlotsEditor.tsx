@@ -10,7 +10,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import { Button, TextInput } from '@/components/gds/PublicPrimitives';
-import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import ImagePicker from '@/components/admin/library/ImagePicker';
 import { FRAME_PREVIEW_BACKDROP } from '@/lib/gds/tokens/colors';
 import type { PickerLevel } from '@/lib/library/picker';

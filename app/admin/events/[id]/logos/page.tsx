@@ -9,7 +9,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { GdsGrid, GdsStack, InlineAlert, SectionPanel, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { GdsGrid, GdsStack, SectionPanel, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';

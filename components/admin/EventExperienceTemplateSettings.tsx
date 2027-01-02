@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
-import { GdsInline, GdsStack, InlineAlert, MetadataText, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsInline, GdsStack, MetadataText, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Anchor } from '@/components/gds/PublicPrimitives';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import ExperienceJourneyList, { type ExperienceJourneyListRow } from '@/components/admin/ExperienceJourneyList';

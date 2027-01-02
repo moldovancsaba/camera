@@ -13,7 +13,8 @@ import type { MessageValues } from '@/lib/i18n';
 import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 import { useRef, useState } from 'react';
 import { Button, Checkbox, Paper, Stack, Text } from '@/components/gds/PublicPrimitives';
-import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { FormSection } from '@sovereignsquad/gds-admin/client';
 import type { BackfillReport, BatchResult } from '@/lib/frame/backfill';
 

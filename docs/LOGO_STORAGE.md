@@ -12,8 +12,8 @@ then show a broken logo.
   account has no DNS zone, so there is no custom domain). The key is the SHA-256 of the file, so a file is stored once, a link never changes
   its content, and the objects are served with `Cache-Control: public, max-age=31536000, immutable`. The bucket answers `GET` and `HEAD` from
   any origin (CORS).
-- **Who writes:** messmass, the master of the partners (`lib/logoStorage.ts`, the partner badge upload); credentials are the project-prefixed
-  `MESSMASS_R2_*` variables. Camera only reads: it needs no credentials, only to accept the host.
+- **Who writes:** messmass, the master of the partners (`lib/logoStorage.ts`, the partner badge upload); its settings are the `MESSMASS_R2_*`
+  variables and the token `CLOUDFLARE_R2_API_TOKEN`. Camera only reads: it needs no credentials, only to accept the host.
 - **Who accepts the host in camera:** `LOGO_STORAGE_HOST` in `lib/imgbb/url.ts` is the single name of the address; the theme
   (`lib/theme/event-theme.ts`, `allowedImage`), the frame logo fetch (`lib/frame/logo.ts`, `isAllowedLogoUrl`), `next.config.ts`
   (`images.remotePatterns`, limited to `/logos/**`, and the CSP `img-src`) use it. Only this exact host is accepted, not `*.r2.dev`.
@@ -32,7 +32,8 @@ must also rewrite those three fields of the imported logos, as it rewrote the lo
   browser asks once. If the traffic ever makes that a problem, put the bucket behind a custom domain (needs a DNS zone in the Cloudflare
   account) and change `LOGO_STORAGE_HOST` and the base URL; the move script is keyed by file hash, so the stored links can be rewritten.
 - The token used so far can read and write every bucket of the account. Replace it with an R2 token limited to "Object Read & Write" on
-  `messmass-logos` (Cloudflare dashboard, R2, Manage API tokens) and put that value in `MESSMASS_R2_API_TOKEN`.
+  `messmass-logos` and `messmass-photo-uploads`, which messmass writes with the same token (Cloudflare dashboard, R2, Manage API tokens), and put that value in
+  `CLOUDFLARE_R2_API_TOKEN` of messmass.
 - Logos only: report images and fan selfies of messmass events, the try-on garments and the frame images are not moved (they are on imgbb or
   Blob as before).
 

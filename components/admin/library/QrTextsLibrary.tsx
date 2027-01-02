@@ -8,7 +8,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { InlineAlert, LabelTag, StateBlock } from '@sovereignsquad/gds-core/client';
+import { LabelTag, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { Button, Select, TextInput } from '@/components/gds/PublicPrimitives';

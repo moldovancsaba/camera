@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { EmptyState } from '@sovereignsquad/gds-core/client';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 export interface SlideshowLayoutListItem {
   _id: string;
@@ -26,10 +27,11 @@ export default function SlideshowLayoutManager({
   initialLayouts,
 }: Props) {
   const [layouts, setLayouts] = useState(initialLayouts);
+  const { language, t } = useAdminText();
   const [creating, setCreating] = useState(false);
 
   const handleCreate = async () => {
-    const name = prompt('Layout name (e.g. Main videowall):');
+    const name = prompt(t('Layout name (e.g. Main videowall):'));
     if (!name?.trim()) return;
     setCreating(true);
     try {
@@ -40,7 +42,7 @@ export default function SlideshowLayoutManager({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || 'Failed to create layout');
+        alert(t(err.error || 'Failed to create layout'));
         return;
       }
       const data = await res.json();
@@ -55,14 +57,14 @@ export default function SlideshowLayoutManager({
         ...layouts,
       ]);
     } catch {
-      alert('Failed to create layout');
+      alert(t('Failed to create layout'));
     } finally {
       setCreating(false);
     }
   };
 
   const handleDelete = async (mongoId: string) => {
-    if (!confirm('Delete this slideshow layout?')) return;
+    if (!confirm(t('Delete this slideshow layout?'))) return;
     try {
       const res = await fetch(`/api/slideshow-layouts?id=${mongoId}`, {
         method: 'DELETE',
@@ -70,17 +72,17 @@ export default function SlideshowLayoutManager({
       if (res.ok) {
         setLayouts(layouts.filter((l) => l._id !== mongoId));
       } else {
-        alert('Failed to delete');
+        alert(t('Failed to delete'));
       }
     } catch {
-      alert('Failed to delete');
+      alert(t('Failed to delete'));
     }
   };
 
   const copyUrl = (layoutId: string) => {
     const url = `${canonicalPublicOrigin(window.location.origin, 'camera.messmass.com')}/slideshow-layout/${layoutId}`;
     navigator.clipboard.writeText(url);
-    alert('Layout URL copied to clipboard');
+    alert(t('Layout URL copied to clipboard'));
   };
 
   return (
@@ -88,9 +90,9 @@ export default function SlideshowLayoutManager({
       <div style={{ display: 'grid', gap: '1.5rem' }}>
         <div style={{ alignItems: 'flex-start', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between' }}>
           <div>
-            <h2 style={{ margin: 0 }}>Event Slideshow Layouts</h2>
+            <h2 style={{ margin: 0 }}>{t('Event Slideshow Layouts')}</h2>
             <p style={{ color: 'var(--mantine-color-dimmed)', margin: '0.25rem 0 0' }}>
-              Combine multiple slideshows on one screen.
+              {t('Combine multiple slideshows on one screen.')}
             </p>
           </div>
           <SemanticButton
@@ -105,8 +107,8 @@ export default function SlideshowLayoutManager({
 
       {layouts.length === 0 ? (
           <EmptyState
-            title="No layouts yet"
-            description="Create a layout to assign slideshows to regions on a shared display."
+            title={t('No layouts yet')}
+            description={t('Create a layout to assign slideshows to regions on a shared display.')}
           />
       ) : (
           <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))' }}>
@@ -129,13 +131,13 @@ export default function SlideshowLayoutManager({
                     onClick={() => handleDelete(layout._id)}
                       variant="danger"
                       size="xs"
-                    title="Delete"
+                    title={t('Delete')}
                   >
                     Delete
                     </SemanticButton>
                   </div>
                   <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-                    Created {formatAdminDate(layout.createdAt)}
+                    {t('Created {date}', { date: formatAdminDate(layout.createdAt, language) })}
                   </p>
                   <Link href={`/admin/events/${eventMongoId}/layouts/${layout._id}`} style={{ textDecoration: 'none' }}>
                     <SemanticButton action="slideshow-layouts:edit" fullWidth>Edit layout</SemanticButton>

@@ -8,10 +8,11 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import SampleSelfiePanel from '@/components/admin/SampleSelfiePanel';
 import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 interface PhotoView {
   id: string;
@@ -45,6 +46,7 @@ const CHOSEN = { ...OPTION, border: '2px solid var(--mantine-color-blue-filled)'
 
 export default function WelcomeScreenCard({ eventId, initial }: { eventId: string; initial?: { url: string; generatedAt: string } | null }) {
   const base = `/api/admin/events/${eventId}/welcome-window`;
+  const { language, t } = useAdminText();
   const [state, setState] = useState<State | null>(initial ? { source: 'selfie', photo: null, pick: null, welcomeScreen: initial, compositionChoices: [], composition: null } : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,14 +98,14 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
       <div style={{ alignItems: 'flex-start', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
         {screen ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={screen.url} alt="The welcome page screen drawn from the default slideshow" width={288} height={162} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.5rem', height: 'auto', maxWidth: '100%' }} />
+          <img src={screen.url} alt={t('The welcome page screen drawn from the default slideshow')} width={288} height={162} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.5rem', height: 'auto', maxWidth: '100%' }} />
         ) : null}
         <div style={{ flex: '1 1 16rem' }}>
-          <strong>Welcome page screen</strong>
+          <strong>{t('Welcome page screen')}</strong>
           <p style={{ color: 'var(--mantine-color-dimmed)', margin: '0.25rem 0 0.75rem' }}>
             {screen
-              ? `Drawn from the default slideshow on ${formatAdminDate(screen.generatedAt)}. It is drawn again every time the default slideshow is saved or you change what shows in the photo window.`
-              : 'The picture of the giant screen the welcome page shows, drawn from the default slideshow. Not drawn yet; it is drawn when you save the default slideshow or press Draw it.'}
+              ? t('Drawn from the default slideshow on {date}. It is drawn again every time the default slideshow is saved or you change what shows in the photo window.', { date: formatAdminDate(screen.generatedAt, language) })
+              : t('The picture of the giant screen the welcome page shows, drawn from the default slideshow. Not drawn yet; it is drawn when you save the default slideshow or press Draw it.')}
           </p>
           <SemanticButton action="slideshows:draw-welcome-screen" variant="secondary" size="xs" loading={busy} disabled={busy} onClick={() => void act({})}>
             {screen ? 'Draw it again' : 'Draw the welcome page screen'}
@@ -115,13 +117,13 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
 
       {compositionChoices.length > 0 ? (
         <div style={{ display: 'grid', gap: '0.75rem' }}>
-          <strong>Frame and message in the composition</strong>
+          <strong>{t('Frame and message in the composition')}</strong>
           <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>
-            Choose the frame and message shown on the welcome page screen. Message choices update to match the selected frame.
+            {t('Choose the frame and message shown on the welcome page screen. Message choices update to match the selected frame.')}
           </span>
           <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))' }}>
             <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Frame
+              {t('Frame')}
               <select
                 value={selectedFrameId ?? '__generated__'}
                 disabled={busy}
@@ -134,11 +136,11 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
                   void act({ composition: { frameId, messageIndex } });
                 }}
               >
-                {compositionFrames.map((frame) => <option key={frame.id ?? '__generated__'} value={frame.id ?? '__generated__'}>{frame.name}</option>)}
+                {compositionFrames.map((frame) => <option key={frame.id ?? '__generated__'} value={frame.id ?? '__generated__'}>{t(frame.name)}</option>)}
               </select>
             </label>
             <label style={{ display: 'grid', gap: '0.35rem', fontWeight: 700 }}>
-              Message
+              {t('Message')}
               <select
                 value={selectedMessageIndex === null ? '__none__' : String(selectedMessageIndex)}
                 disabled={busy || compositionMessages.length < 2}
@@ -147,7 +149,7 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
                   void act({ composition: { frameId: selectedFrameId, messageIndex } });
                 }}
               >
-                {compositionMessages.map((message) => <option key={message.index ?? '__none__'} value={message.index === null ? '__none__' : String(message.index)}>{message.message || 'No message'}</option>)}
+                {compositionMessages.map((message) => <option key={message.index ?? '__none__'} value={message.index === null ? '__none__' : String(message.index)}>{message.message || t('No message')}</option>)}
               </select>
             </label>
           </div>
@@ -155,15 +157,15 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
       ) : null}
 
       <div style={{ display: 'grid', gap: '0.5rem' }}>
-        <strong>What shows in the photo window</strong>
+        <strong>{t('What shows in the photo window')}</strong>
         <div style={source === 'selfie' ? CHOSEN : OPTION}>
           <label style={{ alignItems: 'center', display: 'flex', gap: '0.5rem', fontWeight: 700 }}>
             <input type="radio" name="welcome-window" checked={source === 'selfie'} disabled={busy} onChange={() => void act({ source: 'selfie' })} />
-            Sample selfie
+            {t('Sample selfie')}
           </label>
           <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>
-            One of the event’s sample selfies, with the event’s frame over it. It is picked once and kept, so the picture does not change by itself.
-            {state?.pick ? ` Picked now: ${state.pick.name}.` : source === 'selfie' ? ' None is picked yet: there is no sample selfie to use, so the stand-in is drawn.' : ''}
+            {t('One of the event’s sample selfies, with the event’s frame over it. It is picked once and kept, so the picture does not change by itself.')}
+            {state?.pick ? ` ${t('Picked now: {name}.', { name: state.pick.name })}` : source === 'selfie' ? ` ${t('None is picked yet: there is no sample selfie to use, so the stand-in is drawn.')}` : ''}
           </span>
           {source === 'selfie' ? (
             <div>
@@ -176,17 +178,17 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
         <div style={source === 'photo' ? CHOSEN : OPTION}>
           <label style={{ alignItems: 'center', display: 'flex', gap: '0.5rem', fontWeight: 700 }}>
             <input type="radio" name="welcome-window" checked={source === 'photo'} disabled={busy} onChange={() => void openPhotos()} />
-            A photo of this event
+            {t('A photo of this event')}
           </label>
           <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>
-            A photo from the gallery: your own uploads first (drawn with the event’s frame), then approved photos (drawn as they are, with no second frame).
-            {source === 'photo' && state?.photo && !state.photo.usable ? ' The chosen photo can no longer be shown (not approved, hidden or removed), so a sample selfie is used instead.' : ''}
+            {t('A photo from the gallery: your own uploads first (drawn with the event’s frame), then approved photos (drawn as they are, with no second frame).')}
+            {source === 'photo' && state?.photo && !state.photo.usable ? ` ${t('The chosen photo can no longer be shown (not approved, hidden or removed), so a sample selfie is used instead.')}` : ''}
           </span>
           {source === 'photo' && state?.photo?.usable ? (
             <div style={{ alignItems: 'center', display: 'flex', gap: '0.75rem' }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={state.photo.imageUrl} alt="The chosen photo" width={96} height={96} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.5rem', height: 'auto', maxWidth: '100%' }} />
-              <span style={{ fontSize: '0.8125rem' }}>{state.photo.kind === 'clean' ? 'Your upload (clean)' : 'An approved photo'}</span>
+              <img src={state.photo.imageUrl} alt={t('The chosen photo')} width={96} height={96} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.5rem', height: 'auto', maxWidth: '100%' }} />
+              <span style={{ fontSize: '0.8125rem' }}>{t(state.photo.kind === 'clean' ? 'Your upload (clean)' : 'An approved photo')}</span>
             </div>
           ) : null}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -196,9 +198,9 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
           </div>
           {choosing ? (
             photos === null ? (
-              <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>Loading the photos...</span>
+              <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>{t('Loading the photos...')}</span>
             ) : photos.length === 0 ? (
-              <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>This event has no photo that can be shown yet. Upload one in the gallery, or wait for an approved photo.</span>
+              <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>{t('This event has no photo that can be shown yet. Upload one in the gallery, or wait for an approved photo.')}</span>
             ) : (
               <div style={{ display: 'grid', gap: '0.5rem', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 110px), 1fr))' }}>
                 {photos.map((photo) => (
@@ -206,7 +208,7 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
                     key={photo.id}
                     type="button"
                     disabled={busy}
-                    aria-label={photo.kind === 'clean' ? 'Use this uploaded photo' : 'Use this approved photo'}
+                    aria-label={t(photo.kind === 'clean' ? 'Use this uploaded photo' : 'Use this approved photo')}
                     onClick={() => {
                       setChoosing(false);
                       void act({ source: 'photo', photoId: photo.id });
@@ -215,7 +217,7 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={photo.imageUrl} alt="" width={110} height={110} loading="lazy" style={{ borderRadius: '0.25rem', height: 'auto', maxWidth: '100%' }} />
-                    <span style={{ fontSize: '0.75rem' }}>{photo.kind === 'clean' ? 'Clean upload' : 'Approved'}</span>
+                    <span style={{ fontSize: '0.75rem' }}>{t(photo.kind === 'clean' ? 'Clean upload' : 'Approved')}</span>
                   </button>
                 ))}
               </div>
@@ -225,9 +227,9 @@ export default function WelcomeScreenCard({ eventId, initial }: { eventId: strin
         <div style={source === 'standin' ? CHOSEN : OPTION}>
           <label style={{ alignItems: 'center', display: 'flex', gap: '0.5rem', fontWeight: 700 }}>
             <input type="radio" name="welcome-window" checked={source === 'standin'} disabled={busy} onChange={() => void act({ source: 'standin' })} />
-            Keep the stand-in
+            {t('Keep the stand-in')}
           </label>
-          <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>The drawn head and shoulders in the event’s colours, as before. No sample selfie is used.</span>
+          <span style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' }}>{t('The drawn head and shoulders in the event’s colours, as before. No sample selfie is used.')}</span>
         </div>
       </div>
 

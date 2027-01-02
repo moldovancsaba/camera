@@ -11,7 +11,8 @@
  */
 
 import { useMemo, useState } from 'react';
-import { GdsInline, GdsSegmentedControl, GdsStack, InlineAlert, LabelTag, MetadataText, SectionPanel, VisuallyHidden } from '@sovereignsquad/gds-core/client';
+import { GdsInline, GdsSegmentedControl, GdsStack, LabelTag, MetadataText, SectionPanel, VisuallyHidden } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useLeaveQuestion } from '@/components/admin/useLeaveQuestion';

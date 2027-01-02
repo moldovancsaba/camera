@@ -266,7 +266,7 @@ export function counterRows(set: CounterSet): CounterRow[] {
   addFixed('reasons');
   const fixedNames = new Set(rows.map((row) => row.key));
   for (const key of Object.keys(set.totals).filter((name) => name.startsWith('camera_journey_') || name.startsWith('camera_upload_') || name.startsWith('camera_users_') || name.startsWith('camera_review_queue_') || name.startsWith('camera_source_')).sort()) {
-    if (!fixedNames.has(key)) rows.push({ key, label: set.labels[key] ?? key, kind: 'total', source: key.startsWith('camera_users_') || key.startsWith('camera_review_queue_') || key.startsWith('camera_source_') ? 'photos' : 'journey', definition: 'Event-level aggregate count; no guest identity or photo is sent.', value: set.totals[key] });
+    if (!fixedNames.has(key)) rows.push({ key, label: set.labels[key] ?? key, kind: 'total', source: key.startsWith('camera_users_') || key.startsWith('camera_review_queue_') || key.startsWith('camera_source_') ? 'photos' : 'journey', definition: 'Event-level aggregate count; no user identity or photo is sent.', value: set.totals[key] });
   }
   return rows;
 }

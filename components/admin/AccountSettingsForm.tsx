@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { AdminSelect, AdminTextInput, WorkspaceHeader } from '@sovereignsquad/gds-admin/client';
-import { GdsStack, InlineAlert, SectionPanel, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsStack, SectionPanel, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import CameraSemanticButton from '@/components/gds/CameraSemanticButton';
 import { useSetUiLanguage, useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { UI_LANGUAGES, isUiLanguage, type UiLanguage, uiLanguageOptionLabel } from '@/lib/i18n';

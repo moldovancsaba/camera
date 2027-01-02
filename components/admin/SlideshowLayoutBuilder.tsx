@@ -6,7 +6,8 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Button } from '@/components/gds/PublicPrimitives';
 import { gridTileAt } from '@/lib/slideshow/grid-tile';
 import type { SlideshowLayoutArea } from '@/lib/db/schemas';

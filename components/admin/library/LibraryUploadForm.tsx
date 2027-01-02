@@ -7,13 +7,13 @@
  */
 
 import { useCallback, useState, type ReactNode } from 'react';
-import { InlineAlert, UploadDropzone } from '@sovereignsquad/gds-core/client';
+import { UploadDropzone } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import MediaCard from '@/components/media/MediaPreviewCard';
 import type { LibraryKind } from '@/lib/library/kinds';
-import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
-import { adminOperationText } from '@/lib/i18n/admin-operations';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 interface LibraryUploadFormProps {
   /** The upload route of the level: `/api/partners/<id>/library/upload`, `/api/events/<id>/library/upload`, or `/api/images` for the global images. */
@@ -41,8 +41,7 @@ function errorText(error: unknown): string {
 }
 
 export default function LibraryUploadForm({ endpoint, kind, noun, accept, acceptWords, maxBytes, maxWords, namePlaceholder = 'e.g. Blue match frame', onUploaded, extraFields, children }: LibraryUploadFormProps) {
-  const language = useUiLanguage();
-  const t = (source: string) => adminOperationText(source, language);
+  const { t } = useAdminText();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -121,7 +120,7 @@ export default function LibraryUploadForm({ endpoint, kind, noun, accept, accept
       {preview ? (
         <MediaCard
           src={preview}
-          alt={`Preview of the new ${noun}`}
+          alt={t('Preview of the new {item}', { item: t(noun) })}
           caption={kind === 'frames' ? (name.trim() || file?.name) : file?.name}
           action={
             <SemanticButton action="library:clear-upload" variant="secondary" onClick={clear}>
@@ -132,22 +131,22 @@ export default function LibraryUploadForm({ endpoint, kind, noun, accept, accept
       ) : (
         <UploadDropzone
           accept={accept}
-          title="Click to upload or drag and drop"
-          description={maxWords ? `${acceptWords.toUpperCase()}, UP TO ${maxWords.toUpperCase()}` : `${acceptWords.toUpperCase()}`}
+          title={t('Click to upload or drag and drop')}
+          description={maxWords ? t('{types}, UP TO {size}', { types: t(acceptWords).toUpperCase(), size: maxWords.toUpperCase() }) : t(acceptWords).toUpperCase()}
           onFilesSelected={(files) => choose(files[0] ?? null)}
-          actionLabel={`Choose ${noun}`}
+          actionLabel={t('Choose {item}', { item: t(noun) })}
         />
       )}
       {error ? <InlineAlert title="Upload failed" message={error} severity="error" /> : null}
       {messageNotice ? <InlineAlert title={t('Printed message')} message={messageNotice.message} severity={messageNotice.severity} /> : null}
       <AdminTextInput
         name="name"
-        label={kind === 'frames' ? t('Frame name users see in the chooser') : `${noun[0].toUpperCase()}${noun.slice(1)} name`}
+        label={kind === 'frames' ? t('Frame name users see in the chooser') : t('{item} name', { item: `${t(noun)[0].toUpperCase()}${t(noun).slice(1)}` })}
         description={kind === 'frames' ? t('This is the chooser label, not the text printed on the photo.') : undefined}
         value={name}
         onChange={setName}
         required
-        placeholder={namePlaceholder}
+        placeholder={t(namePlaceholder)}
       />
       {typeof children === 'function' ? children(setUploadField, resetVersion) : children}
       <div>

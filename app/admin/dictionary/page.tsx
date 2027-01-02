@@ -5,7 +5,8 @@
  * code dictionary. It applies to every partner and event unless a partner or an event wrote its own. Global admins.
  */
 
-import { GdsStack, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsStack, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import Link from 'next/link';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import TextLevelEditor from '@/components/admin/kit/TextLevelEditor';

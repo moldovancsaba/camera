@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
-import { InlineAlert, UploadDropzone } from '@sovereignsquad/gds-core/client';
+import { UploadDropzone } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import EventPicture from '@/components/admin/EventPicture';
 import MediaCard from '@/components/media/MediaPreviewCard';

@@ -9,7 +9,8 @@
 import { use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
-import { GdsStack, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsStack, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Button, Checkbox, Group, TextInput } from '@/components/gds/PublicPrimitives';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import EmailPreview from '@/components/admin/kit/EmailPreview';

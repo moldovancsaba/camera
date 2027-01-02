@@ -8,11 +8,11 @@
 
 import { WAITING_COUNTERS, counterRows } from '@/lib/analytics/counters';
 import type { CounterState } from '@/lib/analytics/counters-sync';
-import { formatCount, formatDateTime } from '@/lib/analytics/format';
 import CountersSwitch from './CountersSwitch';
-import { Metrics, Note, Panel, Table } from './ui';
+import { Metrics, Note, Panel, Table, useAnalyticsText } from './ui';
 
 export default function MessmassSection({ state, timeZone }: { state: CounterState; timeZone: string }) {
+  const { t, formatCount, formatDateTime } = useAnalyticsText();
   const rows = counterRows(state.counters);
   const last = state.lastPushed;
   const sent = Object.keys(state.counters.totals).length + Object.keys(state.counters.averages).length;
@@ -21,9 +21,9 @@ export default function MessmassSection({ state, timeZone }: { state: CounterSta
       <CountersSwitch enabled={state.enabled} updatedAt={state.updatedAt} updatedBy={state.updatedBy} timeZone={timeZone} />
       <Metrics
         items={[
-          { label: 'Sending to messmass', value: state.enabled ? 'On' : 'Off', description: state.enabled ? 'Switched on. After a new submission, vetting decision, or Journey update, the aggregate operational counters below are sent with a coalescing delay.' : 'Off, as it is by default. Nothing is sent from this page or by any process.' },
-          { label: 'Linked to messmass', value: state.linked ? 'Yes' : 'No', description: state.linked ? 'The event has a messmass event to send to.' : 'The event has no messmass event, so there is nowhere to send to.' },
-          { label: 'Last push', value: state.lastPushAt ? formatDateTime(state.lastPushAt, timeZone) : 'Never', description: state.lastPushAt ? 'The numbers of that push are in the last column below.' : 'Nothing was ever sent for this event.' },
+          { label: 'Sending to messmass', value: t(state.enabled ? 'On' : 'Off'), description: state.enabled ? 'Switched on. After a new submission, vetting decision, or Journey update, the aggregate operational counters below are sent with a coalescing delay.' : 'Off, as it is by default. Nothing is sent from this page or by any process.' },
+          { label: 'Linked to messmass', value: t(state.linked ? 'Yes' : 'No'), description: state.linked ? 'The event has a messmass event to send to.' : 'The event has no messmass event, so there is nowhere to send to.' },
+          { label: 'Last push', value: state.lastPushAt ? formatDateTime(state.lastPushAt, timeZone) : t('Never'), description: state.lastPushAt ? 'The numbers of that push are in the last column below.' : 'Nothing was ever sent for this event.' },
         ]}
       />
 
@@ -34,15 +34,17 @@ export default function MessmassSection({ state, timeZone }: { state: CounterSta
           getKey={(row) => row.key}
           columns={[
             { key: 'key', header: 'Name in messmass', rowHeader: true, render: (row) => <code>{row.key}</code> },
+            // The label stays as it is sent: it is the name an editor finds in messmass.
             { key: 'label', header: 'Label in messmass', render: (row) => row.label },
-            { key: 'kind', header: 'Kind', render: (row) => (row.kind === 'total' ? 'Total' : 'Average') },
-            { key: 'value', header: 'Now', numeric: true, render: (row) => (row.value === null ? 'not sent yet' : formatCount(row.value)) },
-            { key: 'definition', header: 'What it counts', render: (row) => row.definition },
+            { key: 'kind', header: 'Kind', render: (row) => t(row.kind === 'total' ? 'Total' : 'Average') },
+            { key: 'value', header: 'Now', numeric: true, render: (row) => (row.value === null ? t('not sent yet') : formatCount(row.value)) },
+            { key: 'definition', header: 'What it counts', render: (row) => t(row.definition) },
             { key: 'last', header: 'Last sent', numeric: true, render: (row) => formatCount((row.kind === 'total' ? last?.totals : last?.averages)?.[row.key] ?? null) },
           ]}
         />
         <Note>
-          {sent} {sent === 1 ? 'counter' : 'counters'} would be sent now. A counter shown as not sent yet has nothing behind it: the journey counters wait for the first journey record, the counters about the people for the first photo a reviewer marks, the reasons for the first declined photo. They are left out, never sent as a zero. The visits of the tracked links already reach messmass through their own channel and are not in this list.
+          {t(sent === 1 ? '{n} counter would be sent now.' : '{n} counters would be sent now.', { n: formatCount(sent) })}{' '}
+          {t('A counter shown as not sent yet has nothing behind it: the journey counters wait for the first journey record, the counters about the people for the first photo a reviewer marks, the reasons for the first declined photo. They are left out, never sent as a zero. The visits of the tracked links already reach messmass through their own channel and are not in this list.')}
         </Note>
       </Panel>
 
@@ -58,7 +60,10 @@ export default function MessmassSection({ state, timeZone }: { state: CounterSta
             { key: 'waits', header: 'Waits for', render: (row) => row.waitsFor },
           ]}
         />
-        <Note>{state.enabled ? 'Sending is on.' : 'Sending is off.'} The receiving route in messmass (photo-stats) registers each name in its variable catalog the first time it is received. Switching the sending on is the owner&apos;s decision, made after looking at these numbers on a real event.</Note>
+        <Note>
+          {t(state.enabled ? 'Sending is on.' : 'Sending is off.')}{' '}
+          {t("The receiving route in messmass (photo-stats) registers each name in its variable catalog the first time it is received. Switching the sending on is the owner's decision, made after looking at these numbers on a real event.")}
+        </Note>
       </Panel>
     </>
   );

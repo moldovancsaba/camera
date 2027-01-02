@@ -9,7 +9,7 @@
 import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/gds/PublicPrimitives';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 
 interface Status {
   waiting: number;

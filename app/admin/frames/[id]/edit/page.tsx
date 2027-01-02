@@ -19,7 +19,8 @@ import {
   AdminTextarea,
   FormSection,
 } from '@sovereignsquad/gds-admin/client';
-import { InlineAlert, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { notifyAdminError } from '@/components/admin/notify';
 import MessageAreaEditor from '@/components/admin/library/MessageAreaEditor';
 import AssetUsageResolution from '@/components/admin/library/AssetUsageResolution';

@@ -5,7 +5,8 @@
  * (issue 559). Global admins.
  */
 
-import { GdsStack, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsStack, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminShellText } from '@/lib/i18n/admin-shell';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';

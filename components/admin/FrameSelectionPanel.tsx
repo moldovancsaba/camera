@@ -9,7 +9,8 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/gds/PublicPrimitives';
-import { Group, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { Group, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import AssetThumbnail from '@/components/admin/library/AssetThumbnail';
 import ImagePicker from '@/components/admin/library/ImagePicker';
 import { CAMERA_STAGE_WHITE } from '@/lib/gds/tokens/colors';

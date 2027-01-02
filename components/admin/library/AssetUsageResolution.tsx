@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
-import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import type { LibraryKind } from '@/lib/library/kinds';
 import type { AssetUsage } from '@/lib/library/usages';
 

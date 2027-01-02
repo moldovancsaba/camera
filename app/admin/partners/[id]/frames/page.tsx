@@ -23,7 +23,8 @@ import ShareToChildrenToggle from '@/components/admin/library/ShareToChildrenTog
 import LibraryUploadActiveToggle from '@/components/admin/library/LibraryUploadActiveToggle';
 import AssetUsageResolution from '@/components/admin/library/AssetUsageResolution';
 import type { MessageArea } from '@/lib/frame/message-area';
-import { InlineAlert, LabelTag, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { LabelTag, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import type { PartnerLibrary } from '@/lib/library/types';
 import { cascadeText, type DefaultsCascade } from '@/lib/library/cascade-text';

@@ -12,7 +12,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { InlineAlert, ListingCard, StateBlock, type ListingMetadataRow } from '@sovereignsquad/gds-core/client';
+import { ListingCard, StateBlock, type ListingMetadataRow } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import EventPicture from '@/components/admin/EventPicture';
 import ListPager from '@/components/admin/ListPager';

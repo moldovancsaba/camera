@@ -7,7 +7,7 @@
  */
 
 import { useRef, useState } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Button, Group, Textarea, TextInput } from '@/components/gds/PublicPrimitives';
 import ImagePicker from '@/components/admin/library/ImagePicker';
 import { insertAt, linkAddressProblem, makeEmailButton, makeLink, makePicture, paragraphKindAt, pictureProblem, setParagraphKind, wrapSelection, type Edit } from '@/lib/email/editor-ops';

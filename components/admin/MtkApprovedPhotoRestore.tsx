@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Stack, Text, Title } from '@/components/gds/PublicPrimitives';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 
 const EXPECTED_COUNT = 40;
 

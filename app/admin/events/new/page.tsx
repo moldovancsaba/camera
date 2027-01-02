@@ -24,7 +24,8 @@ import {
 import PartnerSearchDropdown from '@/components/admin/PartnerSearchDropdown';
 import { defaultGoShortOrigin } from '@/lib/site-hosts';
 import { FormSection } from '@sovereignsquad/gds-admin/client';
-import { InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import EventFormProblem, { eventProblem, type EventProblem } from '@/components/admin/EventFormProblem';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import MediaCard from '@/components/media/MediaPreviewCard';

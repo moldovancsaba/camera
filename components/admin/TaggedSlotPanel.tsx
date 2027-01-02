@@ -15,6 +15,7 @@ import ShareToChildrenToggle from '@/components/admin/library/ShareToChildrenTog
 import LibraryUploadActiveToggle from '@/components/admin/library/LibraryUploadActiveToggle';
 import { IMAGE_FILE_TYPES, IMAGE_FILE_WORDS, IMAGE_MAX_BYTES, IMAGE_MAX_WORDS } from '@/lib/library/image-files';
 import type { SlotMode, SlotValue } from '@/lib/slots/resolve';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 interface Panel {
   value: SlotValue;
@@ -43,6 +44,7 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
 
 export default function TaggedSlotPanel({ kind, level, id, onChanged }: { kind: TaggedKind; level: 'partner' | 'event'; id: string; onChanged?: () => void | Promise<void> }) {
   const info = TAGGED_KINDS[kind];
+  const { t } = useAdminText();
   const base = `/api/${level === 'partner' ? 'partners' : 'events'}/${id}/${info.slotPath}`;
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -53,8 +55,8 @@ export default function TaggedSlotPanel({ kind, level, id, onChanged }: { kind: 
   }, [base]);
 
   useEffect(() => {
-    reload().catch((failure: unknown) => setError(failure instanceof Error ? failure.message : `The ${info.plural} could not be loaded`));
-  }, [reload, info.plural]);
+    reload().catch((failure: unknown) => setError(failure instanceof Error ? failure.message : 'The pictures could not be loaded'));
+  }, [reload]);
 
   const save = async (value: SlotValue) => {
     setBusy(true);
@@ -69,13 +71,13 @@ export default function TaggedSlotPanel({ kind, level, id, onChanged }: { kind: 
     }
   };
 
-  if (!panel) return error ? <StateBlock variant="error" title={`The ${info.plural} could not be loaded`} description={error} /> : <StateBlock variant="loading" title={`Loading the ${info.plural}...`} />;
+  if (!panel) return error ? <StateBlock variant="error" title={t('The {items} could not be loaded', { items: t(info.plural) })} description={t(error)} /> : <StateBlock variant="loading" title={t('Loading the {items}...', { items: t(info.plural) })} />;
 
   return (
     <>
     <SlotPanel
-      title={info.title}
-      description={info.panelDescription[level]}
+      title={t(info.title)}
+      description={t(info.panelDescription[level])}
       noun={info.noun}
       parentName={panel.parentName}
       value={panel.value}
@@ -93,11 +95,11 @@ export default function TaggedSlotPanel({ kind, level, id, onChanged }: { kind: 
       }}
     />
     {level === 'partner' && (panel.shareableItems?.length ?? 0) > 0 ? (
-      <SectionPanel title="Partner uploads shared with events" description="Partner-owned pictures stay local until you share each one. Turning sharing off removes it from child event choices; current event selections remain stored and can return if sharing is restored.">
+      <SectionPanel title={t('Partner uploads shared with events')} description={t('Partner-owned pictures stay local until you share each one. Turning sharing off removes it from child event choices; current event selections remain stored and can return if sharing is restored.')}>
         <GdsGrid columns="auto-fill" minColumnWidth="aside" gap="md">
           {panel.shareableItems?.map((item) => (
             <GdsStack key={item.id} gap="sm">
-              <MediaPreviewCard title={item.name} src={item.imageUrl ?? undefined} thumbnailSrc={item.thumbnailUrl ?? undefined} alt={item.name} status={<LabelTag tone={item.shareToChildren === false ? 'neutral' : 'success'} label={item.shareToChildren === false ? 'Not shared' : 'Shared with events'} />} hideWhenNoMedia={false} />
+              <MediaPreviewCard title={item.name} src={item.imageUrl ?? undefined} thumbnailSrc={item.thumbnailUrl ?? undefined} alt={item.name} status={<LabelTag tone={item.shareToChildren === false ? 'neutral' : 'success'} label={t(item.shareToChildren === false ? 'Not shared' : 'Shared with events')} />} hideWhenNoMedia={false} />
               <LibraryUploadActiveToggle level="partner" ownerId={id} kind="images" id={item.id} itemActive={item.itemActive} shareToChildren={item.shareToChildren} disabled={busy} onSaved={reload} />
               <ShareToChildrenToggle kind="images" id={item.id} shareToChildren={item.shareToChildren} childAudience="events" disabled={busy || !item.itemActive} onSaved={reload} />
             </GdsStack>
@@ -106,7 +108,7 @@ export default function TaggedSlotPanel({ kind, level, id, onChanged }: { kind: 
       </SectionPanel>
     ) : null}
     {level === 'event' && (panel.inactiveOwnItems?.length ?? 0) > 0 ? (
-      <SectionPanel title="Event uploads switched off" description="These event-owned pictures are unavailable until you switch them on again.">
+      <SectionPanel title={t('Event uploads switched off')} description={t('These event-owned pictures are unavailable until you switch them on again.')}>
         <GdsGrid columns="auto-fill" minColumnWidth="aside" gap="md">
           {panel.inactiveOwnItems?.map((item) => (
             <GdsStack key={item.id} gap="sm">

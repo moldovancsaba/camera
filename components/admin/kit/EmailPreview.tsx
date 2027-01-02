@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Button } from '@/components/gds/PublicPrimitives';
 
 interface Preview {

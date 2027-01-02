@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useGdsConfirm } from '@sovereignsquad/gds-core/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { notifyAdminError } from '@/components/admin/notify';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 interface DeleteEventButtonProps {
   eventId: string;
@@ -17,6 +18,7 @@ function getErrorMessage(error: unknown): string {
 
 export default function DeleteEventButton({ eventId, eventName }: DeleteEventButtonProps) {
   const [isDeleting, setIsDeleting] = useState(false);
+  const { t } = useAdminText();
   const router = useRouter();
   const { confirmDestructive } = useGdsConfirm();
 
@@ -43,8 +45,8 @@ export default function DeleteEventButton({ eventId, eventName }: DeleteEventBut
 
   const confirmDelete = async () => {
     const confirmed = await confirmDestructive({
-      title: 'Delete event',
-      message: 'The event disappears from every list and its pages stop working for users. Photos, slideshows and links are kept. A global admin can restore it at the bottom of the Events page.',
+      title: t('Delete event'),
+      message: t('The event disappears from every list and its pages stop working for users. Photos, slideshows and links are kept. A global admin can restore it at the bottom of the Events page.'),
       targetName: eventName,
     });
     if (confirmed) {

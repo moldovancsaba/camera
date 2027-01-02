@@ -2,7 +2,8 @@
 
 import type { ReactNode } from 'react';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
-import { GdsStack, InlineAlert, MetadataText, SectionPanel } from '@sovereignsquad/gds-core/client';
+import { GdsStack, MetadataText, SectionPanel } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminOperationText } from '@/lib/i18n/admin-operations';

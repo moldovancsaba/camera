@@ -10,7 +10,8 @@ import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IconTrash } from '@tabler/icons-react';
-import { InlineAlert, UploadDropzone } from '@sovereignsquad/gds-core/client';
+import { UploadDropzone } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import {
   AdminCheckbox,

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import type { LibraryKind } from '@/lib/library/kinds';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
@@ -29,8 +30,8 @@ export default function LibraryUploadActiveToggle({ level, ownerId, kind, id, it
     if (!next) {
       const message = level === 'partner' && shareToChildren
         ? adminOperationText('This asset will become unavailable to every child level. Existing selections are retained and become available again if sharing is restored.', language)
-        : 'The asset will be unavailable in this event until it is switched on again. Existing selections will remain stored.';
-      const accepted = await confirm({ title: 'Switch off this asset?', message, confirmAction: 'confirm' });
+        : adminOperationText('The asset will be unavailable in this event until it is switched on again. Existing selections will remain stored.', language);
+      const accepted = await confirm({ title: adminOperationText('Switch off this asset?', language), message, confirmAction: 'confirm' });
       if (!accepted) return;
     }
 

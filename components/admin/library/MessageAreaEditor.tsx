@@ -9,7 +9,7 @@
 
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Button, Checkbox, ColorInput, Group, NumberInput, Stack, Text } from '@/components/gds/PublicPrimitives';
 import { CAMERA_STAGE_WHITE } from '@/lib/gds/tokens/colors';
 import { parseMessageArea, type MessageArea, type MessageBox } from '@/lib/frame/message-area';

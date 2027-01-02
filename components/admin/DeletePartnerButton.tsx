@@ -5,7 +5,8 @@ import { adminPageText } from '@/lib/i18n/admin-pages';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { notifyAdminError } from '@/components/admin/notify';
 
 interface DeletePartnerButtonProps {

@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { Button, Group } from '@/components/gds/PublicPrimitives';
 import EmailPreview from '@/components/admin/kit/EmailPreview';
 import EmailTextEditor from '@/components/admin/kit/EmailTextEditor';

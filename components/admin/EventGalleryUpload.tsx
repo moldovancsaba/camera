@@ -11,7 +11,8 @@ import { adminOperationText } from '@/lib/i18n/admin-operations';
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { InlineAlert, LabelTag } from '@sovereignsquad/gds-core/client';
+import { LabelTag } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 
 interface Props {
   eventMongoId: string;

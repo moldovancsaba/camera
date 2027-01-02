@@ -8,9 +8,10 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import TaggedSlotPanel from '@/components/admin/TaggedSlotPanel';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 interface State {
   slideshowId: string | null;
@@ -36,6 +37,7 @@ const muted = { color: 'var(--mantine-color-dimmed)', fontSize: '0.8125rem' } as
 
 export default function DefaultStageCard({ eventId }: { eventId: string }) {
   const base = `/api/admin/events/${eventId}/stage-background`;
+  const { t } = useAdminText();
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,17 +75,17 @@ export default function DefaultStageCard({ eventId }: { eventId: string }) {
       <div style={{ alignItems: 'flex-start', display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
         {state.overlayUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={state.overlayUrl} alt="The stage of the default slideshow" width={288} height={162} style={{ background: 'var(--mantine-color-gray-3)', border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.5rem', height: 'auto', maxWidth: '100%' }} />
+          <img src={state.overlayUrl} alt={t('The stage of the default slideshow')} width={288} height={162} style={{ background: 'var(--mantine-color-gray-3)', border: '1px solid var(--mantine-color-default-border)', borderRadius: '0.5rem', height: 'auto', maxWidth: '100%' }} />
         ) : null}
         <div style={{ display: 'grid', flex: '1 1 16rem', gap: '0.5rem' }}>
-          <strong>Default stage</strong>
+          <strong>{t('Default stage')}</strong>
           {state.generated ? (
             <>
               <span style={muted}>
                 {state.pick
-                  ? `The stage is drawn on the stadium background "${state.pick.name}", with the event’s colours over it. It was picked once and is kept, so the stage does not change by itself.`
-                  : 'The stage is drawn by code in the event’s colours: a night stadium with the panels for the QR code and the address. A stadium background of the library replaces that background when the event uses one.'}
-                {state.available === 0 ? ' There is no stadium background to use yet.' : ` ${state.available} stadium background${state.available === 1 ? '' : 's'} to use.`}
+                  ? t('The stage is drawn on the stadium background "{name}", with the event’s colours over it. It was picked once and is kept, so the stage does not change by itself.', { name: state.pick.name })
+                  : t('The stage is drawn by code in the event’s colours: a night stadium with the panels for the QR code and the address. A stadium background of the library replaces that background when the event uses one.')}{' '}
+                {state.available === 0 ? t('There is no stadium background to use yet.') : t(state.available === 1 ? '{n} stadium background to use.' : '{n} stadium backgrounds to use.', { n: state.available })}
               </span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <SemanticButton action="slideshows:draw-stage" variant="secondary" size="xs" loading={busy} disabled={busy} onClick={() => void draw(false)}>
@@ -95,7 +97,7 @@ export default function DefaultStageCard({ eventId }: { eventId: string }) {
               </div>
             </>
           ) : (
-            <span style={muted}>This slideshow has a stage picture of its own (chosen in the slideshow editor), so a stadium background does not apply to it. Nothing here changes it.</span>
+            <span style={muted}>{t('This slideshow has a stage picture of its own (chosen in the slideshow editor), so a stadium background does not apply to it. Nothing here changes it.')}</span>
           )}
         </div>
       </div>

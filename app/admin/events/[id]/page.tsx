@@ -32,6 +32,9 @@ import { collectEventSpecificStats, type EventSpecificStats } from '@/lib/events
 import { parseMessmassStylePalette, type MessmassStylePalette } from '@/lib/theme/messmass-style-palette';
 import { resolveParentSlideshowDefault } from '@/lib/slideshow/parent-templates';
 import { formatAdminDateTime } from '@/lib/gds/serialize-admin-rows';
+import { adminPageText } from '@/lib/i18n/admin-pages';
+import { initialUiLanguages } from '@/lib/i18n/server-language';
+import type { MessageValues } from '@/lib/i18n';
 
 interface EventFrameDetails {
   frameId: string;
@@ -137,6 +140,8 @@ export default async function EventDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const { interfaceLanguage: language } = await initialUiLanguages();
+  const t = (source: string, values?: MessageValues) => adminPageText(source, language, values);
 
   if (!ObjectId.isValid(id)) {
     notFound();
@@ -252,12 +257,12 @@ export default async function EventDetailPage({
   return (
     <Stack gap="xl">
       <Breadcrumbs>
-        <Link href="/admin/events">Events</Link>
+        <Link href="/admin/events">{t('Events')}</Link>
         <Text>{event.name}</Text>
       </Breadcrumbs>
 
       <WorkspaceHeader
-        eyebrow="Events"
+        eyebrow={t('Events')}
         title={event.name}
         description={event.description}
         status={canManageEvent ? (
@@ -277,19 +282,19 @@ export default async function EventDetailPage({
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ textDecoration: 'none' }}
-                title={`${event.name} was provisioned from messmass — open its events list`}
+                title={t('{name} was provisioned from messmass — open its events list', { name: event.name })}
               >
-                <Button variant="light">Open in messmass</Button>
+                <Button variant="light">{t('Open in messmass')}</Button>
               </a>
             ) : null}
             {canManageEvent ? (
               <Link href={`/admin/events/${id}/edit`} style={{ textDecoration: 'none' }}>
-                <Button>Edit</Button>
+                <Button>{t('Edit')}</Button>
               </Link>
             ) : null}
             {canManageEvent ? (
               <Link href={`/admin/events/${id}/pages`} style={{ textDecoration: 'none' }}>
-                <Button variant="light">Event User Journey</Button>
+                <Button variant="light">{t('Event User Journey')}</Button>
               </Link>
             ) : null}
             {canManageEvent ? <DeleteEventButton eventId={id} eventName={event.name} /> : null}
@@ -299,77 +304,77 @@ export default async function EventDetailPage({
 
       {dbError ? (
         <Card>
-          <Text fw={700}>Error loading data</Text>
+          <Text fw={700}>{t('Error loading data')}</Text>
           <Text size="sm">{dbError}</Text>
         </Card>
       ) : null}
 
       <StatsStrip
         stats={[
-          { label: 'Frames', value: event.frames?.length || 0 },
-          { label: 'Total Images', value: eventStats?.totalSubmissions || 0 },
-          { label: 'Customer Emails', value: eventStats?.cleanCustomerEmailsCount || 0 },
+          { label: t('Frames'), value: event.frames?.length || 0 },
+          { label: t('Total Images'), value: eventStats?.totalSubmissions || 0 },
+          { label: t('Customer Emails'), value: eventStats?.cleanCustomerEmailsCount || 0 },
         ]}
       />
 
       <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
         <Stack gap="lg">
           <Card>
-            <Title order={3}>Vetting</Title>
+            <Title order={3}>{t('Vetting')}</Title>
             <Text size="sm" c="dimmed" mt="xs" mb="md">
-              Approve or reject the photos of this event.
+              {t('Approve or reject the photos of this event.')}
             </Text>
             <Group grow>
               <Button component="a" href={`/admin/events/${id}/vetting`} variant="light">
-                Open Vetting
+                {t('Open Vetting')}
               </Button>
             </Group>
           </Card>
 
           {canManageEvent ? (
             <Card>
-              <Title order={3}>Photo analysis</Title>
+              <Title order={3}>{t('Photo analysis')}</Title>
               <Text size="sm" c="dimmed" mt="xs" mb="md">
-                Review Fanmass results and apply human corrections or confirmation to each photo’s analysis.
+                {t('Review Fanmass results and apply human corrections or confirmation to each photo’s analysis.')}
               </Text>
               <Group grow>
                 <Button component="a" href={`/admin/events/${id}/analysis`} variant="light">
-                  Open Photo analysis
+                  {t('Open Photo analysis')}
                 </Button>
               </Group>
             </Card>
           ) : null}
 
           <Card>
-            <Title order={3}>Partner</Title>
+            <Title order={3}>{t('Partner')}</Title>
             <Text size="sm" fw={600} mt="md">
               {event.partnerName}
             </Text>
             <Text size="xs" c="dimmed" mt={4}>
-              {partner ? <Link href={`/admin/partners/${partner._id}`}>View Partner →</Link> : 'Partner details unavailable'}
+              {partner ? <Link href={`/admin/partners/${partner._id}`}>{t('View Partner →')}</Link> : t('Partner details unavailable')}
             </Text>
           </Card>
 
           <Card>
-            <Title order={3}>📊 Event Engagement & Statistics</Title>
+            <Title order={3}>{t('📊 Event Engagement & Statistics')}</Title>
             {eventStats ? (
               <Stack gap="sm" mt="md">
-                <EventInfoRow label="Total Images" value={eventStats.totalSubmissions} />
-                <EventInfoRow label="Unique Emails" value={eventStats.uniqueEmailsCount} />
-                <EventInfoRow label="Customer Emails" value={eventStats.cleanCustomerEmailsCount} />
+                <EventInfoRow label={t('Total Images')} value={eventStats.totalSubmissions} />
+                <EventInfoRow label={t('Unique Emails')} value={eventStats.uniqueEmailsCount} />
+                <EventInfoRow label={t('Customer Emails')} value={eventStats.cleanCustomerEmailsCount} />
               </Stack>
             ) : (
-              <Text size="sm" c="dimmed" mt="md">Statistics unavailable</Text>
+              <Text size="sm" c="dimmed" mt="md">{t('Statistics unavailable')}</Text>
             )}
           </Card>
 
           <Card>
-            <Title order={3}>Event Information</Title>
+            <Title order={3}>{t('Event Information')}</Title>
             <Stack gap="sm" mt="md">
               {event.eventDate ? (
                 <EventInfoRow
-                  label="Event Date"
-                  value={new Date(event.eventDate).toLocaleDateString('en-US', {
+                  label={t('Event Date')}
+                  value={new Date(event.eventDate).toLocaleDateString(language === 'en' ? 'en-US' : language, {
                     weekday: 'long',
                     year: 'numeric',
                     month: 'long',
@@ -378,53 +383,53 @@ export default async function EventDetailPage({
                 />
               ) : null}
               {event.location ? (
-                <EventInfoRow label="Location" value={event.location} />
+                <EventInfoRow label={t('Location')} value={event.location} />
               ) : null}
               <EventInfoRow
-                label="Created"
-                value={formatAdminDateTime(event.createdAt)}
+                label={t('Created')}
+                value={formatAdminDateTime(event.createdAt, language)}
               />
               <EventInfoRow
-                label="Last Updated"
-                value={formatAdminDateTime(event.updatedAt)}
+                label={t('Last Updated')}
+                value={formatAdminDateTime(event.updatedAt, language)}
               />
-              <EventInfoRow label="Reference for support" value={<Code style={{ overflowWrap: 'anywhere' }}>{event.eventId}</Code>} />
+              <EventInfoRow label={t('Reference for support')} value={<Code style={{ overflowWrap: 'anywhere' }}>{event.eventId}</Code>} />
             </Stack>
           </Card>
 
           <Card>
-            <Title order={3}>📸 Event Capture URL</Title>
+            <Title order={3}>{t('📸 Event Capture URL')}</Title>
             <Text size="sm" c="dimmed" mt="xs" mb="md">
-              Share this URL to let users take photos for this event
+              {t('Share this URL to let users take photos for this event')}
             </Text>
             <Card withBorder radius="md" p="md" bg="white">
               <Code block style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{defaultCameraOrigin()}/capture/{id}</Code>
             </Card>
             <Link href={`/capture/${id}`} style={{ textDecoration: 'none' }}>
               <Button fullWidth mt="md">
-                Open Capture Page →
+                {t('Open Capture Page →')}
               </Button>
             </Link>
             {typeof event.shortUrlSlug === 'string' && event.shortUrlSlug.trim() ? (
               <div style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--mantine-color-default-border)' }}>
                 <Text size="sm" fw={600} mb="xs">
-                  Short link
+                  {t('Short link')}
                 </Text>
                 <Text size="xs" c="dimmed" mb="sm">
-                  Opens the same capture page. Shorter to print and to type.
+                  {t('Opens the same capture page. Shorter to print and to type.')}
                 </Text>
                 <Card withBorder radius="md" p="md" bg="white">
                   <Code block style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{defaultGoShortOrigin()}/{event.shortUrlSlug.trim()}</Code>
                 </Card>
                 <a href={`${defaultGoShortOrigin()}/${event.shortUrlSlug.trim()}`} target="_blank" rel="noopener noreferrer">
                   <Button fullWidth mt="sm">
-                    Open short link →
+                    {t('Open short link →')}
                   </Button>
                 </a>
               </div>
             ) : (
               <Text size="xs" c="dimmed" mt="md">
-                Optional: set a short link slug under <strong>Edit Event</strong> for <Code>{defaultGoShortOrigin()}/…</Code>.
+                {t('Optional: set a short link slug under Edit Event for')} <Code>{defaultGoShortOrigin()}/…</Code>.
               </Text>
             )}
           </Card>
@@ -463,7 +468,7 @@ export default async function EventDetailPage({
         eventId={id}
         initialSlideshows={JSON.parse(JSON.stringify(slideshows))}
         inheritedDefaultAvailable={Boolean(inheritedSlideshowDefault)}
-        inheritedDefaultLabel={inheritedSlideshowDefault?.level === 'partner' ? 'partner default' : 'global default'}
+        inheritedDefaultLabel={inheritedSlideshowDefault?.level === 'partner' ? 'Use partner default' : 'Use global default'}
         welcomeScreen={event.welcomeScreen ? { url: event.welcomeScreen.url, generatedAt: event.welcomeScreen.generatedAt } : null}
       />
 
@@ -497,13 +502,13 @@ export default async function EventDetailPage({
       <Card>
         <Group justify="space-between" align="center" wrap="wrap">
           <div>
-            <Title order={2}>Event Gallery</Title>
+            <Title order={2}>{t('Event Gallery')}</Title>
             <Text c="dimmed" mt="xs">
-              {photoCount} photo{photoCount === 1 ? '' : 's'} visible in the event&apos;s slideshows
+              {t(photoCount === 1 ? "{n} photo visible in the event's slideshows" : "{n} photos visible in the event's slideshows", { n: photoCount })}
             </Text>
           </div>
           <Link href={`/admin/events/${id}/gallery`} style={{ textDecoration: 'none' }}>
-            <Button>Open the gallery</Button>
+            <Button>{t('Open the gallery')}</Button>
           </Link>
         </Group>
       </Card>

@@ -14,7 +14,8 @@
 
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import { useState } from 'react';
-import { InlineAlert, LabelTag } from '@sovereignsquad/gds-core/client';
+import { LabelTag } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import ImagePicker from '@/components/admin/library/ImagePicker';
 import { CustomPageType, type CustomPage, type FrameMessageSelectionDisplay, generateId, generateTimestamp } from '@/lib/db/schemas';

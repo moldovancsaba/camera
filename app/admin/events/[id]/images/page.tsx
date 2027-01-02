@@ -18,7 +18,8 @@ import VisualAssetPolicyActions from '@/components/admin/library/VisualAssetPoli
 import LibraryUploadActiveToggle from '@/components/admin/library/LibraryUploadActiveToggle';
 import EventExperienceReviewPanel from '@/components/admin/EventExperienceReviewPanel';
 import AssetUsageResolution from '@/components/admin/library/AssetUsageResolution';
-import { InlineAlert, StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { StateBlock, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import { IMAGE_FILE_TYPES, IMAGE_FILE_WORDS, IMAGE_MAX_BYTES, IMAGE_MAX_WORDS } from '@/lib/library/image-files';
 import type { EventLibrary } from '@/lib/library/types';

@@ -6,7 +6,8 @@
 
 import { use } from 'react';
 import Link from 'next/link';
-import { GdsStack, InlineAlert, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsStack, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import WorkspaceHeader from '@/components/admin/WorkspaceHeader';
 import TextLevelEditor from '@/components/admin/kit/TextLevelEditor';
 import { useTextLevel } from '@/components/admin/kit/useTextLevel';

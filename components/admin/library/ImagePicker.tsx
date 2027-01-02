@@ -13,7 +13,8 @@
 
 import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { InlineAlert, LabelTag, UploadDropzone } from '@sovereignsquad/gds-core/client';
+import { LabelTag, UploadDropzone } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { AdminTextInput } from '@sovereignsquad/gds-admin/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import AssetThumbnail from '@/components/admin/library/AssetThumbnail';

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Checkbox, ColorInput, Field, Group, NumberInput, Radio, Select, SimpleGrid, Stack, Text, TextInput, Textarea } from '@/components/gds/PublicPrimitives';
 import { FormSection } from '@sovereignsquad/gds-admin/client';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import EditorScaffold from '@/components/admin/AdminEditorScaffold';
 import ScreenDesignFields, { designFromDraft, draftFromDesign, type ScreenDesignDraft } from '@/components/admin/ScreenDesignFields';
 import ParentSlideshowPreview from '@/components/admin/ParentSlideshowPreview';

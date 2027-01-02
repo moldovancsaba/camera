@@ -6,10 +6,12 @@ import { useState } from 'react';
 import { canonicalPublicOrigin } from '@/lib/site-hosts';
 import Link from 'next/link';
 import { IconCopy, IconExternalLink, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
-import { EmptyState, InlineAlert, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import { EmptyState, useGdsConfirm } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { notifyAdminError, notifyAdminSuccess } from '@/components/admin/notify';
 import VisibilityStatusIcon from '@/components/gds/VisibilityStatusIcon';
 import { formatAdminDate } from '@/lib/gds/serialize-admin-rows';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 export interface LandingPageListItem {
   _id: string;
@@ -35,6 +37,7 @@ export default function LandingPageManager({
   partnerDefaultAvailable = false,
 }: Props) {
   const router = useRouter();
+  const { language, t } = useAdminText();
   const [landingPages, setLandingPages] = useState(initialLandingPages);
   const [error, setError] = useState<string | null>(null);
   const { confirmDestructive } = useGdsConfirm();
@@ -58,8 +61,8 @@ export default function LandingPageManager({
 
   const confirmDelete = async (page: LandingPageListItem) => {
     const confirmed = await confirmDestructive({
-      title: 'Delete landing page',
-      message: 'Are you sure you want to delete this landing page?',
+      title: t('Delete landing page'),
+      message: t('Are you sure you want to delete this landing page?'),
       targetName: page.title?.trim() || page.slug,
     });
     if (confirmed) {
@@ -96,26 +99,25 @@ export default function LandingPageManager({
     <section id="landing-pages" style={{ background: 'var(--mantine-color-body)', border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', overflow: 'hidden' }}>
       <div style={{ alignItems: 'flex-start', borderBottom: '1px solid var(--mantine-color-default-border)', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', padding: '1.5rem' }}>
         <div>
-          <h2 style={{ margin: 0 }}>Experience Landing Pages</h2>
+          <h2 style={{ margin: 0 }}>{t('Experience Landing Pages')}</h2>
           <p style={{ color: 'var(--mantine-color-dimmed)', margin: '0.5rem 0 0' }}>
-            Public experience surfaces for this event. They can embed a slideshow or layout and route visitors into
-            app actions like capture.
+            {t('Public experience surfaces for this event. They can embed a slideshow or layout and route visitors into app actions like capture.')}
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {partnerDefaultAvailable ? <SemanticButton action="landing-pages:inherit-partner-default" variant="secondary" onClick={() => void updateDefault('POST')}>Use partner default</SemanticButton> : null}
           <Link href={`/landing/event/${eventMongoId}`} target="_blank" style={{ textDecoration: 'none' }}>
-            <SemanticButton action="landing-pages:open-event-url" variant="secondary" leftSection={<IconExternalLink size={16} />}>Open event landing URL</SemanticButton>
+            <SemanticButton action="landing-pages:open-event-url" variant="secondary" leftSection={<IconExternalLink size={16} />}>{t('Open event landing URL')}</SemanticButton>
           </Link>
           <SemanticButton action="landing-pages:copy-event-url" variant="secondary" leftSection={<IconCopy size={14} />} onClick={() => {
             const url = `${canonicalPublicOrigin(window.location.origin, 'camera.messmass.com')}/landing/event/${eventMongoId}`;
             void navigator.clipboard.writeText(url);
             notifyAdminSuccess({ title: 'URL copied', message: 'Event landing URL copied to clipboard.' });
-          }}>Copy event URL</SemanticButton>
+          }}>{t('Copy event URL')}</SemanticButton>
         </div>
         <Link href={`/admin/events/${eventMongoId}/landing-pages/new`} style={{ textDecoration: 'none' }}>
           <SemanticButton action="landing-pages:create" leftSection={<IconPlus size={16} />}>
-            New landing page
+            {t('New landing page')}
           </SemanticButton>
         </Link>
       </div>
@@ -129,8 +131,8 @@ export default function LandingPageManager({
       {landingPages.length === 0 ? (
         <div style={{ padding: '1.5rem' }}>
           <EmptyState
-            title="No landing pages yet"
-            description="Create an experience page for this event and connect it to one slideshow or one layout."
+            title={t('No landing pages yet')}
+            description={t('Create an experience page for this event and connect it to one slideshow or one layout.')}
           />
         </div>
       ) : (
@@ -147,15 +149,15 @@ export default function LandingPageManager({
                   </p>
                   <div style={{ marginTop: '0.75rem' }}>
                     <VisibilityStatusIcon isVisible={page.isActive} />
-                    {page.isDefault ? <span style={{ marginLeft: '0.5rem' }}>Event default</span> : null}
-                    {page.inheritedFromPartnerId ? <span style={{ marginLeft: '0.5rem' }}>Inherited from partner</span> : null}
+                    {page.isDefault ? <span style={{ marginLeft: '0.5rem' }}>{t('Event default')}</span> : null}
+                    {page.inheritedFromPartnerId ? <span style={{ marginLeft: '0.5rem' }}>{t('Inherited from partner')}</span> : null}
                   </div>
                 </div>
                 <SemanticButton
                   action="landing-pages:delete"
                   variant="danger"
                   size="xs"
-                  aria-label="Delete"
+                  aria-label={t('Delete')}
                   onClick={() => void confirmDelete(page)}
                 >
                   <IconTrash size={16} />
@@ -164,27 +166,27 @@ export default function LandingPageManager({
 
               <div style={{ display: 'grid', gap: '0.35rem' }}>
                 <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-                  Embedded experience: {page.targetType === 'layout' ? 'Layout' : 'Slideshow'} · {page.targetName}
+                  {t('Embedded experience')}: {t(page.targetType === 'layout' ? 'Layout' : 'Slideshow')} · {page.targetName}
                 </p>
                 <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-                  Created {formatAdminDate(page.createdAt)}
+                  {t('Created {date}', { date: formatAdminDate(page.createdAt, language) })}
                 </p>
               </div>
 
               <div style={{ display: 'grid', gap: '0.5rem' }}>
                 <Link href={`/admin/events/${eventMongoId}/landing-pages/${page._id}`} style={{ textDecoration: 'none' }}>
                   <SemanticButton action="landing-pages:edit" fullWidth leftSection={<IconPencil size={16} />}>
-                    Edit experience page
+                    {t('Edit experience page')}
                   </SemanticButton>
                 </Link>
                 <Link href={page.isDefault ? `/landing/event/${eventMongoId}` : `/landing/${page.slug}`} target="_blank" style={{ textDecoration: 'none' }}>
                   <SemanticButton action="landing-pages:open" fullWidth variant="secondary" leftSection={<IconExternalLink size={16} />}>
-                    Open landing page
+                    {t('Open landing page')}
                   </SemanticButton>
                 </Link>
                 {page.isDefault ? null : <SemanticButton action="landing-pages:set-default" fullWidth variant="secondary" size="xs" onClick={() => void updateDefault('PUT', { landingPageId: page._id })}>Make event default</SemanticButton>}
                 <SemanticButton action="landing-pages:copy-url" fullWidth variant="secondary" size="xs" leftSection={<IconCopy size={14} />} onClick={() => copyUrl(page.slug)}>
-                  Copy public URL
+                  {t('Copy public URL')}
                 </SemanticButton>
               </div>
             </article>

@@ -8,9 +8,9 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
-import { formatDateTime } from '@/lib/analytics/format';
+import { useAnalyticsText } from './ui';
 
 interface JourneySwitchProps {
   enabled: boolean;
@@ -22,6 +22,7 @@ interface JourneySwitchProps {
 
 export default function JourneySwitch({ enabled, updatedAt, updatedBy, canChange, timeZone }: JourneySwitchProps) {
   const router = useRouter();
+  const { t, formatDateTime } = useAnalyticsText();
   const [confirmOff, setConfirmOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +51,12 @@ export default function JourneySwitch({ enabled, updatedAt, updatedBy, canChange
     <section data-journey-switch={enabled ? 'on' : 'off'} style={{ border: '1px solid var(--mantine-color-default-border)', borderRadius: '1rem', display: 'grid', gap: '0.75rem', padding: '1rem' }}>
       <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between' }}>
         <div style={{ display: 'grid', gap: '0.25rem', minWidth: 0 }}>
-          <strong style={{ fontSize: '0.875rem' }}>The journey recording is {enabled ? 'on' : 'off'} for every event</strong>
+          <strong style={{ fontSize: '0.875rem' }}>{t(enabled ? 'The journey recording is on for every event' : 'The journey recording is off for every event')}</strong>
           <p style={{ color: 'var(--mantine-color-dimmed)', fontSize: '0.75rem', margin: 0 }}>
-            {enabled
+            {t(enabled
               ? 'The capture pages send an anonymous record of each step (no IP address, no device string, no name, no e-mail). Switching it off stops that everywhere, without a deploy.'
-              : 'The capture pages send nothing and the server writes nothing. The figures below stop growing; what was recorded before stays.'}
-            {updatedAt ? ` Last changed ${formatDateTime(updatedAt, timeZone)}${updatedBy ? ` by ${updatedBy}` : ''}.` : ' Never changed: it is on as it is by default.'}
+              : 'The capture pages send nothing and the server writes nothing. The figures below stop growing; what was recorded before stays.')}{' '}
+            {updatedAt ? t(updatedBy ? 'Last changed {time} by {name}.' : 'Last changed {time}.', { time: formatDateTime(updatedAt, timeZone), name: updatedBy ?? '' }) : t('Never changed: it is on as it is by default.')}
           </p>
         </div>
         {canChange ? (

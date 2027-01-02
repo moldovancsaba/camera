@@ -14,7 +14,7 @@ import { Button } from '@/components/gds/PublicPrimitives';
 import { useUiLanguage } from '@/components/i18n/UiLanguageProvider';
 import { adminPageText } from '@/lib/i18n/admin-pages';
 import type { MessageValues } from '@/lib/i18n';
-import { InlineAlert } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 
 interface GoneItem {
   url: string;

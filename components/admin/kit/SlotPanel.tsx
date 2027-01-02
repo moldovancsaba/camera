@@ -8,12 +8,14 @@
  */
 
 import { useState } from 'react';
-import { GdsGrid, GdsInline, GdsStack, InlineAlert, LabelTag, MediaPreviewCard, MetadataText, SectionPanel, StateBlock } from '@sovereignsquad/gds-core/client';
+import { GdsGrid, GdsInline, GdsStack, LabelTag, MediaPreviewCard, MetadataText, SectionPanel, StateBlock } from '@sovereignsquad/gds-core/client';
+import InlineAlert from '@/components/gds/CameraInlineAlert';
 import { AdminCheckbox, AdminSelect } from '@sovereignsquad/gds-admin/client';
 import SemanticButton from '@/components/gds/CameraSemanticButton';
 import LibraryUploadForm from '@/components/admin/library/LibraryUploadForm';
 import type { LibraryKind } from '@/lib/library/kinds';
 import type { SlotMode, SlotValue } from '@/lib/slots/resolve';
+import { useAdminText } from '@/components/i18n/useAdminText';
 
 export interface SlotItem {
   id: string;
@@ -62,15 +64,18 @@ const MODE_LABEL: Record<SlotMode, { label: string; tone: 'neutral' | 'info' | '
   none: { label: 'Nothing shown', tone: 'warning' },
 };
 
+const capital = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}`;
 const initialOf = (value: SlotValue) => ({ items: [...(value.items ?? [])], useDefault: value.useDefault !== false });
 
 export default function SlotPanel({ title, description, noun, parentName, value, mode, defaultItems, effective, candidates, busy, error, onChange, upload, onUploaded, onKeepLost }: SlotPanelProps) {
   const [pick, setPick] = useState<string>('');
+  const { t } = useAdminText();
   const [uploading, setUploading] = useState(false);
+  const item = t(noun);
   const own = initialOf(value);
   const ownIds = new Set(own.items);
   const pickable = candidates.filter((item) => !ownIds.has(item.id));
-  const defaultLabel = parentName ? `Default (from ${parentName})` : 'Default';
+  const defaultLabel = parentName ? t('Default (from {parent})', { parent: t(parentName) }) : t('Default');
   // Above the events there is no default to use or replace: the state is only whether something is chosen.
   const topLevel = parentName ? MODE_LABEL[mode] : effective.length > 0 ? { label: 'Chosen', tone: 'success' as const } : { label: 'Nothing chosen', tone: 'warning' as const };
 
@@ -83,32 +88,32 @@ export default function SlotPanel({ title, description, noun, parentName, value,
   const lostInherited = lostItems.filter((item) => !ownIds.has(item.id));
 
   const levelTag = (item: SlotItem) => {
-    if (item.lost) return <LabelTag tone="warning" label="No longer in the library" />;
-    if (item.source === 'messmass') return <LabelTag tone="info" label="From messmass" />;
-    return item.level === 'own' || ownIds.has(item.id) ? <LabelTag tone="success" label="Own" /> : <LabelTag tone="neutral" label={defaultLabel} />;
+    if (item.lost) return <LabelTag tone="warning" label={t('No longer in the library')} />;
+    if (item.source === 'messmass') return <LabelTag tone="info" label={t('From messmass')} />;
+    return item.level === 'own' || ownIds.has(item.id) ? <LabelTag tone="success" label={t('Own')} /> : <LabelTag tone="neutral" label={defaultLabel} />;
   };
 
   return (
-    <SectionPanel title={title} description={description} action={<LabelTag tone={topLevel.tone} label={topLevel.label} />}>
+    <SectionPanel title={title} description={description} action={<LabelTag tone={topLevel.tone} label={t(topLevel.label)} />}>
       <GdsStack gap="md">
         {error ? <InlineAlert title="That did not work" message={error} severity="error" /> : null}
         {lostOwn.length > 0 ? (
           <InlineAlert
-            title={`A ${noun} was lost at the library`}
-            message={`The library no longer has ${lostOwn.map((item) => `"${item.name}"`).join(', ')}. This event keeps showing it, from what it saved. Keep it as this event's own ${noun}, or remove it.`}
+            title={t('A {item} was lost at the library', { item })}
+            message={t("The library no longer has {names}. This event keeps showing it, from what it saved. Keep it as this event's own {item}, or remove it.", { names: lostOwn.map((lost) => `"${lost.name}"`).join(', '), item })}
             severity="warning"
           />
         ) : null}
         {lostInherited.length > 0 ? (
           <InlineAlert
-            title={`A ${noun} was lost at the library`}
-            message={`${parentName ? `${parentName[0].toUpperCase()}${parentName.slice(1)}` : 'The library'} uses ${lostInherited.map((item) => `"${item.name}"`).join(', ')}, which the library no longer has. It is still shown here, from what the event saved. To stop showing it, replace the default with a ${noun} of your own.`}
+            title={t('A {item} was lost at the library', { item })}
+            message={t('{parent} uses {names}, which the library no longer has. It is still shown here, from what the event saved. To stop showing it, replace the default with a {item} of your own.', { parent: capital(t(parentName ?? 'the library')), names: lostInherited.map((lost) => `"${lost.name}"`).join(', '), item })}
             severity="warning"
           />
         ) : null}
 
         {effective.length === 0 ? (
-          <StateBlock variant="empty" title={`No ${noun} is used here`} description={mode === 'none' ? `You chose to show no ${noun} here.` : `There is no ${noun} to use yet. Pick one or upload one.`} />
+          <StateBlock variant="empty" title={t('No {item} is used here', { item })} description={t(mode === 'none' ? 'You chose to show no {item} here.' : 'There is no {item} to use yet. Pick one or upload one.', { item })} />
         ) : (
           <GdsGrid columns="auto-fill" minColumnWidth="aside" gap="md">
             {effective.map((item) => (
@@ -135,12 +140,12 @@ export default function SlotPanel({ title, description, noun, parentName, value,
             ))}
           </GdsGrid>
         )}
-        {effective.length > 1 ? <MetadataText>More than one {noun} is used here: a user sees one of them, picked at random.</MetadataText> : null}
+        {effective.length > 1 ? <MetadataText>{t('More than one {item} is used here: a user sees one of them, picked at random.', { item })}</MetadataText> : null}
 
         {own.items.length > 0 && parentName && defaultItems.length > 0 ? (
           <AdminCheckbox
             name={`use-default-${title}`}
-            label={`Also use the ${noun} from ${parentName}`}
+            label={t('Also use the {item} from {parent}', { item, parent: t(parentName) })}
             checked={own.useDefault}
             disabled={busy}
             onChange={() => void save(own.items, !own.useDefault)}
@@ -152,11 +157,11 @@ export default function SlotPanel({ title, description, noun, parentName, value,
             <>
               <AdminSelect
                 name={`pick-${title}`}
-                label={`Pick a ${noun} from the library`}
+                label={t('Pick a {item} from the library', { item })}
                 value={pick}
                 onChange={(next) => setPick(typeof next === 'string' ? next : '')}
                 data={pickable.map((item) => ({ value: item.id, label: item.name }))}
-                placeholder={`Choose a ${noun}`}
+                placeholder={t('Choose a {item}', { item })}
                 allowDeselect
               />
               <SemanticButton

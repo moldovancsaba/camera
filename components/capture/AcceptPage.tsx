@@ -162,9 +162,10 @@ export default function AcceptPage({
                         rel="noopener noreferrer"
                         aria-label={t('accept.newTab', { text: item.text })}
                         onClick={(event) => event.stopPropagation()}
-                        ml={6}
                         fw={800}
                         td="underline"
+                        // It stands beside the text, not inside a sentence, so it is a full 44 px to tap; the negative margin keeps the line as high as it was.
+                        style={{ alignItems: 'center', display: 'inline-flex', justifyContent: 'center', marginBlock: -10, minHeight: 44, minWidth: 44, verticalAlign: 'middle' }}
                       >
                         ↗
                       </Anchor>
