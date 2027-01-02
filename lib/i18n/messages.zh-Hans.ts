@@ -187,6 +187,7 @@ export const zhHans: Record<MessageKey, string> = {
   "flow.signin.hint": "使用一个浏览器选项卡登录，或重试。",
   "err.imageSize": "照片大小不受支持",
   "err.rate": "请求太多，请稍后重试",
+  "err.eventInactive": '此活动目前不接受照片。',
   "err.internal": "服务器内部错误",
   "err.network": "无法到达服务器。检查您的互联网连接，然后重试。",
   "meta.capture.description": "{name} 的照片和分享。",

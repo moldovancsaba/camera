@@ -199,6 +199,7 @@ export const hi: Record<MessageKey, string> = {
   "err.imageType": "फोटो JPEG, PNG या WebP छवि होनी चाहिए",
   "err.imageSize": "फोटो का आकार असमर्थित है",
   "err.rate": "बहुत सारे अनुरोध, कृपया बाद में पुनः प्रयास करें",
+  "err.eventInactive": 'यह कार्यक्रम अभी फ़ोटो स्वीकार नहीं कर रहा है।',
   "err.internal": "आंतरिक सर्वर त्रुटि",
   "err.network": "सर्वर तक नहीं पहुंच सका। अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
   "meta.capture.description": "तस्वीरें और {name} के लिए साझा करना।",

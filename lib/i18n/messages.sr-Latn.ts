@@ -187,6 +187,7 @@ export const srLatn: Record<MessageKey, string> = {
   "flow.signin.hint": "Koristite jednu karticu pregledača za prijavljivanje ili pokušajte ponovo.",
   "err.imageSize": "Fotografija ima nepodržanu veličinu",
   "err.rate": "Previše zahteva, pokušajte ponovo kasnije",
+  "err.eventInactive": 'Ovaj događaj trenutno ne prima fotografije.',
   "err.internal": "Interna greška servera",
   "err.network": "Nije moguće doći do servera. Proverite internet vezu i pokušajte ponovo.",
   "meta.capture.description": "Fotografije i deljenje za {name}.",

@@ -7,14 +7,15 @@
  * hiddenFromPartner: true and clearing all eventIds. The submission
  * remains in the database but is hidden from partner-level views.
  * 
- * Auth: Requires admin session
+ * Auth: a global admin, or a manager of the partner that the photo's event belongs to. The event decides, not the partner id kept with the photo.
  */
 
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { COLLECTIONS } from '@/lib/db/schemas';
 import { ObjectId } from 'mongodb';
-import { withErrorHandler, requireAuth, apiSuccess, apiBadRequest, apiNotFound } from '@/lib/api';
+import { deletedCollection } from '@/lib/db/archive';
+import { withErrorHandler, requireAuth, apiSuccess, apiBadRequest, apiForbidden, apiNotFound } from '@/lib/api';
 import { assertPartnerWorkspaceAccess, isGlobalAdminSession } from '@/lib/partners/authorization';
 import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
 
@@ -30,7 +31,8 @@ export const DELETE = withErrorHandler(async (
   }
 
   const db = await connectToDatabase();
-  if (!isGlobalAdminSession(session)) {
+  const globalAdmin = isGlobalAdminSession(session);
+  if (!globalAdmin) {
     await assertPartnerWorkspaceAccess(db, session, partnerId, 'manager');
   }
 
@@ -46,6 +48,19 @@ export const DELETE = withErrorHandler(async (
   // Verify submission belongs to this partner
   if (submission.partnerId !== partnerId) {
     throw apiBadRequest('Submission does not belong to this partner');
+  }
+
+  if (!globalAdmin) {
+    // The events the photo is or was in; "remove from event" keeps the id in hiddenFromEvents. A deleted event still says whose photo it was.
+    const eventIds = [submission.eventId, ...(submission.eventIds ?? []), ...(submission.hiddenFromEvents ?? [])].filter((id): id is string => typeof id === 'string' && id !== '');
+    const filter = { eventId: { $in: eventIds } };
+    const options = { projection: { partnerId: 1 } };
+    const events = eventIds.length === 0 ? [] : [
+      ...(await db.collection(COLLECTIONS.EVENTS).find(filter, options).toArray()),
+      ...(await deletedCollection(db, COLLECTIONS.EVENTS).find(filter, options).toArray()),
+    ];
+    if (events.length === 0) throw apiForbidden('Only a global admin can hide this photo');
+    if (!events.some((event) => event.partnerId === partnerId)) throw apiBadRequest('Submission does not belong to this partner');
   }
 
   // Hide from partner: set hiddenFromPartner flag and clear eventIds

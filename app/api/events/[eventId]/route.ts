@@ -45,6 +45,7 @@ import { loadEventTexts } from '@/lib/i18n/overrides';
 import { storedPartnerPictures, withPartnerPictures } from '@/lib/events/partner-pictures';
 import { sanitizeCheckboxes, withShownCheckboxes } from '@/lib/events/consent';
 import { eventGetsDefaults, getDefaultsRollout } from '@/lib/admin/defaults-rollout';
+import { pickGuestFields } from '@/lib/events/guest-payload';
 import { loadEventTheme } from '@/lib/theme/load';
 import { brokenAddresses, withoutBroken } from '@/lib/media/pictures';
 import { needsThemeRefresh, refreshEventTheme } from '@/lib/theme/refresh';
@@ -109,7 +110,8 @@ export const maxDuration = 60;
 /**
  * GET /api/events/[eventId]
  * Retrieve event details by MongoDB _id, event UUID, or short-url slug.
- * Public capture needs read access for active events without authentication.
+ * An active event can be read without signing in, as the capture page reads it: the fields of lib/events/guest-payload.ts.
+ * The stored event needs access to it: a global admin, or an active assignment to the event's partner.
  */
 export const GET = withErrorHandler(async (
   request: NextRequest,
@@ -152,7 +154,14 @@ export const GET = withErrorHandler(async (
   // Populate frame details for assigned frames
   // This enriches event.frames[] with full frame data (name, thumbnailUrl, etc.)
   // A guest is not sent a frame whose picture is gone (issue 514); an admin still sees every frame, to fix it.
-  const forGuest = request.nextUrl.searchParams.get('audience') === 'guest';
+  // Everyone without access to the event gets the capture page's answer, whatever they ask for (lib/events/guest-payload.ts); the stored event goes to people who manage it.
+  const audienceGuest = request.nextUrl.searchParams.get('audience') === 'guest';
+  const fullAccess = !audienceGuest && Boolean(session) &&
+    (isGlobalAdminSession(session) || (await getPartnerScopedAccessForEvent(db, event._id.toString(), session!, 'viewer')).allowed);
+  const forGuest = !fullAccess;
+  if (forGuest && !audienceGuest) {
+    logInfo('events.public_read_trimmed', 'Event read without access to it: answered as the capture page', { eventRef: event._id.toString().slice(-8), signedIn: Boolean(session) });
+  }
   const eventPartner = typeof event.partnerId === 'string' && event.partnerId
     ? await db.collection(COLLECTIONS.PARTNERS).findOne({ partnerId: event.partnerId })
     : null;
@@ -297,40 +306,39 @@ export const GET = withErrorHandler(async (
       return !forGuest || typeof imageUrl !== 'string' || !brokenPictures.has(imageUrl);
     }),
   );
-  return apiSuccess({
-    event: shown({
-      ...publicEvent,
-      frameSelectionTiles,
-      theme: await loadEventTheme(db, event as unknown as Record<string, unknown>),
-      // A guest gets the consent checkboxes that are switched on only (issue 558): a page whose checkboxes are all off is not a step, and the acceptance on the Who-are-you page is the effective value (event, partner, standard).
-      ...(forGuest ? { customPages: withShownCheckboxes(withPartnerPictures(withDefaultJourneyPages((guestSafeEvent.customPages ?? []) as Parameters<typeof withDefaultJourneyPages>[0], { vettingRequired, consentDefault, language, hasWelcomeScreen, texts, defaultOrders: guestSafeEvent.defaultPageOrders as Record<string, number> | undefined, documents: chosenDocuments(checkboxes) }), partnerPictures)), acceptanceOnWhoAreYou: checkboxes.acceptance.shown } : {}),
-      photoVettingRequired: vettingRequired,
-      // How the photo is taken (issue 547): the event's own choice, else its partner's, else the standard. `cameraMode` stays the stored choice, which the editor shows.
-      effectiveCameraMode: effectiveCameraMode(event as { cameraMode?: unknown }, partner),
-      // Whether the capture page asks for the permission to show the photo in the public gallery (issue 554): the event's own choice, else its partner's, else not. `galleryConsent` stays the stored choice, which the editors show.
-      effectiveGalleryConsent: effectiveGalleryConsent(event as { galleryConsent?: unknown }, partner),
-      // Whether the permission to show the photo in the public gallery, and the acceptance sentence on the Who-are-you page, must be ticked (issue 558); the editors also read the effective value of every kind, for the event and for its partner alone ("Same as the partner").
-      effectiveGalleryRequired: checkboxes.gallery.required,
-      effectiveAcceptanceRequired: checkboxes.acceptance.required,
-      ...(forGuest ? {} : { effectiveCheckboxes: checkboxes, partnerCheckboxes: effectiveCheckboxes(null, partner) }),
-      // Whether the event sends the welcome e-mail (epic 463): the capture page tells the server who registered only when it does.
-      welcomeEmailEnabled: normalizeSubmissionEmailPolicy(event.notifications, language).types.welcome.enabled,
-      // Whether the capture page records the anonymous journey (issue 521, phase 2): the owner's global kill switch, on unless switched off (lib/journey/setting.ts). Only the guest answer carries it, and the page records nothing unless it is exactly true.
-      ...(forGuest ? { journeyRecording: await journeyRecordingEnabled(db) } : {}),
-      // What decides which default pages this event gets (lib/events/journey.ts): the page editor builds the journey from it.
-      journeyContext: { vettingRequired, consentDefault, language, hasWelcomeScreen, texts, ...(chosenDocuments(checkboxes) ? { documents: chosenDocuments(checkboxes) } : {}), ...(guestSafeEvent.defaultPageOrders ? { defaultOrders: guestSafeEvent.defaultPageOrders as Record<string, number> } : {}) },
-      ...(forGuest && journeyTest ? { journeyTest } : {}),
-      ...(!forGuest && typeof effectiveTemplateName === 'string' ? { effectiveExperienceTemplateName: effectiveTemplateName } : {}),
-      _id: event._id.toString(),
-      // The generated-frame response also carries mapped message-frame compositions; generatedFrameEnabled gates only the generated fallback.
-      generatedFrame: captureFrameOf({
-        frames: guestSafeEvent.frames as EventFrameAssignment[] | undefined,
-        generatedFrameEnabled: event.generatedFrameEnabled === true,
-        frameDesign: frameDesign as Parameters<typeof captureFrameOf>[0]['frameDesign'],
-        frameSelection: guestSafeEvent.frameSelection as Parameters<typeof captureFrameOf>[0]['frameSelection'],
-      }),
-    })
+  const answer = shown({
+    ...publicEvent,
+    frameSelectionTiles,
+    theme: await loadEventTheme(db, event as unknown as Record<string, unknown>),
+    // A guest gets the consent checkboxes that are switched on only (issue 558): a page whose checkboxes are all off is not a step, and the acceptance on the Who-are-you page is the effective value (event, partner, standard).
+    ...(forGuest ? { customPages: withShownCheckboxes(withPartnerPictures(withDefaultJourneyPages((guestSafeEvent.customPages ?? []) as Parameters<typeof withDefaultJourneyPages>[0], { vettingRequired, consentDefault, language, hasWelcomeScreen, texts, defaultOrders: guestSafeEvent.defaultPageOrders as Record<string, number> | undefined, documents: chosenDocuments(checkboxes) }), partnerPictures)), acceptanceOnWhoAreYou: checkboxes.acceptance.shown } : {}),
+    photoVettingRequired: vettingRequired,
+    // How the photo is taken (issue 547): the event's own choice, else its partner's, else the standard. `cameraMode` stays the stored choice, which the editor shows.
+    effectiveCameraMode: effectiveCameraMode(event as { cameraMode?: unknown }, partner),
+    // Whether the capture page asks for the permission to show the photo in the public gallery (issue 554): the event's own choice, else its partner's, else not. `galleryConsent` stays the stored choice, which the editors show.
+    effectiveGalleryConsent: effectiveGalleryConsent(event as { galleryConsent?: unknown }, partner),
+    // Whether the permission to show the photo in the public gallery, and the acceptance sentence on the Who-are-you page, must be ticked (issue 558); the editors also read the effective value of every kind, for the event and for its partner alone ("Same as the partner").
+    effectiveGalleryRequired: checkboxes.gallery.required,
+    effectiveAcceptanceRequired: checkboxes.acceptance.required,
+    ...(forGuest ? {} : { effectiveCheckboxes: checkboxes, partnerCheckboxes: effectiveCheckboxes(null, partner) }),
+    // Whether the event sends the welcome e-mail (epic 463): the capture page tells the server who registered only when it does.
+    welcomeEmailEnabled: normalizeSubmissionEmailPolicy(event.notifications, language).types.welcome.enabled,
+    // Whether the capture page records the anonymous journey (issue 521, phase 2): the owner's global kill switch, on unless switched off (lib/journey/setting.ts). Only the guest answer carries it, and the page records nothing unless it is exactly true.
+    ...(forGuest ? { journeyRecording: await journeyRecordingEnabled(db) } : {}),
+    // What decides which default pages this event gets (lib/events/journey.ts): the page editor builds the journey from it.
+    journeyContext: { vettingRequired, consentDefault, language, hasWelcomeScreen, texts, ...(chosenDocuments(checkboxes) ? { documents: chosenDocuments(checkboxes) } : {}), ...(guestSafeEvent.defaultPageOrders ? { defaultOrders: guestSafeEvent.defaultPageOrders as Record<string, number> } : {}) },
+    ...(forGuest && journeyTest ? { journeyTest } : {}),
+    ...(!forGuest && typeof effectiveTemplateName === 'string' ? { effectiveExperienceTemplateName: effectiveTemplateName } : {}),
+    _id: event._id.toString(),
+    // The generated-frame response also carries mapped message-frame compositions; generatedFrameEnabled gates only the generated fallback.
+    generatedFrame: captureFrameOf({
+      frames: guestSafeEvent.frames as EventFrameAssignment[] | undefined,
+      generatedFrameEnabled: event.generatedFrameEnabled === true,
+      frameDesign: frameDesign as Parameters<typeof captureFrameOf>[0]['frameDesign'],
+      frameSelection: guestSafeEvent.frameSelection as Parameters<typeof captureFrameOf>[0]['frameSelection'],
+    }),
   });
+  return apiSuccess({ event: fullAccess ? answer : pickGuestFields(answer) });
 });
 
 /**

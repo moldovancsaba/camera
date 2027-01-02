@@ -199,6 +199,7 @@ export const hr: Record<MessageKey, string> = {
   "err.imageType": "Fotografija mora biti JPEG, PNG ili WebP slika",
   "err.imageSize": "Fotografija ima nepodržanu veličinu",
   "err.rate": "Previše zahtjeva, pokušajte ponovo kasnije",
+  "err.eventInactive": 'Ovaj događaj trenutačno ne prima fotografije.',
   "err.internal": "Interna pogreška poslužitelja",
   "err.network": "Nije moguće doći do poslužitelja. Provjerite internetsku vezu i pokušajte ponovno.",
   "meta.capture.description": "Fotografije i dijeljenje za {name}.",

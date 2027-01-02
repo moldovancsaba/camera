@@ -31,7 +31,7 @@ interface Harness {
 function mockDeps(
   t: TestContext,
   head: (url: string) => Promise<{ size: number; contentType: string }>,
-  extra: { event?: Record<string, unknown>; partner?: Record<string, unknown> | null; session?: Record<string, unknown> | null } = {}
+  extra: { event?: Record<string, unknown> | null; prior?: Record<string, unknown>; partner?: Record<string, unknown> | null; session?: Record<string, unknown> | null } = {}
 ): Harness {
   const h: Harness = { inserted: [], uploads: 0, heads: [], puts: [] };
   t.mock.module('@/lib/api', { exports: { ...apiReal, optionalAuth: async () => extra.session ?? null } });
@@ -40,6 +40,8 @@ function mockDeps(
       connectToDatabase: async () => ({
         collection: (name: string) => ({
           findOne: async () => {
+            if (name === 'submissions' && extra.prior) return extra.prior;
+            if (name === 'events' && extra.event === null) return null;
             if (name === 'events') return { _id: 'event-1', name: 'Test event', ...(extra.event ?? {}) };
             if (name === 'partners') return extra.partner ?? null;
             if (name === 'camera_original_assets') {
@@ -139,23 +141,65 @@ const silence = () => {
   };
 };
 
-test('a legacy non-event submission without a distinct original keeps the composite as the original', async (t) => {
+/** One POST with the log lines it wrote, and what reached the store and the database. */
+async function post(t: TestContext, caseId: string, body: Record<string, unknown>, extra: Parameters<typeof mockDeps>[2] = {}) {
   const restore = withStoreToken();
   const quiet = silence();
+  const lines: string[] = [];
+  console.log = console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
   try {
-    const h = mockDeps(t, goodHead);
-    const { POST } = await importRouteModule('legacy');
-    const response = await POST(submissionRequest({ eventId: null, originalImageUrl: null, originalImageWidth: null, originalImageHeight: null, reframe: null }));
-    assert.equal(response.status, 201);
-    assert.equal(h.inserted.length, 1);
-    assert.equal(h.inserted[0].originalImageUrl, COMPOSITE);
-    assert.equal(h.inserted[0].finalImageUrl, COMPOSITE);
-    assert.equal('reframe' in h.inserted[0], false);
-    assert.equal(h.heads.length, 0, 'nothing is looked up');
+    const h = mockDeps(t, goodHead, extra);
+    const { POST } = await importRouteModule(caseId);
+    const response = await POST(submissionRequest(body));
+    return { h, status: response.status, body: await response.json(), log: lines.join('\n') };
   } finally {
     quiet();
     restore();
   }
+}
+
+for (const [caseId, body, extra, status, error] of [
+  ['no-event', { eventId: null }, {}, 404, /Event/],
+  ['unknown-event', { eventId: 'nobody-knows-it' }, { event: null }, 404, /Event/],
+  ['switched-off', {}, { event: { isActive: false } }, 409, /not taking photos right now/],
+  ['not-an-image', { imageData: 'data:text/html;base64,AAAA' }, {}, 400, /JPEG, PNG or WebP/],
+  ['no-data-url', { imageData: 'https://example.com/a.jpg' }, {}, 400, /JPEG, PNG or WebP/],
+  ['too-large', { imageData: `data:image/jpeg;base64,${'A'.repeat(12 * 1024 * 1024)}` }, {}, 413, /too large/],
+] as const) {
+  test(`a photo is refused before anything is uploaded or stored: ${caseId}`, async (t) => {
+    const result = await post(t, caseId, body, extra);
+    assert.equal(result.status, status);
+    assert.match(result.body.error, error);
+    assert.deepEqual([result.h.uploads, result.h.puts.length, result.h.inserted.length], [0, 0, 0]);
+    assert.equal(result.log.includes('submissions.rejected_no_event'), status === 404 || status === 409);
+  });
+}
+
+test('a photo that is already saved is answered again after its event was switched off', async (t) => {
+  const result = await post(t, 'switched-off-retry', {}, { event: { isActive: false }, prior: { _id: 'sub-1', eventId: EVENT, originalImageUrl: ORIGINAL, imageUrl: COMPOSITE } });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.data.submission._id, 'sub-1');
+  assert.equal(result.h.inserted.length, 0);
+});
+
+test('the event and partner names stored with a photo come from the event; what an open page sends is not used', async (t) => {
+  const event = { eventId: EVENT, name: 'Derby', partnerId: 'P1', partnerName: 'Old name' };
+  const spoofed = await post(t, 'labels-other', { eventName: 'Other', partnerId: 'P2', partnerName: 'Other club' }, { event, partner: { partnerId: 'P1', name: 'Club' } });
+  assert.equal(spoofed.status, 201);
+  const stored = ({ eventId, eventIds, eventName, partnerId, partnerName }: Record<string, unknown>) => ({ eventId, eventIds, eventName, partnerId, partnerName });
+  const expected = { eventId: EVENT, eventIds: [EVENT], eventName: 'Derby', partnerId: 'P1', partnerName: 'Club' };
+  assert.deepEqual(stored(spoofed.h.inserted[0]), expected);
+  assert.match(spoofed.log, /submissions\.client_labels_ignored/);
+});
+
+test('a page that sends the right names, or none, saves the same photo and logs nothing', async (t) => {
+  const event = { eventId: EVENT, name: 'Derby', partnerId: 'P1' };
+  process.env.SESSION_SECRET = 'a1b2c3'.repeat(8);
+  t.after(() => { delete process.env.SESSION_SECRET; });
+  const same = await post(t, 'labels-same', { eventName: 'Derby', partnerId: 'P1', partnerName: 'Club' }, { event, partner: { partnerId: 'P1', name: 'Club' } });
+  assert.equal(same.status, 201);
+  assert.doesNotMatch(same.log, /client_labels_ignored/);
+  assert.match(same.body.data.pledgeLookupKey, /^[A-Za-z0-9_-]{43}$/, 'the key for the photo’s own link; every other test here saves without one');
 });
 
 test('a verified original is stored privately with its true size, type and the reframe record; the composite stays the public image', async (t) => {

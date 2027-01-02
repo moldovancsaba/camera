@@ -187,6 +187,7 @@ export const zhHant: Record<MessageKey, string> = {
   "flow.overlay.saving": "正在儲存您的照片...",
   "err.imageSize": "照片大小不受支援",
   "err.rate": "要求太多，請稍後重試",
+  "err.eventInactive": '此活動目前不接受照片。',
   "err.internal": "伺服器內部錯誤",
   "err.network": "無法到達伺服器。檢查您的網路連接，然後再試一次。",
   "meta.capture.description": "{name} 的照片和分享。",

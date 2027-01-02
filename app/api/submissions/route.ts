@@ -29,9 +29,11 @@ import { photoVettingRequired } from '@/lib/events/photo-vetting';
 import { photoModerationPrecheckEnabled } from '@/lib/events/photo-moderation';
 import { effectiveGalleryConsent, galleryChoice } from '@/lib/events/gallery-consent';
 import { effectiveCheckboxes } from '@/lib/events/checkbox-settings';
-import { GALLERY_MISSING_MESSAGE, mayRefuse, missingRequiredConsent, type GuardEvent } from '@/lib/events/consent-guard';
+import { GALLERY_MISSING_MESSAGE, mayRefuse, missingRequiredConsent } from '@/lib/events/consent-guard';
 import { eventGetsDefaults, getDefaultsRollout } from '@/lib/admin/defaults-rollout';
-import { guestIdentity, newShareToken, storePendingPhoto } from '@/lib/photo-vetting/pending';
+import { guestIdentity, newShareToken, parseImageDataUrl, PENDING_PHOTO_MAX_BYTES, storePendingPhoto } from '@/lib/photo-vetting/pending';
+import { pledgeLookupKey } from '@/lib/savetheworld/lookup-key';
+import { findSubmissionEvent, submissionLabels, type SubmissionPartner } from '@/lib/submissions/event-context';
 import { awaitingGuestContact, finalizedGuestContact, guestEmailOf, incompleteContactErasure } from '@/lib/submissions/guest-contact';
 import {
   COLLECTIONS,
@@ -61,20 +63,6 @@ import type { ImageCopy } from '@/lib/db/schemas';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
-interface EventLookupFilter {
-  $or: Array<Record<string, unknown>>;
-}
-
-function buildEventLookupFilterByIdentifier(eventId: string): EventLookupFilter {
-  const normalized = eventId.trim();
-  const query: EventLookupFilter = { $or: [{ eventId: normalized }, { shortUrlSlug: normalized }] };
-
-  if (ObjectId.isValid(normalized)) {
-    query.$or.push({ _id: new ObjectId(normalized) });
-  }
-
-  return query;
-}
 
 function getSubmissionMongoIdString(id: unknown): string {
   if (typeof id === 'string' && id.trim()) {
@@ -90,7 +78,7 @@ function getSubmissionMongoIdString(id: unknown): string {
 
 /**
  * POST /api/submissions
- * Save a new photo submission
+ * Save a new photo of an event. Without a known event there is no photo (404); a switched-off event takes no new one (409).
  * 
  * Optional event-flow data:
  * - userInfo: {name, email} collected from 'who-are-you' pages
@@ -111,10 +99,11 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     const { 
       imageData, 
       frameId, 
-      eventId, 
-      eventName, 
-      partnerId, 
-      partnerName, 
+      // Which event the photo is for. The names and the partner an open page may also send are not used: they come from the event.
+      eventId: claimedEventId,
+      eventName: claimedEventName,
+      partnerId: claimedPartnerId,
+      partnerName: claimedPartnerName,
       imageWidth, 
       imageHeight,
       // The pure full-frame camera image the browser uploaded straight to Blob (camera#210), its
@@ -146,36 +135,50 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   if (!imageData) {
     throw apiBadRequest('Image data is required');
   }
-  if (eventId && (typeof claimedCaptureId !== 'string' || !/^[a-f0-9]{24}$/i.test(claimedCaptureId))) {
+  const photo = parseImageDataUrl(imageData);
+  if (!photo) {
+    throw apiBadRequest('The photo must be a JPEG, PNG or WebP image');
+  }
+  if (Buffer.byteLength(photo.base64, 'base64') > PENDING_PHOTO_MAX_BYTES) {
+    throw apiError('The photo is too large', 413);
+  }
+
+  // Every photo belongs to an event. What applies to it (photo vetting, camera#266, consent, names) is read from the event, never from the client.
+  const db = await connectToDatabase();
+  const vettingEvent = await findSubmissionEvent(db, claimedEventId);
+  if (!vettingEvent) {
+    logWarn('submissions.rejected_no_event', 'A photo without a known event was refused', { reason: 'missing' });
+    throw apiNotFound('Event');
+  }
+  if (typeof claimedCaptureId !== 'string' || !/^[a-f0-9]{24}$/i.test(claimedCaptureId)) {
     throw apiBadRequest('The original photo capture id is missing or invalid. Please retry the photo.');
   }
   if (claimedCaptureSecret !== undefined && !isWellFormedCaptureSecret(claimedCaptureSecret)) {
     throw apiBadRequest('Invalid capture secret');
   }
-  const captureSubmissionId = eventId ? new ObjectId(String(claimedCaptureId)) : new ObjectId();
-
-  // Photo vetting (camera#266): read from the event, never from the client. A vetted event saves the photo pending, with nothing public.
-  const db = await connectToDatabase();
-  const vettingEvent =
-    typeof eventId === 'string' && eventId.trim()
-      ? ((await db.collection(COLLECTIONS.EVENTS).findOne(buildEventLookupFilterByIdentifier(eventId), {
-          projection: { eventId: 1, messmassEventId: 1, photoVetting: 1, photoModerationPrecheck: 1, galleryConsent: 1, partnerId: 1, consentSettings: 1, acceptanceOnWhoAreYou: 1, customPages: 1, journeyDefaults: 1, defaultPageOrders: 1, shortUrlSlug: 1, generatedFrameEnabled: 1, frames: 1, frameDesign: 1 },
-        })) as (GuardEvent & { _id: unknown; galleryConsent?: unknown; partnerId?: unknown; journeyDefaults?: unknown; photoModerationPrecheck?: { enabled?: unknown } }) | null)
-      : null;
+  const captureSubmissionId = new ObjectId(claimedCaptureId);
+  // For the person who took the photo: with this key their thank-you link opens it on savetheworld. None without a signing key; the photo saves all the same.
+  const pledgeKey = pledgeLookupKey(captureSubmissionId.toHexString());
+  const lookup = pledgeKey ? { pledgeLookupKey: pledgeKey } : {};
   const vetted = photoVettingRequired(vettingEvent);
   // Source attribution is accepted only when it names a real tracked link for this event (or its own short address).
   // The raw query string is never stored as a label or analytics key.
   let sourceLinkSlug: string | null = null;
-  if (typeof claimedSourceSlug === 'string' && /^[a-z0-9-]{1,32}$/.test(claimedSourceSlug) && vettingEvent?._id) {
+  if (typeof claimedSourceSlug === 'string' && /^[a-z0-9-]{1,32}$/.test(claimedSourceSlug)) {
     const sourceLink = await db.collection(COLLECTIONS.SHORT_LINKS).findOne({ slug: claimedSourceSlug, eventId: String(vettingEvent._id) }, { projection: { _id: 1 } });
     const isOwnShortLink = (vettingEvent as { shortUrlSlug?: unknown }).shortUrlSlug === claimedSourceSlug;
     if (sourceLink || isOwnShortLink) sourceLinkSlug = claimedSourceSlug;
   }
   // The partner's defaults for the public gallery permission and the other checkbox settings (issues 554 and 558): read from the event's partner, never from what the page says it asked.
   const settingsPartner =
-    vettingEvent && typeof vettingEvent.partnerId === 'string' && vettingEvent.partnerId
-      ? ((await db.collection(COLLECTIONS.PARTNERS).findOne({ partnerId: vettingEvent.partnerId }, { projection: { galleryConsent: 1, acceptanceOnWhoAreYou: 1, consentSettings: 1 } })) as { galleryConsent?: unknown; acceptanceOnWhoAreYou?: unknown; consentSettings?: unknown } | null)
+    typeof vettingEvent.partnerId === 'string' && vettingEvent.partnerId
+      ? ((await db.collection(COLLECTIONS.PARTNERS).findOne({ partnerId: vettingEvent.partnerId }, { projection: { name: 1, galleryConsent: 1, acceptanceOnWhoAreYou: 1, consentSettings: 1 } })) as SubmissionPartner | null)
       : null;
+  const labels = submissionLabels(vettingEvent, settingsPartner, String(claimedEventId));
+  const { eventId } = labels;
+  if ((claimedEventName && claimedEventName !== labels.eventName) || (claimedPartnerId && claimedPartnerId !== labels.partnerId) || (claimedPartnerName && claimedPartnerName !== labels.partnerName)) {
+    logWarn('submissions.client_labels_ignored', 'The names sent with a photo differ from its event and were not used', { eventRef: eventId.slice(-8) });
+  }
   // Whether the event asks for the user's own permission to show the photo in the public gallery (issue 554): from the event's setting and its partner's, never from what the page says it asked.
   const gallerySetting = effectiveGalleryConsent(vettingEvent, settingsPartner);
   const galleryRequired = effectiveCheckboxes(vettingEvent, settingsPartner).gallery.checked;
@@ -183,7 +186,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   // Required consent no longer blocks the established upload. Keep the check as a retention signal:
   // the photo stays private while consent is missing and is deleted after 24 hours if none arrives.
   let consentRefusal: string | null = null;
-  if (vettingEvent && mayRefuse(vettingEvent, settingsPartner)) {
+  if (mayRefuse(vettingEvent, settingsPartner)) {
     consentRefusal = missingRequiredConsent(
       vettingEvent,
       settingsPartner,
@@ -205,7 +208,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
             return { size: found.size, contentType: found.contentType };
           },
         });
-    if (eventId && originalCheck.kind === 'none') {
+    if (originalCheck.kind === 'none') {
       throw apiBadRequest('The original photo is missing. Please take the photo again.');
     }
     if (originalCheck.kind === 'invalid') {
@@ -213,12 +216,12 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     }
     if (originalCheck.kind === 'unverified') {
       logWarn('submissions.original_unverified', 'The claimed original image could not be confirmed; the submission was rejected for retry', {
-        eventId: typeof eventId === 'string' ? eventId : null,
+        eventId,
       });
       throw apiBadRequest('The original photo could not be verified. Please retry the photo.');
     }
     const verifiedOriginal = originalCheck.kind === 'ok' ? originalCheck.original : null;
-    if (eventId && verifiedOriginal && !isCaptureOriginalBlobUrl(verifiedOriginal.url, {
+    if (verifiedOriginal && !isCaptureOriginalBlobUrl(verifiedOriginal.url, {
       eventId,
       captureId: claimedCaptureId,
       storeHost: blobStoreHostFromToken(process.env.BLOB_READ_WRITE_TOKEN),
@@ -226,7 +229,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       throw apiBadRequest('The original photo does not match this capture. Please take the photo again.');
     }
 
-    if (eventId && verifiedOriginal) {
+    if (verifiedOriginal) {
       const priorSubmission = await db.collection(COLLECTIONS.SUBMISSIONS).findOne({ _id: captureSubmissionId });
       if (priorSubmission) {
         if (priorSubmission.eventId !== eventId || priorSubmission.originalImageUrl !== verifiedOriginal.url) {
@@ -239,12 +242,19 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
         });
         const pending = priorSubmission.reviewStatus === 'pending_review';
         return apiCreated({
+          ...lookup,
           submission: pending
             ? { _id: priorSubmission._id, reviewStatus: 'pending_review', metadata: { emailSent: false } }
             : { _id: priorSubmission._id, imageUrl: priorSubmission.imageUrl, finalImageUrl: priorSubmission.finalImageUrl, reviewStatus: priorSubmission.reviewStatus },
           pending,
         });
       }
+    }
+
+    // Only a new photo needs the event to be open: one that is already saved was answered above, whatever happened to the event since.
+    if (vettingEvent.isActive === false) {
+      logWarn('submissions.rejected_no_event', 'A photo for an event that is switched off was refused', { reason: 'inactive' });
+      throw apiError('This event is not taking photos right now', 409);
     }
 
     // A distinct original always comes with the record of how it was framed, and nothing else
@@ -254,11 +264,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       throw apiBadRequest('The reframe record for the original image is missing or invalid');
     }
 
-    // Convert base64 to buffer and upload to imgbb
-    const base64Data = imageData.split(',')[1]; // Remove data:image/png;base64, prefix
     const uploadResult = vetted
       ? null
-      : await uploadImage(base64Data, {
+      : await uploadImage(photo.base64, {
           name: `submission-${Date.now()}`,
         });
 
@@ -278,7 +286,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     let frameVariant: RecordedFrameVariant | null = null;
     if (!frame && claimedFrameVariant !== undefined && claimedFrameVariant !== null) {
       const claim = sanitizeFrameVariant(claimedFrameVariant, blobStoreHostFromToken(process.env.BLOB_READ_WRITE_TOKEN));
-      const frameEvent = vettingEvent as (typeof vettingEvent & {
+      const frameEvent = vettingEvent as typeof vettingEvent & {
         generatedFrameEnabled?: unknown;
         frames?: Array<{ frameId?: unknown; isActive?: unknown }>;
         frameDesign?: {
@@ -286,8 +294,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
           messageFrames?: Record<string, string | string[]>;
           variants?: Array<{ index?: number | null; message?: string | null; imageUrl?: string; frameId?: string }>;
         };
-      }) | null;
-      if (claim && frameEvent) {
+      };
+      if (claim) {
         const design = frameEvent.frameDesign;
         const stored = design?.variants?.find((variant) =>
           variant.imageUrl === claim.imageUrl && variant.index === claim.index && variant.message === claim.message,
@@ -316,7 +324,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       }
       if (!frameVariant) {
         logWarn('submissions.frame_variant_dropped', 'The claimed frame composition is not current or enabled; saving without it', {
-          eventId: typeof eventId === 'string' ? eventId : null,
+          eventId,
         });
       }
     }
@@ -402,7 +410,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     // rechecks the consent audit, finalized contact, retention fence, and pending-vetting state before any send.
     const moderationPrecheckRequested = vetted
       && photoModerationPrecheckEnabled(vettingEvent)
-      && Boolean(vettingEvent?._id);
+      && Boolean(vettingEvent._id);
     // What the request and the event's setting make of the public gallery choice: `shareOptIn` (eligible for the wall) and the evidence of a ticked box.
     const wall = galleryChoice(gallerySetting, { shareOptIn, publicGalleryConsentVersion }, createdAt, galleryRequired);
     let identity: ReturnType<typeof guestIdentity> = null;
@@ -410,7 +418,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     if (vetted) {
       identity = contactCandidate;
       try {
-        pendingPhoto = await storePendingPhoto(imageData, String(vettingEvent?._id ?? 'event'), { put: (pathname, body, options) => blobPut(pathname, body, options) });
+        pendingPhoto = await storePendingPhoto(imageData, String(vettingEvent._id), { put: (pathname, body, options) => blobPut(pathname, body, options) });
       } catch (storeError) {
         throw apiBadRequest(storeError instanceof Error ? storeError.message : 'The photo could not be stored');
       }
@@ -437,12 +445,9 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
       // Which generated-frame image (and message) this photo used (camera#236)
       ...(frameVariant ? { frameVariant } : {}),
       // Partner/Event context (for gallery filtering)
-      partnerId: partnerId || null,
-      partnerName: partnerName || null,
-      eventId: eventId || null,
-      // Normalize for slideshow + queries: always mirror event UUID into eventIds when present
-      ...(eventId ? { eventIds: [eventId] } : { eventIds: [] }),
-      eventName: eventName || null,
+      ...labels,
+      // Normalize for slideshow + queries: always mirror event UUID into eventIds
+      eventIds: [eventId],
       // A pending photo has no public picture: the composite is made at approval (camera#266).
       ...(uploadResult
         ? {
@@ -474,7 +479,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
                 enabledAtCapture: true as const,
                 status: 'queued' as const,
                 photoUrl: pendingPhoto!.url,
-                eventMongoId: String(vettingEvent!._id),
+                eventMongoId: String(vettingEvent._id),
                 queuedAt: createdAt,
                 attempts: 0,
                 generation: 1,
@@ -547,7 +552,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     // callback that has not yet created its manifest; it never accepts a partial
     // set of copies. A live callback owns the `replicating` lease, so this request
     // asks the guest to retry instead of creating a second ImgBB object.
-    if (eventId && verifiedOriginal) {
+    if (verifiedOriginal) {
       const assets = db.collection(COLLECTIONS.ORIGINAL_ASSETS);
       const backupStartedAt = new Date().toISOString();
       const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -682,13 +687,13 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
     const result = await db.collection('submissions').insertOne(submission);
     const submissionId = getSubmissionMongoIdString(result.insertedId);
-    if (eventId && verifiedOriginal) {
+    if (verifiedOriginal) {
       await db.collection(COLLECTIONS.ORIGINAL_ASSETS).updateOne(
         { _id: captureSubmissionId, eventId, url: verifiedOriginal.url, state: 'verified' },
         { $set: { state: 'attached', submissionId, attachedAt: createdAt, updatedAt: createdAt }, $unset: { expiresAt: '' } },
       );
     }
-    scheduleCounterSync(db, vettingEvent as unknown as Record<string, unknown> | null);
+    scheduleCounterSync(db, vettingEvent as unknown as Record<string, unknown>);
 
     // The "arrived" e-mail (epic 463), when the event has it on and the user's address is already known: after the answer is sent, so it never slows the photo. Without an address yet
     // the finalize call sends it once the contact is saved.
@@ -717,6 +722,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     // A pending photo answers with what the waiting screen needs and nothing public: no picture, no share link (camera#266).
     if (vetted) {
       return apiCreated({
+        ...lookup,
         submission: { _id: result.insertedId, reviewStatus: 'pending_review', metadata: { emailSent: false } },
         pending: true,
       });
@@ -731,7 +737,7 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
     delete clientSafeSubmission.imageCopies;
     delete clientSafeSubmission.captureSecretHash;
 
-    return apiCreated({ submission: clientSafeSubmission });
+    return apiCreated({ ...lookup, submission: clientSafeSubmission });
 });
 
 /**

@@ -14,7 +14,7 @@
 import { NextRequest } from 'next/server';
 import { connectToDatabase } from '@/lib/db/mongodb';
 import { apiBadRequest, apiSuccess, checkRateLimit, RATE_LIMITS, withErrorHandler } from '@/lib/api';
-import { assertInternalMessmassSecret } from '@/lib/messmass/internal';
+import { assertMessmassCapability } from '@/lib/messmass/internal';
 import { markThemeStale, refreshStaleEvents } from '@/lib/theme/refresh';
 
 // Refreshing an event asks messmass once and may draw up to ten images; no new event is started after 40 s.
@@ -25,7 +25,7 @@ const MAX_IDS = 500;
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
-  assertInternalMessmassSecret(request);
+  assertMessmassCapability(request, 'frames');
   await checkRateLimit(request, RATE_LIMITS.INTERNAL_WRITE);
 
   const body = (await request.json().catch(() => null)) as { scope?: unknown; messmassEventIds?: unknown } | null;

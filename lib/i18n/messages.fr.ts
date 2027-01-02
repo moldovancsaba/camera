@@ -199,6 +199,7 @@ export const fr: Record<MessageKey, string> = {
   "err.imageType": "La photo doit être une image JPEG, PNG ou WebP",
   "err.imageSize": "La taille de la photo n'est pas prise en charge",
   "err.rate": "Trop de demandes, veuillez réessayer plus tard",
+  "err.eventInactive": "Cet événement n'accepte pas de photos pour le moment.",
   "err.internal": "Erreur de serveur interne",
   "err.network": "Impossible d'atteindre le serveur. Vérifiez votre connexion Internet et réessayez.",
   "meta.capture.description": "Photos et partage pour {name}.",

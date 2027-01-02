@@ -6,11 +6,14 @@ import { COLLECTIONS } from '@/lib/db/schemas';
 import { assertInternalSavetheworldSecret } from '@/lib/savetheworld/internal';
 import { eventAsksForGalleryPermission } from '@/lib/savetheworld/gallery-asked';
 import { buildWallFilter } from '@/lib/savetheworld/wall';
+import { displayNameOf } from '@/lib/savetheworld/display-name';
+import { verifyPledgeLookupKey } from '@/lib/savetheworld/lookup-key';
+import { logInfo } from '@/lib/observability/logger';
 import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
 
 /**
  * GET /api/internal/savetheworld/pledges?eventId=<mongoId|eventId>&limit=<n>
- * GET /api/internal/savetheworld/pledges?eventId=<mongoId|eventId>&submissionId=<id>
+ * GET /api/internal/savetheworld/pledges?eventId=<mongoId|eventId>&submissionId=<photo id>&k=<key>
  *
  * Service-authed feed of pledge selfies for savetheworld's public "people
  * taking action" wall, newest first.
@@ -20,7 +23,7 @@ import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
  * a missing or `false` flag is never public; legacy photos become public only
  * through the admin's publish-selfies action; an event that asks for the public-gallery permission,
  * issue 554, also needs the ticked-box marker on the photo), and never
- * `userEmail`/`userInfo`. Display name only, and only when the user set one.
+ * `userEmail`/`userInfo`. Display name only, and only when the user set one: never an e-mail address (`displayNameOf`).
  * A submission qualifies only if it has a displayable image; the returned
  * `imageUrl` is `previewImageUrl`, else `finalImageUrl` (the framed
  * composite), else `imageUrl` (the primary public image), never
@@ -28,12 +31,13 @@ import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
  * photo for brand analytics and is never shown publicly.
  *
  * When `submissionId` is present, this instead looks up that ONE submission
- * directly by its `submissionId` field, bypassing the isShareVisible /
+ * by its id (the one camera's thank-you page puts in its link) together with the key `k` of that link
+ * (lib/savetheworld/lookup-key.ts), bypassing the isShareVisible /
  * submissionKind / finalImageUrl filters that gate the public wall listing —
  * this path is for showing the capturer their OWN photo on their OWN private
  * post-selfie screen, not for public display. It still requires the
  * submission to match the given eventId, so one event's savetheworld
- * integration can't fetch an arbitrary submission from a different event.
+ * integration can't fetch an arbitrary submission from a different event. Without the right key the list is empty.
  *
  * Response: { success, data: { pledges: [{ pledgeId, imageUrl, name, createdAt }], total } }
  * `total` is the number of share-visible pledges for the event regardless of
@@ -68,11 +72,11 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   if (submissionId) {
     // Private lookup: the capturer viewing their own just-saved submission.
     // Still scoped to eventId so one event can't pull another event's submission.
-    const submission = await db.collection(COLLECTIONS.SUBMISSIONS).findOne({
-      ...PRIVACY_ERASURE_ACTIVE_FILTER,
-      submissionId,
-      ...eventMatch,
-    });
+    const keyFits = ObjectId.isValid(submissionId) && verifyPledgeLookupKey(submissionId, sp.get('k'));
+    const submission = keyFits
+      ? await db.collection(COLLECTIONS.SUBMISSIONS).findOne({ ...PRIVACY_ERASURE_ACTIVE_FILTER, _id: new ObjectId(submissionId), ...eventMatch })
+      : null;
+    logInfo('savetheworld.pledge_lookup', 'One photo looked up by its link', { outcome: keyFits ? (submission ? 'found' : 'not_found') : sp.get('k') ? 'wrong_key' : 'no_key' });
 
     // A photo that is waiting for approval, or was not approved, has no picture to show yet (camera#270).
     if (!submission || submission.reviewStatus === 'pending_review' || submission.reviewStatus === 'rejected') {
@@ -84,7 +88,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
         {
           pledgeId: submission.submissionId,
           imageUrl: submission.previewImageUrl || submission.finalImageUrl || submission.imageUrl,
-          name: submission.userName || null,
+          name: displayNameOf(submission),
           createdAt: submission.createdAt,
         },
       ],
@@ -104,7 +108,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
     pledges: submissions.map((s) => ({
       pledgeId: s.submissionId,
       imageUrl: s.previewImageUrl || s.finalImageUrl || s.imageUrl,
-      name: s.userName || null,
+      name: displayNameOf(s),
       createdAt: s.createdAt,
     })),
     total,

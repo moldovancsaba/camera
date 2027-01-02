@@ -23,6 +23,8 @@ test('write and read { eventId, submissionId, captureSecret } under the existing
   assert.equal(captureResumeKey('ev1'), 'camera:capture-submission-resume:ev1');
   assert.deepEqual(readCaptureResume(storage, 'ev1'), { eventId: 'ev1', submissionId: SUB, captureSecret });
   assert.equal(captureSecretFor(storage, 'ev1', SUB), captureSecret);
+  writeCaptureResume(storage, { eventId: 'ev1', submissionId: SUB, captureSecret, lookupKey: captureSecret });
+  assert.equal(readCaptureResume(storage, 'ev1')?.lookupKey, captureSecret);
 });
 
 test('another photo, another event or an old entry without a secret gives no secret', () => {

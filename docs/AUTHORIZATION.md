@@ -206,6 +206,10 @@ When writing new code:
 4. if the resource is partner-scoped, resolve partner assignment
 5. enforce `appKey`, `role`, and `isActive`
 
+**Who reads an event.** `GET /api/events/[eventId]` returns the stored event to a global admin and to a person assigned to the event's partner. Everyone else, signed in
+or not, gets the answer of the capture page: the fields listed in `GUEST_EVENT_FIELDS` (`lib/events/guest-payload.ts`) and nothing else, also without `?audience=guest`. A
+field the capture page starts to read must be added to that list (`lib/events/guest-payload.test.ts` checks it).
+
 **Query filters never widen the partner scope.** A list route intersects every filter from the query string with the session's
 accessible partners: `GET /api/events?partnerId=<id>` returns that partner's events only when `<id>` is one of them (a global admin may
 name any partner), and an empty page otherwise, the same answer as `/admin/events`, so the route does not confirm that a partner exists
@@ -234,9 +238,11 @@ Those live in:
 
 - [lib/partners/authorization.ts](../lib/partners/authorization.ts)
 
-### Why not use `@/lib/auth/session` `requireAdmin` in APIs
+### One rule for "global admin"
 
-The `@/lib/api` middleware helpers produce proper 401/403 API responses. The session helper is fine for internal code paths but is not the preferred API-route authorization layer.
+`isGlobalAdminSession` is the one test for a global admin: the `admin` or `superadmin` app role **and** access to the app that was not taken away (`appAccess: false`
+refuses; a session from before the field existed has none and keeps its rights). `requireAdmin` applies the same rule and answers 403. Do not compare `appRole` with an
+admin role anywhere else: `lib/auth/admin-checks.guard.test.ts` fails on it.
 
 ## 9. Common mistakes
 

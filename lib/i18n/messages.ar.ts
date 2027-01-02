@@ -199,6 +199,7 @@ export const ar: Record<MessageKey, string> = {
   "err.imageType": "يجب أن تكون الصورة صورة JPEG أو PNG أو WebP",
   "err.imageSize": "حجم الصورة غير مدعوم",
   "err.rate": "الطلبات كثيرة، يرجى المحاولة لاحقًا",
+  "err.eventInactive": 'لا يستقبل هذا الحدث الصور حاليًا.',
   "err.internal": "خطأ داخلي في الخادم",
   "err.network": "تعذر الوصول إلى الخادم. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
   "meta.capture.description": "صور ومشاركة بـ {name}.",

@@ -3,6 +3,7 @@ import { ObjectId } from 'mongodb';
 import type { Session } from '@/lib/auth/session';
 import { apiBadRequest, apiForbidden, apiNotFound } from '@/lib/api/responses';
 import { COLLECTIONS, type PartnerAccessRole, type PartnerAppKey } from '@/lib/db/schemas';
+import { logWarn } from '@/lib/observability/logger';
 import { getPartnerAccessForIdentity, listPartnerUserAccess } from '@/lib/partners/access';
 
 const ROLE_RANK: Record<PartnerAccessRole, number> = {
@@ -11,8 +12,17 @@ const ROLE_RANK: Record<PartnerAccessRole, number> = {
   admin: 3,
 };
 
-export function isGlobalAdminSession(session: Session | null | undefined): boolean {
-  return session?.appRole === 'admin' || session?.appRole === 'superadmin';
+/**
+ * The one rule for "is this a global admin": an admin role AND access to this app that was not taken away. Every admin check calls it
+ * (lib/auth/admin-checks.guard.test.ts). Only an explicit `appAccess: false` refuses; a session from before the field existed has none and keeps its rights.
+ */
+export function isGlobalAdminSession(session: Pick<Session, 'appRole' | 'appAccess'> | null | undefined): boolean {
+  if (session?.appRole !== 'admin' && session?.appRole !== 'superadmin') return false;
+  if (session.appAccess === false) {
+    logWarn('auth.global_admin_refused_no_access', 'An admin role without access to this app was refused', { appRole: session.appRole });
+    return false;
+  }
+  return true;
 }
 
 export async function listSessionPartnerAssignments(db: Db, session: Session) {

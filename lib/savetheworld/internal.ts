@@ -3,7 +3,7 @@ import { checkSharedSecret, logSharedSecretRejection } from '@/lib/security/safe
 
 /**
  * Service-to-service auth for the savetheworld provisioning API, mirroring
- * assertInternalMessmassSecret / assertInternalFanmassSecret. savetheworld
+ * assertMessmassCapability (lib/messmass/internal.ts). savetheworld
  * calls these endpoints with a shared secret to create/link camera records
  * for its pledge campaign. Accepts `x-savetheworld-secret` or Bearer.
  *

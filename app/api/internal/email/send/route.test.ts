@@ -2,18 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NextRequest } from 'next/server';
 
-// WHAT: The internal email route accepts either the messmass or the fanmass
-//     service secret, through assertInternalMessmassSecret and
-//     assertInternalFanmassSecret (CAM-05 / SEC-09).
-// WHY: Pins the hardened contract end to end: every rejection is a bare 403
-//     "Forbidden" that names no env var, an unset secret fails closed, the
-//     reason reaches the server log only, and a legitimate fanmass call does
-//     not log a false messmass rejection on the way through the fallback.
+// The e-mail service for messmass: who may call it, which e-mails it sends, and what it writes to the log.
 
 type RouteModule = typeof import('./route');
 
 const MESSMASS_SECRET = 'messmass-secret-for-test-0123456789';
-const FANMASS_SECRET = 'fanmass-secret-for-test-0123456789';
+const OTHER_SECRET = 'another-secret-for-test-0123456789';
 
 // A fresh (uncached) query string per call so each test's mocks bind to their
 // own import of route.ts (the pattern of the other route tests).
@@ -23,37 +17,39 @@ function importRouteModule(caseId: string): Promise<RouteModule> {
 }
 
 function mockDeps(t: import('node:test').TestContext) {
-  const sent: Array<{ to: string; from?: string }> = [];
+  const sent: Array<{ to: string; from?: string; subject: string; html: string; text?: string }> = [];
   t.mock.module('@/lib/email/send', {
     exports: {
       getVerifiedSendingDomain: () => 'mail.example.test',
-      sendEmail: async (input: { to: string; from?: string }) => {
-        sent.push({ to: input.to, from: input.from });
+      sendEmail: async (input: (typeof sent)[number]) => {
+        sent.push(input);
         return { sent: true, messageId: 'msg_1' };
       },
     },
   });
   const errors = t.mock.method(console, 'error', () => {});
   const warns = t.mock.method(console, 'warn', () => {});
-  t.mock.method(console, 'info', () => {});
-  return { sent, errors, warns };
+  const infos = t.mock.method(console, 'info', () => {});
+  const logs = t.mock.method(console, 'log', () => {});
+  return { sent, errors, warns, logs: [infos, logs, errors, warns] };
 }
 
-function setSecrets(messmass: string | undefined, fanmass: string | undefined) {
+function setSecret(messmass: string | undefined) {
   if (messmass === undefined) delete process.env.CAMERA_MESSMASS_INTERNAL_SECRET;
   else process.env.CAMERA_MESSMASS_INTERNAL_SECRET = messmass;
-  if (fanmass === undefined) delete process.env.CAMERA_FANMASS_INTERNAL_SECRET;
-  else process.env.CAMERA_FANMASS_INTERNAL_SECRET = fanmass;
+  delete process.env.CAMERA_FROM_MESSMASS_EMAIL_SECRET;
+  delete process.env.CAMERA_EMAIL_RELAY_SELFTEST_TO;
   // In-memory rate limiter only; never reach a real Upstash instance from a unit test.
   delete process.env.UPSTASH_REDIS_REST_URL;
   delete process.env.UPSTASH_REDIS_REST_TOKEN;
 }
 
-function buildPost(headers: Record<string, string>): NextRequest {
+const FREE_FORM = { to: 'user@example.test', subject: 'Hello', html: '<p>Hi</p>' };
+function buildPost(headers: Record<string, string>, body: object = FREE_FORM): NextRequest {
   return new NextRequest('http://localhost/api/internal/email/send', {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify({ to: 'guest@example.test', subject: 'Hello', html: '<p>Hi</p>' }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -61,76 +57,80 @@ function allLogText(...mocks: Array<{ mock: { calls: Array<{ arguments: unknown[
   return mocks.flatMap((m) => m.mock.calls.flatMap((c) => c.arguments.map(String))).join('\n');
 }
 
-test('POST: both secrets unset fails closed with a generic 403; the env var names go to the server log only', async (t) => {
-  const { sent, errors, warns } = mockDeps(t);
-  setSecrets(undefined, undefined);
-
-  const { POST } = await importRouteModule('unset');
-  const res = await POST(buildPost({ authorization: 'Bearer anything' }));
-
-  assert.equal(res.status, 403);
-  const text = await res.text();
-  assert.deepEqual(JSON.parse(text), { success: false, error: 'Forbidden' });
-  assert.doesNotMatch(text, /CAMERA_|not configured|messmass|fanmass/i);
-  assert.equal(sent.length, 0);
-
-  const logged = allLogText(errors, warns);
-  assert.match(logged, /CAMERA_MESSMASS_INTERNAL_SECRET is not configured/);
-  assert.match(logged, /CAMERA_FANMASS_INTERNAL_SECRET is not configured/);
-});
-
-test('POST: an empty credential never matches, even with whitespace-only secrets configured', async (t) => {
-  const { sent } = mockDeps(t);
-  setSecrets('   ', '   ');
-
-  const { POST } = await importRouteModule('whitespace');
-  const res = await POST(buildPost({ 'x-messmass-secret': '   ', 'x-fanmass-secret': '   ' }));
-
-  assert.equal(res.status, 403);
-  assert.equal(sent.length, 0);
-});
-
-test('POST: a wrong secret (same length, and a prefix) is a generic 403 and the secrets are never logged', async (t) => {
-  const { sent, errors, warns } = mockDeps(t);
-  setSecrets(MESSMASS_SECRET, FANMASS_SECRET);
-
-  const { POST } = await importRouteModule('mismatch');
-  const sameLength = 'x'.repeat(MESSMASS_SECRET.length);
-  for (const presented of [sameLength, MESSMASS_SECRET.slice(0, 8)]) {
-    const res = await POST(buildPost({ authorization: `Bearer ${presented}` }));
+test('POST: without the secret, or with another one, the answer is a bare 403 and nothing is sent', async (t) => {
+  const { sent, logs, errors } = mockDeps(t);
+  const { POST } = await importRouteModule('refused');
+  setSecret(undefined);
+  for (const headers of [{}, { authorization: 'Bearer anything' }] as Array<Record<string, string>>) {
+    const res = await POST(buildPost(headers));
     assert.equal(res.status, 403);
     assert.deepEqual(await res.json(), { success: false, error: 'Forbidden' });
   }
-
+  assert.match(allLogText(errors), /CAMERA_MESSMASS_INTERNAL_SECRET is not configured/, 'the reason is for the log only');
+  setSecret(MESSMASS_SECRET);
+  for (const headers of [{ 'x-messmass-secret': OTHER_SECRET }, { 'x-fanmass-secret': MESSMASS_SECRET }, { 'x-messmass-secret': MESSMASS_SECRET.slice(0, 8) }] as Array<Record<string, string>>) {
+    assert.equal((await POST(buildPost(headers))).status, 403);
+  }
   assert.equal(sent.length, 0);
-  assert.ok(warns.mock.callCount() > 0, 'a presented-but-wrong secret is logged as a warning');
-  const logged = allLogText(errors, warns);
-  assert.ok(!logged.includes(MESSMASS_SECRET), 'configured messmass secret must not be logged');
-  assert.ok(!logged.includes(FANMASS_SECRET), 'configured fanmass secret must not be logged');
-  assert.ok(!logged.includes(sameLength), 'presented secret must not be logged');
+  assert.ok(!allLogText(...logs).includes(MESSMASS_SECRET));
 });
 
-test('POST: the messmass secret passes and sends as messmass', async (t) => {
-  const { sent } = mockDeps(t);
-  setSecrets(MESSMASS_SECRET, FANMASS_SECRET);
-
-  const { POST } = await importRouteModule('messmass-ok');
+test('POST: messmass’s present form still sends as messmass, and says so in the log without the address or the subject', async (t) => {
+  const { sent, logs } = mockDeps(t);
+  setSecret(MESSMASS_SECRET);
+  const { POST } = await importRouteModule('free-form');
   const res = await POST(buildPost({ authorization: `Bearer ${MESSMASS_SECRET}` }));
-
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { success: true, data: { sent: true, messageId: 'msg_1' } });
-  assert.deepEqual(sent, [{ to: 'guest@example.test', from: '"messmass" <notifications@mail.example.test>' }]);
+  assert.deepEqual(sent, [{ ...FREE_FORM, text: undefined, from: '"messmass" <notifications@mail.example.test>' }]);
+  const logged = allLogText(...logs);
+  assert.match(logged, /camera\.email_relay\.legacy_body/);
+  assert.doesNotMatch(logged, /user@example\.test|Hello/);
 });
 
-test('POST: the fanmass secret passes via x-fanmass-secret without logging a false messmass rejection', async (t) => {
-  const { sent, errors, warns } = mockDeps(t);
-  setSecrets(MESSMASS_SECRET, FANMASS_SECRET);
-
-  const { POST } = await importRouteModule('fanmass-ok');
-  const res = await POST(buildPost({ 'x-fanmass-secret': FANMASS_SECRET }));
-
+test('POST: a template is written by camera; the data is escaped, nothing of the caller’s own words goes out and nothing personal is logged', async (t) => {
+  const { sent, logs } = mockDeps(t);
+  setSecret(MESSMASS_SECRET);
+  const { POST } = await importRouteModule('template');
+  const password = 'a&b"c'.repeat(4);
+  const res = await POST(buildPost({ 'x-messmass-secret': MESSMASS_SECRET }, { template: 'messmass.password_regenerated', to: 'user@example.test', data: { password }, subject: 'Other', html: '<a href="https://x.example">x</a>' }));
   assert.equal(res.status, 200);
-  assert.deepEqual(sent, [{ to: 'guest@example.test', from: '"fanmass" <notifications@mail.example.test>' }]);
-  assert.equal(errors.mock.callCount(), 0);
-  assert.equal(warns.mock.callCount(), 0);
+  assert.equal(sent[0].subject, 'Your messmass access password was changed');
+  assert.ok(sent[0].text?.includes(password));
+  assert.ok(sent[0].html.includes('a&amp;b&quot;c'));
+  assert.doesNotMatch(sent[0].html, /href|https?:/);
+  assert.ok(!allLogText(...logs).includes(password));
+  assert.doesNotMatch(allLogText(...logs), /user@example\.test/);
+});
+
+test('POST: the test e-mail goes only to the addresses set for it; with none set the given address is used', async (t) => {
+  const { sent } = mockDeps(t);
+  setSecret(MESSMASS_SECRET);
+  const { POST } = await importRouteModule('selftest');
+  const send = async (to: string) => (await POST(buildPost({ 'x-messmass-secret': MESSMASS_SECRET }, { template: 'messmass.email_selftest', to, data: { environment: 'production' } }))).status;
+  assert.equal(await send('any@example.test'), 200);
+  process.env.CAMERA_EMAIL_RELAY_SELFTEST_TO = 'owner@example.test, Second@example.test';
+  assert.equal(await send('second@example.test'), 200);
+  assert.equal(await send('any@example.test'), 403);
+  assert.equal(sent.length, 2);
+});
+
+test('POST: an unknown template, wrong data or a bad address is refused', async (t) => {
+  const { sent } = mockDeps(t);
+  setSecret(MESSMASS_SECRET);
+  const { POST } = await importRouteModule('bad-template');
+  const to = 'user@example.test';
+  for (const [body, error] of [
+    [{ template: 'toString', to }, 'unknown_template'],
+    [{ template: 'messmass.email_selftest', to: 'nobody', data: { environment: 'x' } }, 'invalid_recipient'],
+    [{ template: 'messmass.email_selftest', to, data: { environment: 'Visit https://x.example' } }, 'invalid_data'],
+    [{ template: 'messmass.password_regenerated', to, data: { password: '<b>12345678</b>' } }, 'invalid_data'],
+    [{ template: 'messmass.password_regenerated', to, data: { password: 'abcdefgh', note: 'x' } }, 'invalid_data'],
+    [{ template: 'messmass.password_regenerated', to }, 'invalid_data'],
+  ] as const) {
+    const res = await POST(buildPost({ 'x-messmass-secret': MESSMASS_SECRET }, body));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, error);
+  }
+  assert.equal(sent.length, 0);
 });

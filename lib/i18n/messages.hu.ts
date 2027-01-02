@@ -201,6 +201,7 @@ export const hu: Record<MessageKey, string> = {
   'err.imageType': 'A fotónak JPEG, PNG vagy WebP képnek kell lennie.',
   'err.imageSize': 'A fotó mérete nem támogatott.',
   'err.rate': 'Túl sok kérés, próbáld újra később.',
+  'err.eventInactive': 'Ehhez az eseményhez most nem készíthető fotó.',
   'err.internal': 'Belső szerverhiba.',
   'err.network': 'Nem érem el a szervert. Ellenőrizd az internetkapcsolatot, és próbáld újra.',
   'meta.capture.description': 'Fotók és megosztás: {name}.',

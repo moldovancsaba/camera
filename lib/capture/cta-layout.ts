@@ -43,3 +43,9 @@ export function ctaLayout(config: CtaLayoutConfig): CtaLayout {
     pictureTap: hideButtons && config.hasButton ? 'visit-and-continue' : 'visit',
   };
 }
+
+/** The address the page opens: the editor's own, with the saved photo's id and its key. No address, no link, even when a photo id is known. */
+export function ctaLink(url: string, submissionId?: string, lookupKey?: string): string {
+  if (!url || !submissionId) return url || '';
+  return `${url}${url.includes('?') ? '&' : '?'}submissionId=${submissionId}${lookupKey ? `&k=${lookupKey}` : ''}`;
+}

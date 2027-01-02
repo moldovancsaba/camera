@@ -63,10 +63,7 @@ export function checkSharedSecret(
  * - not_configured is a deployment error, so it is console.error and names
  *   the env var the operator has to set.
  * - mismatch is console.warn: someone presented a wrong credential.
- * - missing is not logged. Scanners hitting /api/internal/* would flood the
- *   log, and the internal email route tries the messmass secret before the
- *   fanmass one, so every legitimate fanmass call (x-fanmass-secret header)
- *   is a "missing" on the messmass check first.
+ * - missing is not logged: scanners hitting /api/internal/* would flood the log.
  */
 export function logSharedSecretRejection(
   gate: string,

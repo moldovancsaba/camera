@@ -207,6 +207,7 @@ export const es: Record<MessageKey, string> = {
   "email.followUpSubject": "¿Recuerdas {event}?",
   "err.imageSize": "La foto tiene un tamaño no admitido",
   "err.rate": "Demasiadas solicitudes, inténtelo nuevamente más tarde",
+  "err.eventInactive": 'Este evento no acepta fotos en este momento.',
   "err.internal": "Error interno del servidor",
   "err.network": "No se pudo comunicar con el servidor. Verifique su conexión a Internet e inténtelo nuevamente.",
   "meta.capture.description": "Fotos y compartir por {name}.",

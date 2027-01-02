@@ -5,6 +5,7 @@ import { errorText } from './errors';
 test('English says it in plain words too, never the technical text of the server or the browser', () => {
   assert.equal(errorText('en', 'userInfo must include both name and email'), 'Please give both your name and your e-mail address.');
   assert.equal(errorText('en', 'Something nobody planned'), 'An unexpected error occurred');
+  for (const refused of ['This event is not taking photos right now', 'Event not found']) assert.equal(errorText('en', refused), 'This event is not taking photos right now');
   assert.match(errorText('en', 'Failed to fetch'), /internet connection/);
 });
 

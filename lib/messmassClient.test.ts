@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { fetchFrameContext, fetchPartnerStyleContext, PARTNER_PUSH_TIMEOUT_MS, pushPartnerToMessmass, pushPhotoStatsToMessmass, pushSsoSessionToMessmass } from './messmassClient';
+import { fetchFrameContext, fetchPartnerStyleContext, PARTNER_PUSH_TIMEOUT_MS, pushPartnerToMessmass, pushLinkStatsToMessmass, pushPhotoStatsToMessmass, pushSsoSessionToMessmass } from './messmassClient';
 
 const realFetch = globalThis.fetch;
 const realLog = console.log;
 const realError = console.error;
 const realEnv = { base: process.env.MESSMASS_BASE_URL, secret: process.env.CAMERA_MESSMASS_INTERNAL_SECRET };
-const TOKENS = { access_token: 'a', refresh_token: 'r', expires_in: 3600 };
+const TOKENS = { access_token: 'a', expires_in: 3600 };
 
 beforeEach(() => {
   process.env.MESSMASS_BASE_URL = 'https://messmass.example.test';
@@ -143,7 +143,7 @@ const hangingFetch = (() =>
 test('the login push logs ok when messmass sends a session, and the line holds no token, cookie or secret', async () => {
   const lines = captureLogs();
   globalThis.fetch = (async () => new Response(null, { status: 200, headers: { 'set-cookie': 'messmass_session=cookie-value-1; Path=/' } })) as typeof fetch;
-  assert.deepEqual(await pushSsoSessionToMessmass({ access_token: 'access-token-1', refresh_token: 'refresh-token-1', expires_in: 3600 }), ['messmass_session=cookie-value-1; Path=/']);
+  assert.deepEqual(await pushSsoSessionToMessmass({ access_token: 'access-token-1', expires_in: 3600 }), ['messmass_session=cookie-value-1; Path=/']);
   assert.deepEqual(outcomes(lines), [['messmass.session_push', 'ok']]);
   assert.equal(lines[0].level, 'info');
   assert.equal((lines[0].context as Record<string, unknown>).status, 200);
@@ -153,7 +153,7 @@ test('the login push logs ok when messmass sends a session, and the line holds n
 
 test('the login push logs empty (a 2xx without a cookie), refused (403), timeout and failed apart, and always returns null', async () => {
   const lines = captureLogs();
-  const tokens = { access_token: 'a', refresh_token: 'r', expires_in: 1 };
+  const tokens = { access_token: 'a', expires_in: 1 };
   globalThis.fetch = (async () => new Response(null, { status: 200 })) as typeof fetch;
   assert.equal(await pushSsoSessionToMessmass(tokens), null);
   globalThis.fetch = (async () => new Response(null, { status: 403 })) as typeof fetch;
@@ -295,4 +295,31 @@ test('pushPhotoStatsToMessmass sends the body { totals, averages, labels } and n
 
   assert.equal(await pushPhotoStatsToMessmass(EVENT_ID, { totals: { imagesTaken: 1 }, averages: {}, labels: {} }), false, 'nothing valid to send: false, no request');
   assert.equal(calls, 1);
+});
+
+test('each push signs with the secret of its purpose when that is set, else with the shared one; the sign-in push sends no refresh token', async () => {
+  const seen: Array<{ url: string; secret: string | null; body: string }> = [];
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get('authorization'), `Bearer ${headers.get('x-camera-secret')}`);
+    seen.push({ url: String(url), secret: headers.get('x-camera-secret'), body: String(init?.body ?? '') });
+    return new Response('{}', { status: 200 });
+  }) as typeof fetch;
+  const all = async () => {
+    await pushSsoSessionToMessmass({ ...TOKENS, refresh_token: 'kept-at-home' } as typeof TOKENS);
+    await pushPartnerToMessmass({ cameraPartnerId: 'p', name: 'Club' });
+    await pushLinkStatsToMessmass('650000000000000000000001', { visitQrCode: 1, visitShortUrl: 0, qrscanAndroid: 0, qrscanIphone: 0 });
+    return seen.splice(0);
+  };
+  const before = await all();
+  assert.deepEqual(before.map((call) => call.secret), ['test-shared-secret', 'test-shared-secret', 'test-shared-secret']);
+  assert.ok(before.every((call) => !call.body.includes('kept-at-home')));
+  process.env.MESSMASS_FROM_CAMERA_STATS_SECRET = 'stats-only';
+  process.env.MESSMASS_FROM_CAMERA_PARTNERS_SECRET = 'partners-only';
+  try {
+    assert.deepEqual((await all()).map((call) => call.secret), ['test-shared-secret', 'partners-only', 'stats-only']);
+  } finally {
+    delete process.env.MESSMASS_FROM_CAMERA_STATS_SECRET;
+    delete process.env.MESSMASS_FROM_CAMERA_PARTNERS_SECRET;
+  }
 });

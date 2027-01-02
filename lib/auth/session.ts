@@ -400,20 +400,6 @@ export async function isAuthenticated(): Promise<boolean> {
 }
 
 /**
- * Check if user is an admin
- * 
- * WHAT: Check app-specific role (appRole), NOT SSO-level role (user.role)
- * WHY: SSO v5.24.0 introduced multi-app permissions - each app has its own roles
- * HOW: Use session.appRole which was queried from SSO during login callback
- * 
- * @returns True if user has admin or superadmin role in this app
- */
-export async function isAdmin(): Promise<boolean> {
-  const session = await getSession();
-  return session?.appRole === 'admin' || session?.appRole === 'superadmin';
-}
-
-/**
  * Require authentication for a route
  * Throws error if not authenticated
  * 
@@ -425,27 +411,6 @@ export async function requireAuth(): Promise<Session> {
   
   if (!session) {
     throw new Error('Authentication required');
-  }
-  
-  return session;
-}
-
-/**
- * Require admin role for a route
- * Throws error if not admin
- * 
- * WHAT: Check app-specific role (appRole), NOT SSO-level role (user.role)
- * WHY: SSO v5.24.0 introduced multi-app permissions - each app has its own roles
- * HOW: Use session.appRole which was queried from SSO during login callback
- * 
- * @returns Session if admin
- * @throws Error if not admin
- */
-export async function requireAdmin(): Promise<Session> {
-  const session = await requireAuth();
-  
-  if (session.appRole !== 'admin' && session.appRole !== 'superadmin') {
-    throw new Error('Admin access required for this app');
   }
   
   return session;

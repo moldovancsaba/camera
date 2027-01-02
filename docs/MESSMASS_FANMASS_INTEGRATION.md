@@ -64,10 +64,11 @@ inside Next.js `after()` on the messmass side — provisioning failure never
 blocks messmass's own event creation) to create or link the mirror records in
 Camera.
 
-**Auth**: `assertInternalMessmassSecret()` ([lib/messmass/internal.ts](../lib/messmass/internal.ts)) —
-header `x-messmass-secret: <secret>` or `Authorization: Bearer <secret>`,
-compared against `CAMERA_MESSMASS_INTERNAL_SECRET`. 403 if the env var is unset
-or the secret doesn't match.
+**Auth**: `assertMessmassCapability()` ([lib/messmass/internal.ts](../lib/messmass/internal.ts)) —
+header `x-messmass-secret: <secret>` or `Authorization: Bearer <secret>`. Each
+purpose takes its own secret when it has one, and the shared
+`CAMERA_MESSMASS_INTERNAL_SECRET` (§7, "One secret for each purpose"). 403 if
+neither is set or the secret doesn't match.
 
 **Identity model** ([lib/messmass/provision.ts](../lib/messmass/provision.ts)):
 hybrid link — by messmass id if provided, else by case-insensitive name match,
@@ -264,10 +265,14 @@ The public pledge wall, newest first (`limit` default 12, max 60): plain
 photos of the event (never a stored try-on result) whose `isShareVisible` is `true` (strict opt-in: a
 missing or `false` flag is never listed; legacy photos appear only after
 `publish-selfies`) and that have a displayable image. Never returns `userEmail` or
-`userInfo`. Response: `{ pledges: [{ pledgeId, imageUrl, name, createdAt }], total }`.
-With `&submissionId=<id>` it instead returns that one submission of the event,
-bypassing the wall filters — a private lookup for the capturer's own post-selfie
-screen. Rate limit `INTERNAL_READ`.
+`userInfo`; `name` is a name the user gave or `null`, never an e-mail address
+([lib/savetheworld/display-name.ts](../lib/savetheworld/display-name.ts)). A photo
+that is hidden from the event, archived, or waiting for consent or deletion is not
+listed, as on every other public page.
+Response: `{ pledges: [{ pledgeId, imageUrl, name, createdAt }], total }`.
+With `&submissionId=<photo id>&k=<key>` it instead returns that one submission of
+the event, bypassing the wall filters — a private lookup for the capturer's own
+post-selfie screen. Rate limit `INTERNAL_READ`.
 
 ### `POST /api/internal/savetheworld/events/[eventId]/publish-selfies`
 Sets `isShareVisible: true` on the event's plain photos (never a stored try-on result) that have an
@@ -280,36 +285,46 @@ overridden. Response: `{ published, total }`.
 
 ### camera → savetheworld
 Browser handoff only: the post-selfie CTA page opens the `SAVETHEWORLD_APP_URL`
-link with `?submissionId=<id>` appended
+link with `?submissionId=<photo id>&k=<key>` appended
 ([components/capture/CTAPage.tsx](../components/capture/CTAPage.tsx)), so
-savetheworld can show the fan their own photo via the private pledges lookup.
+savetheworld can show the user their own photo via the private pledges lookup:
+`GET /api/internal/savetheworld/pledges?eventId=…&submissionId=…&k=…`. The CTA link
+carries the photo's id and the key `k` ([lib/savetheworld/lookup-key.ts](../lib/savetheworld/lookup-key.ts));
+savetheworld must pass both on, and without the right key the answer is an empty list.
 Camera makes no server-side call to savetheworld.
 
-## 3. Shared email service (messmass/fanmass → camera)
+## 3. Shared email service (messmass → camera)
 
-Camera is the only app in the SEYU stack with a Resend integration and a
-verified sending domain. Rather than messmass (or fanmass, if it ever needs
-email) keeping a separate Resend account/dependency/error-handling path, they
-call this endpoint — added 2026-07-30 as part of a cross-app SSO + email
-unification effort (plan doc kept outside the individual app repos).
+Camera is the only app in the SEYU stack with an e-mail provider and a verified
+sending domain. messmass calls this endpoint instead of keeping a provider of
+its own. No other app calls it.
 
-**Auth**: `assertInternalMessmassSecret()` OR `assertInternalFanmassSecret()`
-([app/api/internal/email/send/route.ts](../app/api/internal/email/send/route.ts)) —
-either caller's existing secret works; this is the same trust boundary as §1/§2,
-not a new one.
+**Auth**: `assertMessmassCapability(request, 'email')` (§1).
 
 ### `POST /api/internal/email/send`
-Body: `{ to, subject, html, text?, fromName?, fromLocalPart? }` — `to`,
-`subject`, `html` required. `fromName` sets the display name (defaults to the
-calling app's name); `fromLocalPart` sets the address local-part (defaults to
-`notifications`). The **domain is always Camera's own verified Resend
-domain** (parsed from `CAMERA_EMAIL_FROM`) — callers can't send from an
-arbitrary unverified address, only customize the display name and local-part
-under Camera's domain.
+Body: `{ template, to, data }`. Camera writes the subject and the text
+([lib/email/relay-templates.ts](../lib/email/relay-templates.ts)); a template
+takes exactly the data listed here, and nothing else the caller sends is used.
+
+| `template` | `data` | Goes to |
+|---|---|---|
+| `messmass.email_selftest` | `{ environment }`: 1-40 of `a-z 0-9 -` | the addresses in `CAMERA_EMAIL_RELAY_SELFTEST_TO`, when set |
+| `messmass.password_regenerated` | `{ password }`: 8-128 printable characters without `<` and `>` | the given address |
+
+Refused: 400 `unknown_template`, `invalid_recipient` or `invalid_data`; 403 for
+an address outside the list.
+
+Until messmass sends that form, its present one works as before:
+`{ to, subject, html, text?, fromName?, fromLocalPart? }`. Each such call logs
+`camera.email_relay.legacy_body`. When messmass has switched and no such line
+appears for a week, `LEGACY_BODY_ACCEPTED` in the route goes to `false`.
+
+The sending **domain is always Camera's own** (parsed from `CAMERA_EMAIL_FROM`).
 Response: `{ sent: true, messageId } | { sent: false, error }` — always HTTP
-200 for a well-formed request; `sent: false` means Resend rejected the send or
-isn't configured. Treat as a soft failure (log it), not something to retry
-forever.
+200 for a well-formed request; `sent: false` means the provider refused the send
+or isn't configured. Treat as a soft failure (log it), not something to retry
+forever. The log lines (`camera.email_relay.sent`, `.failed`, `.refused`) hold
+the template and the outcome, never an address, a subject or data.
 
 Shared send primitive: [lib/email/send.ts](../lib/email/send.ts) — also used
 internally by Camera's own submission-result email
@@ -362,12 +377,29 @@ See `.env.example` for the full list; the integration-specific ones:
 
 | Var | Direction | Purpose |
 |---|---|---|
-| `CAMERA_MESSMASS_INTERNAL_SECRET` | messmass → camera **and** camera → messmass | Auth for §1 routes (including sso-session) and §3 (email); also the secret camera sends outbound in §4's `pushPartnerToMessmass`/`pushSsoSessionToMessmass` calls (same shared secret both directions) |
-| `CAMERA_FANMASS_INTERNAL_SECRET` | fanmass → camera | Auth for the shared email route only. It does not authorize image reads or queue operations. |
+| `CAMERA_MESSMASS_INTERNAL_SECRET` | messmass → camera **and** camera → messmass | The shared secret: every purpose below uses it until its own variable is set |
+| `CAMERA_FROM_MESSMASS_PROVISION_SECRET` | messmass → camera | Optional. §1 organizations, partners, events |
+| `CAMERA_FROM_MESSMASS_FRAMES_SECRET` | messmass → camera | Optional. §1 theme-updated, frame-backfill |
+| `CAMERA_FROM_MESSMASS_SESSION_SECRET` | messmass → camera | Optional. §1 sso-session |
+| `CAMERA_FROM_MESSMASS_EMAIL_SECRET` | messmass → camera | Optional. §3 |
+| `MESSMASS_FROM_CAMERA_PARTNERS_SECRET` | camera → messmass | Optional. Partner push, style and frame reads |
+| `MESSMASS_FROM_CAMERA_STATS_SECRET` | camera → messmass | Optional. Link and photo counters |
+| `CAMERA_MESSMASS_LEGACY_SECRET_ACCEPTED` | messmass → camera | Optional. `false` stops Camera from accepting the shared secret |
+| `CAMERA_EMAIL_RELAY_SELFTEST_TO` | (Camera's own) | Optional. Who the test e-mail of §3 may go to, comma separated |
 | `CAMERA_SAVETHEWORLD_INTERNAL_SECRET` | savetheworld → camera | Auth for §2a routes |
 | `SAVETHEWORLD_APP_URL` | camera → savetheworld (browser) | Base URL for the default post-selfie CTA on newly provisioned savetheworld events (§2a); unset = no CTA |
 | `MESSMASS_BASE_URL` | camera → messmass | Base URL camera calls outbound for the §4 partner-push and sso-session-mint requests ([lib/messmassClient.ts](../lib/messmassClient.ts):14) |
 | `RESEND_API_KEY`, `CAMERA_EMAIL_FROM` | (Camera's own) | Required for §3 to actually send; without them every call returns `sent: false` |
+
+**One secret for each purpose.** Both apps use the same variable names. To give
+a purpose its own secret: set the value in the app that **receives** the call and
+deploy it, then set the same value in the app that sends. The receiver keeps
+accepting the shared secret, so nothing stops in between. Each accepted call logs
+`camera.internal_auth.accepted` with `credential: capability` or `legacy`; when
+`legacy` is gone for a week, `CAMERA_MESSMASS_LEGACY_SECRET_ACCEPTED=false` ends
+the shared secret on Camera's side. The sign-in push to messmass has no secret of
+its own, and neither direction of the sign-in hand-over carries or keeps a refresh
+token.
 
 Every internal-auth route returns 403 if its secret is unset —
 there is no "integration disabled, skip silently" mode on the Camera side
@@ -398,11 +430,11 @@ curl -X POST http://localhost:3000/api/internal/messmass/organizations \
   -H "Content-Type: application/json" \
   -d '{"name":"Test Org"}'
 
-# 3. Send an email (messmass or fanmass side)
+# 3. Send an email (messmass side)
 curl -X POST http://localhost:3000/api/internal/email/send \
   -H "x-messmass-secret: $CAMERA_MESSMASS_INTERNAL_SECRET" \
   -H "Content-Type: application/json" \
-  -d '{"to":"you@example.com","subject":"Test","html":"<p>hi</p>","fromName":"messmass"}'
+  -d '{"template":"messmass.email_selftest","to":"you@example.com","data":{"environment":"local"}}'
 ```
 
 ## 9. See also

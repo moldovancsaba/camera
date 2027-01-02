@@ -201,6 +201,7 @@ export const en = {
   'err.imageType': 'The photo must be a JPEG, PNG or WebP image',
   'err.imageSize': 'The photo has an unsupported size',
   'err.rate': 'Too many requests, please try again later',
+  'err.eventInactive': 'This event is not taking photos right now',
   'err.internal': 'Something went wrong on our side',
   'err.network': 'Could not reach the server. Check your internet connection and try again.',
   'meta.capture.description': 'Photos and sharing for {name}.',

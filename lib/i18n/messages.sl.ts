@@ -207,6 +207,7 @@ export const sl: Record<MessageKey, string> = {
   "email.followUpSubject": "Se spomniš {event}?",
   "err.imageSize": "Fotografija ima nepodprto velikost",
   "err.rate": "Preveč zahtev, poskusite znova pozneje",
+  "err.eventInactive": 'Ta dogodek trenutno ne sprejema fotografij.',
   "err.internal": "Notranja napaka strežnika",
   "err.network": "Ni bilo mogoče doseči strežnika. Preverite internetno povezavo in poskusite znova.",
   "meta.capture.description": "Fotografije in deljenje za {name}.",

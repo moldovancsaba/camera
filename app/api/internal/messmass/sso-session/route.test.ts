@@ -23,7 +23,8 @@ const sessionReal = await import('@/lib/auth/session');
 mock.module('@/lib/auth/session', {
   exports: {
     ...sessionReal,
-    createSession: async (user: { id: string }, _tokens: unknown, permission?: { appRole?: string }) => {
+    createSession: async (user: { id: string }, tokens: { refresh_token: string }, permission?: { appRole?: string }) => {
+      assert.equal(tokens.refresh_token, '', 'a refresh token that still arrives is not kept');
       sessionsMinted.push({ userId: user.id, appRole: permission?.appRole });
       return {};
     },

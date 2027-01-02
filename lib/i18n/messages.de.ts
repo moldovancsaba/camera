@@ -199,6 +199,7 @@ export const de: Record<MessageKey, string> = {
   "flow.overlay.saving": "Speichern Ihres Fotos...",
   "err.imageSize": "Das Foto hat eine nicht unterstützte Größe",
   "err.rate": "Zu viele Anfragen, bitte versuchen Sie es später noch einmal",
+  "err.eventInactive": 'Diese Veranstaltung nimmt gerade keine Fotos an.',
   "err.internal": "Interner Serverfehler",
   "err.network": "Der Server konnte nicht erreicht werden. Überprüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.",
   "meta.capture.description": "Fotos und Teilen für {name}.",

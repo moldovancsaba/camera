@@ -1,5 +1,5 @@
 import { eventMatchFor, galleryConsentMarkerClause } from './publishSelfies';
-import { notWaitingOrRejectedClause } from '@/lib/submissions/visibility';
+import { notWaitingOrRejectedClause, publiclyVisibleClauses } from '@/lib/submissions/visibility';
 import { PRIVACY_ERASURE_ACTIVE_FILTER } from '@/lib/privacy/erasure';
 import { ownerMediaUseMongoFilter } from '@/lib/events/consent-eligibility';
 
@@ -23,6 +23,8 @@ export function buildWallFilter(eventKeys: string[], asked = false): Record<stri
       notWaitingOrRejectedClause,
       // Only fields this route will return; the raw originalImageUrl is never shown here.
       { $or: [{ previewImageUrl: { $type: 'string' } }, { finalImageUrl: { $type: 'string' } }, { imageUrl: { $type: 'string' } }] },
+      // And everything that keeps a photo off every other public page: hidden from the event, archived, waiting for consent or for deletion.
+      ...publiclyVisibleClauses(eventKeys),
     ],
   };
 }

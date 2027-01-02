@@ -42,6 +42,7 @@ import { isValidEmail } from '@/lib/photo-vetting/pending';
 import { missingRequiredConsent, type GuardEvent } from '@/lib/events/consent-guard';
 import type { CheckboxSettingsHolder } from '@/lib/events/checkbox-settings';
 import { photoVettingRequired } from '@/lib/events/photo-vetting';
+import { isGlobalAdminSession } from '@/lib/partners/authorization';
 import { eventGetsDefaults, getDefaultsRollout } from '@/lib/admin/defaults-rollout';
 import { awaitingGuestContact, draftGuestContact, finalizedGuestContact, guestContactOf, hasFinalizedGuestContact, incompleteContactErasure } from '@/lib/submissions/guest-contact';
 
@@ -151,8 +152,7 @@ export const DELETE = withErrorHandler(async (
 
   // Authorization check: User must own the submission OR be admin
   const isOwner = submission.userId === session.user.id;
-  // Check app-specific role (appRole), not SSO-level role (user.role)
-  const isAdmin = session.appRole === 'admin' || session.appRole === 'superadmin';
+  const isAdmin = isGlobalAdminSession(session);
   
   if (!isOwner && !isAdmin) {
     throw apiForbidden('You can only delete your own submissions');
@@ -218,7 +218,7 @@ export const GET = withErrorHandler(async (
   );
   if (!submission) throw apiNotFound('Submission not found');
 
-  const isAdmin = session.appRole === 'admin' || session.appRole === 'superadmin';
+  const isAdmin = isGlobalAdminSession(session);
   if (submission.userId !== session.user.id && !isAdmin) {
     throw apiForbidden('You can only restore your own photo');
   }
@@ -288,7 +288,7 @@ export const PATCH = withErrorHandler(async (
     throw apiNotFound('Submission not found');
   }
 
-  const isAdmin = Boolean(session && (session.appRole === 'admin' || session.appRole === 'superadmin'));
+  const isAdmin = isGlobalAdminSession(session);
   // Release A of the photo-linking fix (P0-30): the capture page sends its capture secret on every action about its photo. The outcome is
   // recorded and nothing is refused yet; release B (P0-31) makes a match required for link_account. Only the action and outcome are logged.
   logInfo('submissions.capture_secret_check', 'Capture secret checked (not enforced)', {

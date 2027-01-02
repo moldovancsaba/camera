@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
       // allSettled so one slow or failed revoke never skips the other.
       const results = await Promise.allSettled([
         revokeToken(session.accessToken, 'access_token'),
-        revokeToken(session.refreshToken, 'refresh_token'),
+        ...(session.refreshToken ? [revokeToken(session.refreshToken, 'refresh_token')] : []),
       ]);
       const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
       if (failures.length === 0) {

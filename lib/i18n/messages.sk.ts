@@ -187,6 +187,7 @@ export const sk: Record<MessageKey, string> = {
   "flow.signin.hint": "Na prihlásenie použite jednu kartu prehliadača alebo to skúste znova.",
   "err.imageSize": "Fotografia má nepodporovanú veľkosť",
   "err.rate": "Príliš veľa požiadaviek, skúste to znova neskôr",
+  "err.eventInactive": 'Toto podujatie momentálne neprijíma fotografie.',
   "err.internal": "Interná chyba servera",
   "err.network": "Server sa nedá spojiť. Skontrolujte svoje internetové pripojenie a skúste to znova.",
   "meta.capture.description": "Fotky a zdieľanie za {name}.",

@@ -11,7 +11,7 @@ function setup(t: TestContext, options: { deny?: boolean } = {}) {
   t.mock.module('@/lib/api', { exports: { ...apiReal, checkRateLimit: async () => undefined } });
   t.mock.module('@/lib/messmass/internal', {
     exports: {
-      assertInternalMessmassSecret: () => {
+      assertMessmassCapability: () => {
         if (options.deny) throw apiReal.apiForbidden();
       },
     },

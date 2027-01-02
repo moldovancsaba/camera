@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ctaLayout } from './cta-layout';
+import { ctaLayout, ctaLink } from './cta-layout';
 
 const base = { url: 'https://club.example.test/join', hasButton: true };
 
@@ -32,4 +32,11 @@ test('the buttons stay when nothing else leads on: not the last page and the pic
 test('without an address the picture is no link and there is no visit button', () => {
   const layout = ctaLayout({ ...base, url: '  ', pictureLink: true, hideButtons: true });
   assert.deepEqual([layout.pictureLink, layout.showVisitButton, layout.showContinueButton], [false, false, true]);
+});
+
+test('the link of a saved photo carries its id, and its key when there is one; no address gives no link', () => {
+  assert.equal(ctaLink('https://x.example/a', 's1', 'key-1'), 'https://x.example/a?submissionId=s1&k=key-1');
+  assert.equal(ctaLink('https://x.example/a?b=1', 's1'), 'https://x.example/a?b=1&submissionId=s1');
+  assert.equal(ctaLink('https://x.example/a'), 'https://x.example/a');
+  assert.equal(ctaLink('', 's1', 'key-1'), '');
 });

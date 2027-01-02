@@ -26,7 +26,7 @@ import { Button, Group, Stack, Text } from '@mantine/core';
 import { CAMERA_DEFAULT_CTA_BRAND_COLOR, CAMERA_STAGE_BLACK, CAMERA_STAGE_WHITE } from '@/lib/gds/tokens/colors';
 import { DEFAULT_EVENT_BUTTON_SIZE, type EventButtonSize } from '@/lib/events/visual-settings';
 import { redirectingText } from '@/lib/events/page-texts';
-import { ctaLayout } from '@/lib/capture/cta-layout';
+import { ctaLayout, ctaLink } from '@/lib/capture/cta-layout';
 import { useT, useUiTexts } from '@/components/i18n/UiLanguageProvider';
 import { journey } from '@/lib/journey/client';
 
@@ -71,6 +71,8 @@ export interface CTAPageProps {
   brandBorderColor?: string;
   buttonSize?: EventButtonSize;
   submissionId?: string;
+  /** Goes with the photo's id in the link, so the page behind it can show the photo to the person who took it. */
+  lookupKey?: string;
   preview?: boolean;
 }
 
@@ -86,6 +88,7 @@ export default function CTAPage({
   brandColor = CAMERA_DEFAULT_CTA_BRAND_COLOR,
   buttonSize = DEFAULT_EVENT_BUTTON_SIZE,
   submissionId,
+  lookupKey,
   preview = false,
 }: CTAPageProps) {
   const { t, own, language } = useT();
@@ -95,12 +98,7 @@ export default function CTAPage({
   const buttonText = own('flow.next', config.buttonText);
   const hasButton = config.hasButton !== false;
   const showNextPhoto = !hasButton && onNextPhoto !== undefined;
-  // No address, no link: without this a page with no address but a photo id would link to "?submissionId=…".
-  const urlToVisit = !config.checkboxText
-    ? ''
-    : submissionId
-      ? `${config.checkboxText}${config.checkboxText.includes('?') ? '&' : '?'}submissionId=${submissionId}`
-      : config.checkboxText;
+  const urlToVisit = ctaLink(config.checkboxText, submissionId, lookupKey);
   const visitButtonText = own('cta.visitDefault', config.visitButtonText);
   const opening = redirectingText(config.redirectingText, language, texts);
 

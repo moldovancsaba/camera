@@ -199,6 +199,7 @@ export const ptPT: Record<MessageKey, string> = {
   "err.imageType": "A foto deve ser uma imagem JPEG, PNG ou WebP",
   "err.imageSize": "A foto tem um tamanho não suportado",
   "err.rate": "Muitos pedidos, por favor tente mais tarde",
+  "err.eventInactive": 'Este evento não está a aceitar fotografias neste momento.',
   "err.internal": "Erro interno do servidor",
   "err.network": "Não foi possível aceder ao servidor. Verifique a sua ligação à Internet e tente novamente.",
   "meta.capture.description": "Fotos e partilha por {name}.",

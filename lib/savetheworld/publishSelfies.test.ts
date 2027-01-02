@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { publiclyVisibleClauses } from '@/lib/submissions/visibility';
 import { buildWallFilter } from './wall';
 import {
   buildEventSubmissionsFilter,
@@ -50,4 +51,9 @@ test('a vetted photo that is waiting or was rejected, and a picture that is gone
   assert.ok((buildPublishSelfiesFilter(KEYS).$and as unknown[]).some((c) => JSON.stringify(c) === JSON.stringify(clause)), 'publish');
   assert.ok((buildWallFilter(KEYS).$and as unknown[]).some((c) => JSON.stringify(c) === JSON.stringify(clause)), 'wall');
   assert.ok((buildEventSubmissionsFilter(KEYS).$and as unknown[]).some((c) => JSON.stringify(c) === JSON.stringify(clause)), 'total');
+});
+
+test('the wall leaves out what every other public page leaves out: hidden, archived, waiting for consent or for deletion', () => {
+  const clauses = (buildWallFilter(KEYS).$and as unknown[]).map((clause) => JSON.stringify(clause));
+  for (const clause of publiclyVisibleClauses(KEYS)) assert.ok(clauses.includes(JSON.stringify(clause)), JSON.stringify(clause));
 });

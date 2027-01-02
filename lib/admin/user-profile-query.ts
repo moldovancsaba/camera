@@ -6,6 +6,7 @@
  */
 
 import type { Session } from '@/lib/auth/session';
+import { isGlobalAdminSession } from '@/lib/partners/authorization';
 
 export const PROFILE_ROW_LIMIT = 500;
 
@@ -17,8 +18,7 @@ export type ProfileNameQuery =
 /** Who may open the page: no session goes to sign-in; anyone but a global admin with app access gets the 404 page (nothing is disclosed). */
 export function profileAccess(session: Pick<Session, 'appRole' | 'appAccess'> | null | undefined): 'sign_in' | 'not_found' | 'admin' {
   if (!session) return 'sign_in';
-  const admin = session.appRole === 'admin' || session.appRole === 'superadmin';
-  return admin && session.appAccess !== false ? 'admin' : 'not_found';
+  return isGlobalAdminSession(session) ? 'admin' : 'not_found';
 }
 
 /**

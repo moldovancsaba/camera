@@ -199,6 +199,7 @@ export const pl: Record<MessageKey, string> = {
   "err.imageType": "Zdjęcie musi być w formacie JPEG, PNG lub WebP",
   "err.imageSize": "Zdjęcie ma nieobsługiwany rozmiar",
   "err.rate": "Zbyt wiele żądań, spróbuj ponownie później",
+  "err.eventInactive": 'To wydarzenie nie przyjmuje teraz zdjęć.',
   "err.internal": "Wewnętrzny błąd serwera",
   "err.network": "Nie można połączyć się z serwerem. Sprawdź swoje połączenie internetowe i spróbuj ponownie.",
   "meta.capture.description": "Zdjęcia i udostępnianie dla {name}.",

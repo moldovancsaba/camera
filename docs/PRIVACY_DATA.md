@@ -43,6 +43,11 @@ Who can read it: a user's history across events (events, photos, consent texts) 
 
 The Analytics all-events repeat cohort groups existing photo submitter account/e-mail values in memory for a report and returns only counts to global admins. It does not create a stored cross-event identity map or join identities to anonymous Journey rows. The source slug is a narrow attribution field on the submission and should be included in the photo's normal deletion lifecycle.
 
+### The name shown in public
+
+The only public place that shows a name is the savetheworld wall. It shows a name the user gave (`displayNameOf`, `lib/savetheworld/display-name.ts`), and no name when the
+stored one is an e-mail address or a word of the system. The stored names are not changed.
+
 ### Admin account merge
 
 `POST /api/admin/users/merge` resolves the destination SSO account in this order:

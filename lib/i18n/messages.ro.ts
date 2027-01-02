@@ -199,6 +199,7 @@ export const ro: Record<MessageKey, string> = {
   "err.imageType": "Fotografia trebuie să fie o imagine JPEG, PNG sau WebP",
   "err.imageSize": "Fotografia are o dimensiune neacceptată",
   "err.rate": "Prea multe solicitări, vă rugăm să încercați din nou mai târziu",
+  "err.eventInactive": 'Acest eveniment nu primește fotografii în acest moment.',
   "err.internal": "Eroare internă de server",
   "err.network": "Nu s-a putut ajunge la server. Verificați-vă conexiunea la internet și încercați din nou.",
   "meta.capture.description": "Fotografii și distribuire pentru {name}.",

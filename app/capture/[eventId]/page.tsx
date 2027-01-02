@@ -97,6 +97,7 @@ interface Frame {
   tileStyle?: { imageUrl?: string; color?: string };
 }
 
+/** Every field the page reads from the event is in GUEST_EVENT_FIELDS (lib/events/guest-payload.ts): a new one must be added there too. */
 interface EventData {
   eventId: string;
   name: string;
@@ -138,14 +139,6 @@ interface EventData {
   /** Pages-editor override for whether the guest gets the frame/message choice step. */
   frameMessageSelectionDisplay?: FrameMessageSelectionDisplay;
   frameSelectionTiles?: Record<string, { imageUrl?: string; color?: string }>;
-  notifications?: {
-    submissionResultEmailEnabled?: boolean;
-    submissionResultEmailSendAfterSave?: boolean;
-    submissionResultEmailSubject?: string | null;
-    submissionResultEmailBody?: string | null;
-    submissionResultEmailSubjectAfterSave?: string | null;
-    submissionResultEmailBodyAfterSave?: string | null;
-  };
 }
 
 interface EventFrameAssignment {
@@ -315,6 +308,8 @@ export default function EventCapturePage({
   /** Intrinsic frame bitmap aspect (w/h); preview matches composite via `previewAspectWidthOverHeight`. */
   const [frameIntrinsicAspect, setFrameIntrinsicAspect] = useState<number | null>(null);
   const [savedSubmissionId, setSavedSubmissionId] = useState<string | null>(null);
+  /** The key that goes with the saved photo's id in a thank-you page's link. */
+  const [savedLookup, setSavedLookup] = useState<{ submissionId: string; key: string } | null>(null);
   const [isFinalizingSubmission, setIsFinalizingSubmission] = useState(false);
   const [hasFinalizedSubmissionEmail, setHasFinalizedSubmissionEmail] = useState(false);
 
@@ -1235,7 +1230,9 @@ export default function EventCapturePage({
       originalCaptureIdRef.current = null;
       captureSecretRef.current = null;
       setSavedCapture({ submissionId, captureSecret });
-      writeCaptureResume(window.sessionStorage, { eventId, submissionId, captureSecret });
+      const lookupKey = (data.data ?? data).pledgeLookupKey;
+      setSavedLookup(typeof lookupKey === 'string' ? { submissionId, key: lookupKey } : null);
+      writeCaptureResume(window.sessionStorage, { eventId, submissionId, captureSecret, ...(typeof lookupKey === 'string' ? { lookupKey } : {}) });
       // Keep the stored submission available while the guest completes the remaining journey pages.
       setSavedSubmissionId(submissionId);
       journey.saved(true);
@@ -1573,6 +1570,7 @@ export default function EventCapturePage({
           const origin = canonicalPublicOrigin(window.location.origin, 'camera.messmass.com');
           setSavedSubmissionId(submissionId);
           setCompositeImage(restored.previewImageUrl);
+          if (saved?.submissionId === submissionId && saved.lookupKey) setSavedLookup({ submissionId, key: saved.lookupKey });
           setPendingApproval(restored.pending === true);
           setShareUrl(restored.pending === true ? null : `${origin}/share/${submissionId}`);
           setCurrentPageIndex(pageIndex + 1);
@@ -2090,6 +2088,7 @@ export default function EventCapturePage({
             brandBorderColor={event.brandBorderColor}
             buttonSize={eventButtonSize}
             submissionId={savedSubmissionId ?? undefined}
+            lookupKey={savedLookup?.submissionId === savedSubmissionId ? savedLookup?.key : undefined}
             onNext={(data) => handleConsentComplete(currentPage, data)}
           />
         );

@@ -199,6 +199,7 @@ export const tr: Record<MessageKey, string> = {
   "err.imageType": "Fotoğraf JPEG, PNG veya WebP resmi olmalıdır",
   "err.imageSize": "Fotoğrafın desteklenmeyen bir boyutu var",
   "err.rate": "Çok fazla istek var, lütfen daha sonra tekrar deneyin",
+  "err.eventInactive": 'Bu etkinlik şu anda fotoğraf kabul etmiyor.',
   "err.internal": "Dahili sunucu hatası",
   "err.network": "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
   "meta.capture.description": "{name} için fotoğraf ve paylaşım.",

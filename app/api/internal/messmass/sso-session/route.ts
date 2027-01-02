@@ -14,7 +14,7 @@
  *     -- there's no way to "translate" one into the other without minting a
  *     real session through each app's own code.
  *
- * SECURITY: the shared secret (assertInternalMessmassSecret) only proves
+ * SECURITY: the shared secret (assertMessmassCapability) only proves
  *     "this call came from our messmass deployment" -- it does NOT by
  *     itself authorize minting a session for an arbitrary user id. This
  *     endpoint additionally verifies the forwarded access token directly
@@ -27,13 +27,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { withErrorHandler, checkRateLimit, RATE_LIMITS, apiBadRequest, apiUnauthorized } from '@/lib/api';
-import { assertInternalMessmassSecret } from '@/lib/messmass/internal';
+import { assertMessmassCapability } from '@/lib/messmass/internal';
 import { getUserInfo, type TokenResponse } from '@/lib/auth/sso';
 import { getAppPermission, hasAppAccess, SsoPermissionError } from '@/lib/auth/sso-permissions';
 import { createSession } from '@/lib/auth/session';
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
-  assertInternalMessmassSecret(request);
+  assertMessmassCapability(request, 'session');
   await checkRateLimit(request, RATE_LIMITS.INTERNAL_WRITE);
 
   const body = await request.json().catch(() => ({}));
@@ -83,7 +83,8 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
 
   const tokens: TokenResponse = {
     access_token: accessToken,
-    refresh_token: String(body?.refreshToken || ''),
+    // The session needs none: a refresh token outlives it, so one that still arrives is not kept.
+    refresh_token: '',
     id_token: '',
     expires_in: Number(body?.expiresIn) > 0 ? Number(body.expiresIn) : 3600,
     token_type: 'Bearer',

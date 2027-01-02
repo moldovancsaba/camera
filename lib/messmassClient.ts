@@ -1,8 +1,8 @@
 /**
  * Client for pushing camera-native partner data back to messmass -- the
  * reverse of messmass's lib/cameraClient.ts (which calls camera's
- * /api/internal/messmass/* routes). Auth reuses the SAME shared secret both
- * directions (CAMERA_MESSMASS_INTERNAL_SECRET); only messmass's base URL is new.
+ * /api/internal/messmass/* routes). Each purpose signs with its own secret when
+ * that is set, else with the one both directions share (CAMERA_MESSMASS_INTERNAL_SECRET).
  *
  * LOOP SAFETY: only called from camera's own native partner routes.
  * - Create (app/api/partners/route.ts POST) pushes unconditionally: a partner
@@ -22,11 +22,18 @@ import { fetchBounded, logOutbound } from '@/lib/observability/outbound';
 function base(): string {
   return (process.env.MESSMASS_BASE_URL || '').replace(/\/$/, '');
 }
-function token(): string {
-  return process.env.CAMERA_MESSMASS_INTERNAL_SECRET || '';
+/** `stats` the link and photo counters; `partners` the partner push and the style and frame reads; `session` the sign-in push, which has no secret of its own. */
+type MessmassPurpose = 'session' | 'stats' | 'partners';
+function secretFor(purpose: MessmassPurpose): string {
+  const own = purpose === 'stats' ? process.env.MESSMASS_FROM_CAMERA_STATS_SECRET : purpose === 'partners' ? process.env.MESSMASS_FROM_CAMERA_PARTNERS_SECRET : undefined;
+  return own?.trim() || process.env.CAMERA_MESSMASS_INTERNAL_SECRET || '';
 }
-export function messmassConfigured(): boolean {
-  return Boolean(process.env.MESSMASS_BASE_URL && process.env.CAMERA_MESSMASS_INTERNAL_SECRET);
+function authHeaders(purpose: MessmassPurpose): Record<string, string> {
+  const secret = secretFor(purpose);
+  return { 'x-camera-secret': secret, authorization: `Bearer ${secret}` };
+}
+export function messmassConfigured(purpose: MessmassPurpose = 'partners'): boolean {
+  return Boolean(process.env.MESSMASS_BASE_URL && secretFor(purpose));
 }
 
 // WHY: pushSsoSessionToMessmass is awaited on every camera login. A slow or
@@ -40,8 +47,8 @@ const SSO_SESSION_PUSH_TIMEOUT_MS = 3000;
 export const PARTNER_PUSH_TIMEOUT_MS = 8000;
 
 /**
- * WHAT: Best-effort cross-app login -- forwards the SSO tokens camera just
- *     received to messmass's /api/integrations/camera/sso-session, which
+ * WHAT: Best-effort cross-app login -- forwards the SSO access token camera just
+ *     received (never the refresh token) to messmass's /api/integrations/camera/sso-session, which
  *     independently re-verifies them against SSO and mints a REAL messmass
  *     session if the user has messmass access. Returns the Set-Cookie
  *     header(s) messmass produced (to be appended onto camera's own
@@ -60,12 +67,11 @@ export const PARTNER_PUSH_TIMEOUT_MS = 8000;
 export async function pushSsoSessionToMessmass(
   tokens: {
     access_token: string;
-    refresh_token: string;
     expires_in: number;
   },
   timeoutMs: number = SSO_SESSION_PUSH_TIMEOUT_MS
 ): Promise<string[] | null> {
-  if (!messmassConfigured()) return null;
+  if (!messmassConfigured('session')) return null;
   const started = Date.now();
   try {
     const res = await fetchBounded(
@@ -76,12 +82,10 @@ export async function pushSsoSessionToMessmass(
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-camera-secret': token(),
-          authorization: `Bearer ${token()}`,
+          ...authHeaders('session'),
         },
         body: JSON.stringify({
           accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
           expiresIn: tokens.expires_in,
         }),
       },
@@ -119,7 +123,7 @@ export async function pushPartnerToMessmass(
   },
   timeoutMs: number = PARTNER_PUSH_TIMEOUT_MS
 ): Promise<{ id: string } | null> {
-  if (!messmassConfigured()) return null;
+  if (!messmassConfigured('partners')) return null;
   const started = Date.now();
   try {
     const res = await fetchBounded(
@@ -130,8 +134,7 @@ export async function pushPartnerToMessmass(
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-camera-secret': token(),
-          authorization: `Bearer ${token()}`,
+          ...authHeaders('partners'),
         },
         body: JSON.stringify(input),
       },
@@ -164,10 +167,10 @@ const FRAME_CONTEXT_TIMEOUT_MS = 5000;
  * unconfigured, unreachable, slow, or does not know the event. Never throws.
  */
 export async function fetchFrameContext(messmassEventId: string, timeoutMs: number = FRAME_CONTEXT_TIMEOUT_MS): Promise<unknown | null> {
-  if (!messmassConfigured() || !/^[0-9a-f]{24}$/i.test(messmassEventId)) return null;
+  if (!messmassConfigured('partners') || !/^[0-9a-f]{24}$/i.test(messmassEventId)) return null;
   try {
     const res = await fetch(`${base()}/api/integrations/camera/events/${messmassEventId}/frame-context`, {
-      headers: { 'x-camera-secret': token(), authorization: `Bearer ${token()}` },
+      headers: authHeaders('partners'),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
@@ -183,10 +186,10 @@ export async function fetchFrameContext(messmassEventId: string, timeoutMs: numb
  * Best-effort and bounded: an unavailable Messmass style never blocks the admin page.
  */
 export async function fetchPartnerStyleContext(messmassPartnerId: string, timeoutMs: number = FRAME_CONTEXT_TIMEOUT_MS): Promise<unknown | null> {
-  if (!messmassConfigured() || !/^[0-9a-f]{24}$/i.test(messmassPartnerId)) return null;
+  if (!messmassConfigured('partners') || !/^[0-9a-f]{24}$/i.test(messmassPartnerId)) return null;
   try {
     const res = await fetch(`${base()}/api/integrations/camera/partners/${messmassPartnerId}/style-context`, {
-      headers: { 'x-camera-secret': token(), authorization: `Bearer ${token()}` },
+      headers: authHeaders('partners'),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return null;
@@ -209,11 +212,11 @@ export async function pushLinkStatsToMessmass(
   totals: { visitQrCode: number; visitShortUrl: number; qrscanAndroid: number; qrscanIphone: number },
   timeoutMs: number = LINK_STATS_TIMEOUT_MS,
 ): Promise<boolean> {
-  if (!messmassConfigured() || !/^[0-9a-f]{24}$/i.test(messmassEventId)) return false;
+  if (!messmassConfigured('stats') || !/^[0-9a-f]{24}$/i.test(messmassEventId)) return false;
   try {
     const res = await fetch(`${base()}/api/integrations/camera/events/${messmassEventId}/link-stats`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-camera-secret': token(), authorization: `Bearer ${token()}` },
+      headers: { 'content-type': 'application/json', ...authHeaders('stats') },
       body: JSON.stringify({ totals }),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -240,7 +243,7 @@ export type PhotoStatsPayload = CounterPayload;
  * when messmass accepted them; false when it is unconfigured, unreachable, slow, refuses, or nothing valid was left to send. Never throws.
  */
 export async function pushPhotoStatsToMessmass(messmassEventId: string, payload: PhotoStatsPayload, timeoutMs: number = PHOTO_STATS_TIMEOUT_MS): Promise<boolean> {
-  if (!messmassConfigured() || !/^[0-9a-f]{24}$/i.test(messmassEventId)) return false;
+  if (!messmassConfigured('stats') || !/^[0-9a-f]{24}$/i.test(messmassEventId)) return false;
   const body = cleanCounterPayload(payload);
   const names = Object.keys(body.totals).length + Object.keys(body.averages).length;
   if (names === 0) return false;
@@ -250,7 +253,7 @@ export async function pushPhotoStatsToMessmass(messmassEventId: string, payload:
       'messmass.photo_stats_push',
       'messmass photo stats push',
       `${base()}/api/integrations/camera/events/${messmassEventId}/photo-stats`,
-      { method: 'POST', headers: { 'content-type': 'application/json', 'x-camera-secret': token(), authorization: `Bearer ${token()}` }, body: JSON.stringify(body) },
+      { method: 'POST', headers: { 'content-type': 'application/json', ...authHeaders('stats') }, body: JSON.stringify(body) },
       timeoutMs
     );
     // One log line per attempt (issue 178): the outcome, status, time and how many counters; never the numbers' event, a name or the secret.

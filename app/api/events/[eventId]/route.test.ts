@@ -3,6 +3,7 @@ import { CAMERA_DEFAULT_CTA_BRAND_COLOR, CAMERA_STAGE_WHITE, EVENT_THEME_DEFAULT
 import { test, type TestContext } from 'node:test';
 import { NextRequest } from 'next/server';
 import { ObjectId } from 'mongodb';
+import { GUEST_EVENT_FIELDS } from '@/lib/events/guest-payload';
 
 const apiReal = await import('@/lib/api');
 const authorizationReal = await import('@/lib/partners/authorization');
@@ -122,7 +123,7 @@ test('GET as a guest: an event that does not require vetting gets no page added'
 });
 
 test('GET as a guest carries the kill switch of the journey recording, on by default; the editor\u2019s answer does not carry it (issue 521, phase 2)', async (t) => {
-  mockDeps(t, { event: { customPages: [] } });
+  mockDeps(t, { session: ADMIN, event: { customPages: [] } });
   const { GET } = await importRouteModule('get-guest-journey-on');
   const guest = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: Record<string, unknown> } };
   assert.equal(guest.data.event.journeyRecording, true);
@@ -139,7 +140,7 @@ test('GET as a guest says journeyRecording: false when the owner switched the re
 });
 
 test('GET without the guest audience (the admin editor) returns the stored pages untouched', async (t) => {
-  mockDeps(t, { event: { photoVetting: STORED_VETTING, customPages: [] } });
+  mockDeps(t, { session: ADMIN, event: { photoVetting: STORED_VETTING, customPages: [] } });
   const { GET } = await importRouteModule('get-editor');
   const body = (await (await GET(getRequest(), params)).json()) as { data: { event: Record<string, unknown> & { customPages: unknown[] } } };
   assert.deepEqual(body.data.event.customPages, [], 'the default page is never written back by the editor');
@@ -303,11 +304,11 @@ test('PATCH without a language leaves the stored language alone', async (t) => {
   assert.equal('uiLanguage' in h.updates[0], false);
 });
 
-test('GET as a guest carries the language of the event', async (t) => {
+test('GET as a guest carries the language of the event in the journey context', async (t) => {
   mockDeps(t, { event: { uiLanguage: 'hu', customPages: [] } });
   const { GET } = await importRouteModule('get-language');
-  const body = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: { uiLanguage?: string } } };
-  assert.equal(body.data.event.uiLanguage, 'hu');
+  const body = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: { journeyContext: { language: string } } } };
+  assert.equal(body.data.event.journeyContext.language, 'hu');
 });
 
 test('PATCH: the camera mode is set to a mode we have, cleared with an empty value (follow the partner), refused otherwise, and left alone when absent (issue 547)', async (t) => {
@@ -342,7 +343,7 @@ test('GET: an event’s own camera mode wins over its partner’s; with neither 
   const { GET } = await importRouteModule('get-camera-mode-own');
   const own = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: { cameraMode?: string; effectiveCameraMode: string } } };
   assert.equal(own.data.event.effectiveCameraMode, 'device');
-  assert.equal(own.data.event.cameraMode, 'device');
+  assert.equal(own.data.event.cameraMode, undefined, 'the stored choice is the editor’s');
 });
 
 test('GET: with no choice anywhere the standard camera is used', async (t) => {
@@ -423,7 +424,7 @@ const SNAPSHOT = {
 };
 
 test('GET returns the theme of the event: from its messmass snapshot, without exposing the snapshot itself', async (t) => {
-  mockDeps(t, { event: { messmassEventId: 'm1', frameDesign: SNAPSHOT } });
+  mockDeps(t, { session: ADMIN, event: { messmassEventId: 'm1', frameDesign: SNAPSHOT } });
   const { GET } = await importRouteModule('theme-snapshot');
   const { event } = ((await (await GET(getRequest(), params)).json()) as { data: { event: Record<string, unknown> } }).data;
   const theme = event.theme as { source: string; background: string; heading: string; logoUrl: string; font: { family: string } };
@@ -432,7 +433,7 @@ test('GET returns the theme of the event: from its messmass snapshot, without ex
 });
 
 test('GET returns the system default look for an event that has no snapshot yet', async (t) => {
-  mockDeps(t, { event: { name: 'Fan Day', brandColor: CAMERA_DEFAULT_CTA_BRAND_COLOR } });
+  mockDeps(t, { session: ADMIN, event: { name: 'Fan Day', brandColor: CAMERA_DEFAULT_CTA_BRAND_COLOR } });
   const { GET } = await importRouteModule('theme-default');
   const { event } = ((await (await GET(getRequest(), params)).json()) as { data: { event: Record<string, unknown> } }).data;
   const theme = event.theme as { source: string; dark: boolean };
@@ -513,7 +514,7 @@ test('PATCH: the welcome page and CTA page pictures are stored exactly as sent, 
 });
 
 test('GET carries the journey context: what decides which default pages the event gets, so the page editor shows what the user goes through', async (t) => {
-  mockDeps(t, { event: { photoVetting: STORED_VETTING, journeyDefaults: true, uiLanguage: 'hu', customPages: [] } });
+  mockDeps(t, { session: ADMIN, event: { photoVetting: STORED_VETTING, journeyDefaults: true, uiLanguage: 'hu', customPages: [] } });
   const { GET } = await importRouteModule('get-journey-context');
   const admin = (await (await GET(getRequest(), params)).json()) as { data: { event: { journeyContext: unknown; customPages: unknown[] } } };
   assert.deepEqual(admin.data.event.journeyContext, { vettingRequired: true, consentDefault: true, language: 'hu', hasWelcomeScreen: false, texts: {} });
@@ -523,7 +524,7 @@ test('GET carries the journey context: what decides which default pages the even
 });
 
 test('GET: an event that does not get the journey defaults and needs no vetting says so', async (t) => {
-  mockDeps(t, { event: { photoVetting: { required: false }, customPages: [] } });
+  mockDeps(t, { session: ADMIN, event: { photoVetting: { required: false }, customPages: [] } });
   const { GET } = await importRouteModule('get-journey-context-none');
   const body = (await (await GET(getRequest(), params)).json()) as { data: { event: { journeyContext: unknown } } };
   assert.deepEqual(body.data.event.journeyContext, { vettingRequired: false, consentDefault: false, language: 'en', hasWelcomeScreen: false, texts: {} });
@@ -531,7 +532,7 @@ test('GET: an event that does not get the journey defaults and needs no vetting 
 
 
 test('GET as a guest: an event with the picture drawn from its default slideshow and no welcome page of its own gets the default welcome page first; the editor reads the stored pages and knows why', async (t) => {
-  mockDeps(t, { event: { photoVetting: { required: false }, journeyDefaults: true, customPages: [], welcomeScreen: { url: 'https://blob.example/screens/e/welcome-1.png', key: 'k', generatedAt: 'x', renderVersion: 1 } } });
+  mockDeps(t, { session: ADMIN, event: { photoVetting: { required: false }, journeyDefaults: true, customPages: [], welcomeScreen: { url: 'https://blob.example/screens/e/welcome-1.png', key: 'k', generatedAt: 'x', renderVersion: 1 } } });
   const { GET } = await importRouteModule('get-default-welcome');
   const guest = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: { customPages: Array<{ pageId: string; pageType: string; order: number }>; journeyContext: { hasWelcomeScreen: boolean }; welcomeScreen: { url: string } } } };
   const inOrder = [...guest.data.event.customPages].sort((a, b) => a.order - b.order);
@@ -554,7 +555,7 @@ test('GET as a guest: an event without the picture, or with a welcome page of it
 test('GET: an event without the welcome page screen picture asks for the default one (owner answer 617), as a guest and in the editor; one that has it asks for nothing; the bookkeeping is not sent', async (t) => {
   const asked: Array<{ id: string; welcomeScreen: unknown }> = [];
   t.mock.module('@/lib/screen/welcome-redraw', { namedExports: { ...redrawReal, scheduleDefaultWelcomeScreen: (event: { _id?: unknown; welcomeScreen?: unknown }) => asked.push({ id: String(event._id), welcomeScreen: event.welcomeScreen }) } });
-  mockDeps(t, { event: { photoVetting: { required: false }, journeyDefaults: true, customPages: [], welcomeScreenTriedAt: '2026-01-01T00:00:00.000Z' } });
+  mockDeps(t, { session: ADMIN, event: { photoVetting: { required: false }, journeyDefaults: true, customPages: [], welcomeScreenTriedAt: '2026-01-01T00:00:00.000Z' } });
   const { GET } = await importRouteModule('get-asks-default-welcome');
   const guest = (await (await GET(getRequest('?audience=guest'), params)).json()) as { data: { event: Record<string, unknown> } };
   await GET(getRequest(), params);
@@ -575,6 +576,7 @@ test('PATCH: the message-only frame setting of issue 329 is gone: it is not stor
 
 test('GET as a guest: a picture field a page left empty shows the partner\'s default picture, never stored; the editor reads the stored pages; the page\'s own picture wins', async (t) => {
   mockDeps(t, {
+    session: ADMIN,
     event: {
       photoVetting: { required: false },
       journeyDefaults: true,
@@ -667,7 +669,7 @@ test('GET for the editor (not a guest) still sends every picture, gone or not, s
   const { clearBrokenCache } = await import('@/lib/media/pictures');
   t.after(clearBrokenCache);
   clearBrokenCache();
-  mockDeps(t, goneWorld());
+  mockDeps(t, { session: ADMIN, ...goneWorld() });
   const { GET } = await importRouteModule('get-gone-pictures-editor');
   const editor = ((await (await GET(getRequest(), params)).json()) as GoneBody).data.event;
   assert.equal(editor.logoUrl, GONE_LOGO);
@@ -777,7 +779,7 @@ test('GET as a guest: the documents of the default consent page follow the partn
 
 test('GET as a guest: the checkboxes switched off on an own consent page are not sent, and a page whose list is all off is not a step; the editor reads them all', async (t) => {
   const pages = [consentPage([{ text: 'A' }, { text: 'B', shown: false }, { text: 'C', required: false }]), { ...consentPage([{ text: 'X', shown: false }]), pageId: 'off', order: -1 }, takePhotoPage];
-  mockDeps(t, { event: { customPages: pages } });
+  mockDeps(t, { session: ADMIN, event: { customPages: pages } });
   const { GET } = await importRouteModule('get-guest-own-consent-off');
   const guest = (await (await GET(getRequest('?audience=guest'), params)).json()) as GuestEvent;
   assert.deepEqual(guest.data.event.customPages.map((p) => p.pageId), ['c', 'tp']);
@@ -789,7 +791,7 @@ test('GET as a guest: the checkboxes switched off on an own consent page are not
 
 test('GET for the editor: what each kind of checkbox is for the event and for its partner alone, so “Same as the partner” can say what it gives', async (t) => {
   const partner = { partnerId: 'P', consentSettings: { terms: { shown: true, required: true } }, galleryConsent: true };
-  mockDeps(t, { event: { partnerId: 'P', galleryConsent: false, customPages: [] }, partner });
+  mockDeps(t, { session: ADMIN, event: { partnerId: 'P', galleryConsent: false, customPages: [] }, partner });
   const { GET } = await importRouteModule('get-editor-checkboxes');
   const body = (await (await GET(getRequest(''), params)).json()) as { data: { event: { effectiveCheckboxes: Record<string, { shown: boolean; source: string }>; partnerCheckboxes: Record<string, { shown: boolean; checked: boolean }> } } };
   assert.equal(body.data.event.effectiveCheckboxes.gallery.shown, false);
@@ -824,4 +826,40 @@ test('PATCH: a change of the brand colours or of the Start button colours schedu
 
   assert.equal((await PATCH(patchRequest({ customPages: [welcome(hex('222222'))] }), params)).status, 200);
   assert.equal(scheduled.length, 2, 'the Start button colour changed');
+});
+
+// --- Who reads the stored event, and what everyone else gets (lib/events/guest-payload.ts) --------------------------------------------------------------
+const PRIVATE_FIELDS = {
+  counterSync: { lastError: 'x' }, shortLinkSync: { bitly: 'x' }, notifications: { submissionResultEmailSubject: 'x' }, emailLegal: { company: 'x' },
+  annotationVocabulary: ['x'], slotSnapshots: { a: 1 }, createdBy: 'admin-1', messmassEventId: 'm1', consentSettings: {}, someNewField: 'x',
+};
+const FRAME_ROW = { frameId: 'f1', name: 'Frame', imageUrl: 'https://blob.example/f1.png', width: 10, height: 10, isActive: true };
+const readEvent = async (route: RouteModule, query = '') => ((await (await route.GET(getRequest(query), params)).json()) as { data: { event: Record<string, unknown> } }).data.event;
+
+test('GET without access to the event answers with the listed fields only, signed in or not, whatever audience is asked for', async (t) => {
+  for (const [i, session] of [null, PARTNER_MANAGER, { ...ADMIN, appAccess: false }].entries()) {
+    await t.test(`case ${i}`, async (t) => {
+      mockDeps(t, { session, event: { ...PRIVATE_FIELDS, frameDesign: SNAPSHOT, name: 'Fan Day', frames: [{ frameId: 'f1', isActive: true, addedBy: 'admin-1' }], welcomeScreen: { url: 'https://blob.example/w.png', key: 'k' } }, frameRows: [FRAME_ROW] });
+      const route = await importRouteModule(`trimmed-${i}`);
+      for (const query of ['', '?audience=guest', '?audience=admin']) {
+        const event = await readEvent(route, query);
+        assert.deepEqual(Object.keys(event).filter((key) => !(GUEST_EVENT_FIELDS as readonly string[]).includes(key)), []);
+        assert.deepEqual([event._id, event.name], [EVENT_ID, 'Fan Day']);
+        assert.deepEqual(Object.keys((event.frames as object[])[0]).sort(), ['frameDetails', 'frameId', 'isActive']);
+        assert.deepEqual(event.welcomeScreen, { url: 'https://blob.example/w.png' });
+      }
+    });
+  }
+});
+
+test('GET: a global admin and a person assigned to the partner read the stored event, and the capture page’s answer when they ask for that', async (t) => {
+  for (const [i, options] of [{ session: ADMIN }, { session: PARTNER_MANAGER, partnerAllowed: true }].entries()) {
+    await t.test(`case ${i}`, async (t) => {
+      mockDeps(t, { ...options, event: { ...PRIVATE_FIELDS, frameDesign: SNAPSHOT, name: 'Fan Day' } });
+      const route = await importRouteModule(`full-${i}`);
+      const event = await readEvent(route);
+      for (const field of Object.keys(PRIVATE_FIELDS)) assert.ok(field in event, field);
+      assert.equal('notifications' in (await readEvent(route, '?audience=guest')), false);
+    });
+  }
 });

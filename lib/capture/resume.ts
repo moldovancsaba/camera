@@ -10,6 +10,8 @@ export interface CaptureResume {
   eventId: string;
   submissionId: string;
   captureSecret?: string;
+  /** The server's key for the photo's link on a thank-you page (lib/savetheworld/lookup-key.ts). */
+  lookupKey?: string;
 }
 
 const ID = /^[a-f\d]{24}$/i;
@@ -43,6 +45,7 @@ export function readCaptureResume(storage: SessionLike, eventId: string): Captur
       eventId,
       submissionId: saved.submissionId,
       ...(typeof saved.captureSecret === 'string' && SECRET.test(saved.captureSecret) ? { captureSecret: saved.captureSecret } : {}),
+      ...(typeof saved.lookupKey === 'string' && SECRET.test(saved.lookupKey) ? { lookupKey: saved.lookupKey } : {}),
     };
   } catch {
     return null;

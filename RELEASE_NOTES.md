@@ -1,5 +1,14 @@
 # RELEASE_NOTES.md
 
+## Unreleased — what the public sees of an event, and who may do what (2027-01-02)
+
+- **Public event answer:** everyone without access to the event gets the fields the capture page reads (`lib/events/guest-payload.ts`); the stored event goes to global admins and the event's partner people.
+- **Saving a photo:** the event must exist and be switched on, and the event and partner names come from the event. A photo that is already saved is always accepted again. Pages that are still open keep working.
+- **Names:** an e-mail address is never shown as a name on a wall. Stored names are unchanged.
+- **Admins:** one rule decides who is a global admin (`isGlobalAdminSession`).
+- **E-mails for messmass:** two fixed templates (`lib/email/relay-templates.ts`); the present form still works until messmass uses them.
+- **Keys between the apps:** each purpose can have its own key; without one the present key is used (`docs/MESSMASS_FANMASS_INTEGRATION.md`).
+
 ## Unreleased — phone and desktop review: all 75 findings (2027-01-01, registers 890 and 891)
 
 - **Photo journey:** a frame that cannot be loaded no longer stops the photo; a frame or message asked after the camera is asked before the photo is sent and is used on it; "your photo was sent" is always shown; the browser's Back keeps photo, name and consent; a missing consent, a failed sign-in and a failed save are explained in plain words; a save that failed once can be sent again (it used to hang). A button label that cannot be read on its own colour becomes black or white.

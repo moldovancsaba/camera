@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { apiSuccess, withErrorHandler, checkRateLimit, RATE_LIMITS } from '@/lib/api';
-import { assertInternalMessmassSecret } from '@/lib/messmass/internal';
+import { assertMessmassCapability } from '@/lib/messmass/internal';
 import { provisionEvent } from '@/lib/messmass/provision';
 
 // POST /api/internal/messmass/events
@@ -11,7 +11,7 @@ import { provisionEvent } from '@/lib/messmass/provision';
 export const maxDuration = 60;
 
 export const POST = withErrorHandler(async (request: NextRequest) => {
-  assertInternalMessmassSecret(request);
+  assertMessmassCapability(request, 'provision');
   await checkRateLimit(request, RATE_LIMITS.INTERNAL_WRITE);
   const body = await request.json().catch(() => ({}));
   const event = await provisionEvent({

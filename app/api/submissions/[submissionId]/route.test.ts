@@ -207,6 +207,17 @@ test('DELETE: someone who does not own the try-on result still gets 403, not 409
   assert.equal(deletes.length, 0);
 });
 
+test('DELETE: an admin role without access to this app deletes nothing of someone else', async (t) => {
+  const deletes: unknown[] = [];
+  mockDeleteDeps(t, { session: { ...buildAdminSession(), appAccess: false }, submission: buildSubmission(true) }, deletes);
+
+  const { DELETE } = await importRouteModule('delete-no-app-access');
+  const res = await DELETE(buildDelete(), { params: Promise.resolve({ submissionId }) });
+
+  assert.equal(res.status, 403);
+  assert.equal(deletes.length, 0);
+});
+
 test('DELETE: the owner can still delete their own photo submission', async (t) => {
   const deletes: unknown[] = [];
   mockDeleteDeps(t, { session: buildUserSession('user-1'), submission: buildSubmission(true) }, deletes);
